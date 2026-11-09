@@ -1,0 +1,22 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Numerics;
+
+namespace Roxy.Entities.AotSmoke;
+
+internal static class SmokeComponents {
+  [Component]
+  internal struct Position(Vector3 value) : IComponent {
+    public Vector3 Value = value;
+  }
+
+  [Component]
+  internal struct Value<T>(T data) : IComponent
+    where T : unmanaged {
+    public T Data = data;
+  }
+
+  [Tag]
+  internal readonly struct Player : IComponent;
+}

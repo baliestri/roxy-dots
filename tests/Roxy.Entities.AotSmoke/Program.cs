@@ -7,11 +7,17 @@ namespace Roxy.Entities.AotSmoke;
 
 internal static class Program {
   private static int Main() {
-    if (Unsafe.SizeOf<Entity>() == 16) {
+    try {
+      if (Unsafe.SizeOf<Entity>() != 16) {
+        throw new InvalidOperationException("Entity must occupy 16 bytes.");
+      }
+
+      StorageSmoke.Run();
       return 0;
     }
-
-    Console.Error.WriteLine("Entity must occupy 16 bytes.");
-    return 1;
+    catch (Exception exception) {
+      Console.Error.WriteLine(exception);
+      return 1;
+    }
   }
 }

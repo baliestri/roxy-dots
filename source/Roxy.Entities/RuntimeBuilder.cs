@@ -1,0 +1,52 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Runtime.CompilerServices;
+using Roxy.Entities.Registration;
+
+namespace Roxy.Entities;
+
+/// <summary>Registers concrete component types explicitly before closing a runtime.</summary>
+public sealed class RuntimeBuilder {
+  private readonly Dictionary<object, RegisteredComponent> _byType = new(ReferenceEqualityComparer.Instance);
+  private bool _built;
+
+  public RuntimeBuilder RegisterComponent<T>(string displayName) where T : unmanaged, IComponent
+    => Register<T>(displayName, false);
+
+  public RuntimeBuilder RegisterTag<T>(string displayName) where T : unmanaged, IComponent
+    => Register<T>(displayName, true);
+
+  public Runtime Build() {
+    ThrowIfBuilt();
+    var runtime = new Runtime(new ComponentRegistry(_byType));
+    _built = true;
+    return runtime;
+  }
+
+  private RuntimeBuilder Register<T>(string displayName, bool isTag) where T : unmanaged, IComponent {
+    ThrowIfBuilt();
+    ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+    var key = ComponentKey<T>.Value;
+    var size = isTag ? 0 : Unsafe.SizeOf<T>();
+    if (_byType.TryGetValue(key, out var existing)) {
+      if (existing.IsTag != isTag ||
+          existing.StorageSize != size ||
+          !string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal)) {
+        throw new InvalidOperationException("Conflicting component registration.");
+      }
+
+      return this;
+    }
+
+    var id = new ComponentTypeId(checked(_byType.Count + 1));
+    _byType.Add(key, new RegisteredComponent(id, size, isTag, displayName));
+    return this;
+  }
+
+  private void ThrowIfBuilt() {
+    if (_built) {
+      throw new InvalidOperationException("Registry is already closed.");
+    }
+  }
+}

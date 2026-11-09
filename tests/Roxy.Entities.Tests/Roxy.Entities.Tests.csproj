@@ -10,6 +10,7 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <Using Include="Roxy.Entities" />
+    <Using Include="Roxy.Entities.Tests.Fixtures.TestComponents" Static="true" />
   </ItemGroup>
 
   <ItemGroup>
