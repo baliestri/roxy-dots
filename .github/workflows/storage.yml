@@ -1,0 +1,42 @@
+name: Storage
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            rid: win-x64
+          - os: ubuntu-24.04
+            rid: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Linux native prerequisites
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev
+      - name: Restore
+        run: dotnet restore Roxy.slnx
+      - name: Build
+        run: dotnet build Roxy.slnx -c Release --no-restore
+      - name: Test
+        run: dotnet test --project tests/Roxy.Entities.Tests/Roxy.Entities.Tests.csproj -c Release --no-build -- --minimum-expected-tests 1
+      - name: Publish native smoke
+        run: dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r ${{ matrix.rid }} -o artifacts/aot/${{ matrix.rid }}
+      - name: Execute native smoke
+        shell: pwsh
+        run: |
+          $extension = if ($IsWindows) { '.exe' } else { '' }
+          $executable = './artifacts/aot/${{ matrix.rid }}/Roxy.Entities.AotSmoke' + $extension
+          & $executable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

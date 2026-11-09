@@ -8,6 +8,11 @@
     <File Path="global.json" />
     <File Path="LICENSE.md" />
   </Folder>
-  <Folder Name="/Source/" />
-  <Folder Name="/Tests/" />
+  <Folder Name="/Source/">
+    <Project Path="source/Roxy.Entities/Roxy.Entities.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/Roxy.Entities.Tests/Roxy.Entities.Tests.csproj" />
+    <Project Path="tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj" />
+  </Folder>
 </Solution>
