@@ -19,7 +19,7 @@ internal static class SmokeComponents {
 
   [Component]
   internal struct Constructed() : IComponent {
-    public int Value = 42;
+    public readonly int Value = 42;
   }
 
   [Tag]

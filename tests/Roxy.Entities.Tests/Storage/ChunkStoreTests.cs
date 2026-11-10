@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Roxy.Entities.Diagnostics;
@@ -18,6 +19,7 @@ public sealed class ChunkStoreTests {
     var allocator = new TrackingNativeAllocator();
     var faults = new PreparationFaults();
     using var store = new ChunkStore(allocator, faults);
+
     {
       using var append = store.PrepareAppend(empty);
       Assert.Equal(0, append.Row);
@@ -27,6 +29,9 @@ public sealed class ChunkStoreTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Early disposal tests ownership transfer and final release; using prevents native leaks if assertions fail.")]
   public void Published_append_transfers_payload_to_store() {
     var empty = new ArchetypeRegistry(CreateRuntime().Components).GetOrCreate([]);
     var allocator = new TrackingNativeAllocator();
@@ -43,6 +48,8 @@ public sealed class ChunkStoreTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification = "Abort and repeated disposal must precede a new reservation; using protects cleanup on failure.")]
   public void Aborted_copies_do_not_consume_ids_or_cancel_new_reservations() {
     var empty = Empty();
     var allocator = new TrackingNativeAllocator();
@@ -95,6 +102,9 @@ public sealed class ChunkStoreTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "The old reservation must be aborted before replacement; using remains a failure-path cleanup guard.")]
   public void Existing_chunk_append_uses_no_new_managed_owner_and_old_copies_cannot_abort_it() {
     var allocator = new TrackingNativeAllocator();
     using var store = new ChunkStore(allocator, new PreparationFaults());
@@ -328,6 +338,9 @@ public sealed class ChunkStoreTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Explicit disposal verifies pending ownership, invalidation and idempotence; using guards native cleanup.")]
   public void Store_disposal_frees_published_and_pending_payloads_once_and_invalidates_reservations() {
     var runtime = CreateRuntime();
     var registry = new ArchetypeRegistry(runtime.Components);
@@ -359,6 +372,9 @@ public sealed class ChunkStoreTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "The pending reservation is deliberately disposed after its store to test single release; using guards cleanup.")]
   public void Store_disposal_of_pending_existing_append_does_not_double_free() {
     var allocator = new TrackingNativeAllocator();
     using var store = new ChunkStore(allocator, new PreparationFaults());

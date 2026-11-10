@@ -43,7 +43,7 @@ public sealed partial class World {
       _chunks.PrepareRemoval(chunk);
       var moved = chunk.RemoveAt(checked((int)location.Row));
       if (moved.WorldId != 0) {
-        _entities.Move(moved.Index, moved.Generation, new EntityLocation(chunk.Id, location.Row));
+        _entities.Move(moved.Index, moved.Generation, location with { ChunkId = chunk.Id });
       }
 
       _entities.Destroy(entity.Index, entity.Generation);
@@ -126,7 +126,7 @@ public sealed partial class World {
     append.Publish(entity);
     var moved = source.RemoveAt(checked((int)location.Row));
     if (moved.WorldId != 0) {
-      _entities.Move(moved.Index, moved.Generation, new EntityLocation(source.Id, location.Row));
+      _entities.Move(moved.Index, moved.Generation, location with { ChunkId = source.Id });
     }
 
     _entities.Move(entity.Index, entity.Generation, new EntityLocation(append.Chunk.Id, checked((uint)append.Row)));

@@ -53,16 +53,13 @@ internal sealed class TransitionPlanner {
     var index = 0;
     var inserted = false;
     foreach (var id in source) {
-      if (!add &&
-          id == component) {
-        continue;
-      }
-
-      if (add &&
-          !inserted &&
-          component.Value < id.Value) {
-        ids[index++] = component;
-        inserted = true;
+      switch (add) {
+        case false when id == component:
+          continue;
+        case true when !inserted && component.Value < id.Value:
+          ids[index++] = component;
+          inserted = true;
+          break;
       }
 
       ids[index++] = id;

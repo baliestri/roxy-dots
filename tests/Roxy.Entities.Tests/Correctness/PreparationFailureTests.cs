@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Storage;
@@ -74,14 +75,13 @@ public sealed class PreparationFailureTests {
       AssertUnchanged(world, allocator, before, snapshot);
       Migrate(world, entity, remove);
       world.ValidateInvariants();
-      using (var read = world.Read()) {
-        Assert.Equal(new Vector3(7, 8, 9), read.Get<Position>(entity).Value);
-        Assert.Equal(!remove, read.Has<Velocity>(entity));
-        Assert.Equal(remove, read.Has<Player>(entity));
-        Assert.Equal(73, read.Get<Health>(sentinel).Value);
-        if (!remove) {
-          Assert.Equal(new Vector3(10, 11, 12), read.Get<Velocity>(entity).Value);
-        }
+      using var read = world.Read();
+      Assert.Equal(new Vector3(7, 8, 9), read.Get<Position>(entity).Value);
+      Assert.Equal(!remove, read.Has<Velocity>(entity));
+      Assert.Equal(remove, read.Has<Player>(entity));
+      Assert.Equal(73, read.Get<Health>(sentinel).Value);
+      if (!remove) {
+        Assert.Equal(new Vector3(10, 11, 12), read.Get<Velocity>(entity).Value);
       }
     }
     finally {
@@ -283,7 +283,7 @@ public sealed class PreparationFailureTests {
       var health = read.Has<Health>(entity);
       snapshot.Add(entity, new Snapshot(world.RequireLocation(entity), position, velocity, health,
         read.Has<Player>(entity), position ? read.Get<Position>(entity).Value : default,
-        velocity ? read.Get<Velocity>(entity).Value : default, health ? read.Get<Health>(entity).Value : default));
+        velocity ? read.Get<Velocity>(entity).Value : default, health ? read.Get<Health>(entity).Value : 0));
     }
 
     return snapshot;
@@ -315,6 +315,9 @@ public sealed class PreparationFailureTests {
     Assert.Equal(allocator.AllocateCalls, allocator.FreeCalls);
   }
 
+  [SuppressMessage("ReSharper", "NotAccessedPositionalProperty.Local",
+    Justification =
+      "Every snapshot property participates in record equality, which checks presence and values after failures.")]
   private sealed record Snapshot(
     EntityLocation Location,
     bool HasPosition,

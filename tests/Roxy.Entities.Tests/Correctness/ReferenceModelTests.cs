@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Roxy.Entities.Tests.Fixtures;
 
@@ -58,6 +59,9 @@ public sealed class ReferenceModelTests {
   [InlineData(1)]
   [InlineData(17)]
   [InlineData(4109)]
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "Record.Exception invokes the action synchronously before the surrounding using disposes the World.")]
   public void Seeded_operations_match_independent_managed_model(int seed) {
     var allocator = new TrackingNativeAllocator();
     var trace = new List<string>();

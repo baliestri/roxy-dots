@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 namespace Roxy.Entities.Tests.Fixtures;
@@ -36,17 +37,21 @@ internal static class TestComponents {
 
   [Component]
   internal struct Constructed() : IComponent {
-    public int Value = 42;
+    public readonly int Value = 42;
   }
 
   [Component]
   internal unsafe struct Oversized : IComponent {
+    [SuppressMessage("ReSharper", "UnusedMember.Global",
+      Justification = "The fixed buffer defines the real CLR size used to test oversized component rejection.")]
     public fixed byte Data[16384];
   }
 
   [Component]
   internal struct Value<T>(T data) : IComponent
     where T : unmanaged {
+    [SuppressMessage("ReSharper", "UnusedMember.Global",
+      Justification = "The field defines the CLR layout of closed generic types used by registry metadata tests.")]
     public T Data = data;
   }
 }

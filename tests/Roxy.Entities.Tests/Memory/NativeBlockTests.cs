@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Memory;
 using Roxy.Entities.Tests.Fixtures;
@@ -9,6 +10,9 @@ namespace Roxy.Entities.Tests.Memory;
 
 public sealed class NativeBlockTests {
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Explicit disposal verifies aliases and idempotence; using prevents native leaks on assertion failure.")]
   public unsafe void Native_block_is_aligned_and_freed_once() {
     var allocator = new TrackingNativeAllocator();
     using var block = NativeBlock.Allocate(allocator, 16384, 64);
@@ -38,6 +42,9 @@ public sealed class NativeBlockTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "The assertion observes the explicit Free call; using prevents native leaks if the test fails earlier.")]
   public void Dispose_clears_the_owner_before_calling_free() {
     var allocator = new ObservingAllocator();
     using var block = NativeBlock.Allocate(allocator, 16384, 64);
@@ -119,6 +126,9 @@ public sealed class NativeBlockTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Explicit disposal verifies both allocators and idempotence; using protects both native allocations on failure.")]
   public void Failed_allocation_does_not_dispose_an_existing_block_or_affect_another_allocator() {
     var allocator = new TrackingNativeAllocator();
     var other = new TrackingNativeAllocator();

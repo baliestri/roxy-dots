@@ -36,7 +36,7 @@ internal sealed class ChunkDescriptor {
     => Unsafe.Write((void*)EntityAddress(row), entity);
 
   internal unsafe Entity RemoveAt(int row) {
-    var _ = ReadEntity(row);
+    ReadEntity(row);
     var last = Count - 1;
     var moved = default(Entity);
     if (row != last) {

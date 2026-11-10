@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Memory;
 
@@ -95,6 +96,9 @@ internal sealed class ChunkStore : IDisposable {
     return new AppendReservation(this, generation, chunk, chunk.Count);
   }
 
+  [SuppressMessage("ReSharper", "ParameterOnlyUsedForPreconditionCheck.Global",
+    Justification =
+      "The generation is an authorization check: stale reservation copies must fail before any payload write.")]
   internal void PublishAppend(ulong generation, ChunkDescriptor chunk, int row, Entity entity) {
     ObjectDisposedException.ThrowIf(_disposed, this);
     if (_pendingChunk is null ||

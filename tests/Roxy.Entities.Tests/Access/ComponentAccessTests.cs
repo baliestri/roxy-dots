@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Roxy.Entities.Access;
@@ -158,6 +159,9 @@ public sealed class ComponentAccessTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "The World is explicitly disposed before testing access guards; using cleans it up if earlier setup fails.")]
   public void Disposed_world_is_rejected_before_token_entity_and_registration() {
     using var world = CreateRuntime().CreateWorld();
     using var read = world.Read();
@@ -206,10 +210,10 @@ public sealed class ComponentAccessTests {
     var rejected = false;
     try {
       if (has) {
-        var _ = scope.Has<T>(entity);
+        scope.Has<T>(entity);
       }
       else {
-        var _ = scope.Get<T>(entity);
+        scope.Get<T>(entity);
       }
     }
     catch (Exception exception) {
@@ -227,12 +231,12 @@ public sealed class ComponentAccessTests {
       switch (operation) {
         case Operation.Get:
         {
-          var _ = scope.Get<T>(entity);
+          scope.Get<T>(entity);
           break;
         }
         case Operation.Has:
         {
-          var _ = scope.Has<T>(entity);
+          scope.Has<T>(entity);
           break;
         }
         case Operation.Set: scope.Set(entity, default(T)); break;

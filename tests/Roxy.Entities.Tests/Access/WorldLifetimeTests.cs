@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Storage;
 using Roxy.Entities.Tests.Fixtures;
@@ -9,11 +10,14 @@ namespace Roxy.Entities.Tests.Access;
 
 public sealed class WorldLifetimeTests {
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Explicit disposal tests blocked disposal and idempotence; using guarantees cleanup if an assertion fails.")]
   public void Dispose_with_a_reader_does_not_invalidate_the_world() {
     var runtime = CreateRuntime();
     using var world = runtime.CreateWorld();
     using var reader = world.Read();
-    Assert.Throws<InvalidOperationException>(() => world.Dispose());
+    Assert.Throws<InvalidOperationException>(world.Dispose);
     Assert.Equal(0u, world.EntityCount);
     reader.Dispose();
     world.Dispose();
@@ -38,6 +42,9 @@ public sealed class WorldLifetimeTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Early disposal is required to test post-disposal guards; using remains a failure-path cleanup guard.")]
   public void Disposed_world_keeps_id_but_rejects_all_storage_and_access() {
     using var world = CreateRuntime().CreateWorld();
     var id = world.Id;
@@ -51,6 +58,8 @@ public sealed class WorldLifetimeTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification = "Rejected disposal must leave active readers and their World usable; using guarantees cleanup.")]
   public void Multiple_readers_block_write_and_disposal_until_all_are_released() {
     using var world = CreateRuntime().CreateWorld();
     using var first = world.Read();
@@ -59,19 +68,21 @@ public sealed class WorldLifetimeTests {
     first.Dispose();
     first.Dispose();
     Assert.Throws<InvalidOperationException>(() => { world.Write(); });
-    Assert.Throws<InvalidOperationException>(() => world.Dispose());
+    Assert.Throws<InvalidOperationException>(world.Dispose);
     Assert.Equal(0u, world.GetStatistics().EntityCount);
     second.Dispose();
     using var writer = world.Write();
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification = "Rejected disposal must preserve the writer and its World; using guarantees cleanup.")]
   public void Writer_blocks_both_access_kinds_and_disposal_without_invalidating_world() {
     using var world = CreateRuntime().CreateWorld();
     using var writer = world.Write();
     Assert.Throws<InvalidOperationException>(() => { world.Read(); });
     Assert.Throws<InvalidOperationException>(() => { world.Write(); });
-    Assert.Throws<InvalidOperationException>(() => world.Dispose());
+    Assert.Throws<InvalidOperationException>(world.Dispose);
     Assert.Equal(0u, world.EntityCount);
     writer.Dispose();
     using var reader = world.Read();
@@ -105,6 +116,9 @@ public sealed class WorldLifetimeTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Disposal precedes stale-scope releases deliberately; using protects cleanup if the test fails earlier.")]
   public void Default_and_expired_scopes_are_harmless_even_after_world_disposal() {
     default(ReadScope).Dispose();
     default(WriteScope).Dispose();
@@ -121,6 +135,8 @@ public sealed class WorldLifetimeTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification = "The test disposes one World while another remains borrowed; using guarantees cleanup of both.")]
   public void Access_and_disposal_are_independent_between_worlds() {
     var runtime = CreateRuntime();
     using var first = runtime.CreateWorld();
@@ -130,10 +146,12 @@ public sealed class WorldLifetimeTests {
     writer.Dispose();
     second.Dispose();
     Assert.Equal(0u, first.EntityCount);
-    Assert.Throws<InvalidOperationException>(() => first.Dispose());
+    Assert.Throws<InvalidOperationException>(first.Dispose);
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification = "Assert.Throws invokes the action synchronously before the outer using disposes the World.")]
   public void Using_scope_releases_access_after_exception() {
     using var world = CreateRuntime().CreateWorld();
     Assert.Throws<InvalidOperationException>((Action)(() =>

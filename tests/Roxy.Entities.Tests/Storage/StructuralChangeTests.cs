@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Tests.Fixtures;
@@ -179,6 +180,9 @@ public sealed class StructuralChangeTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "The test explicitly disposes the World before validating API error precedence; using protects setup cleanup.")]
   public void Identity_and_world_lifetime_are_validated_before_component_registration() {
     using var world = CreateRuntime().CreateWorld();
     using var other = CreateRuntime().CreateWorld();
@@ -211,6 +215,9 @@ public sealed class StructuralChangeTests {
   [InlineData((int)PreparationStage.Transition, true)]
   [InlineData((int)PreparationStage.AfterNativePayload, true)]
   [InlineData((int)PreparationStage.SourceRemoval, true)]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Native release counters are checked after explicit disposal; using protects cleanup if assertions fail.")]
   public void Migration_preparation_failure_preserves_source_and_allows_retry(int stageValue, bool remove) {
     var allocator = new TrackingNativeAllocator();
     var faults = new PreparationFaults();

@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Storage;
 using Roxy.Entities.Tests.Fixtures;
@@ -134,6 +135,8 @@ public sealed class EntityLifecycleTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification = "Assert.Throws invokes the action synchronously while the outer World is still alive.")]
   public void Scope_exception_releases_access_for_structural_operations() {
     using var world = new RuntimeBuilder().Build().CreateWorld();
     Assert.Throws<InvalidOperationException>((Action)(() =>
@@ -147,6 +150,9 @@ public sealed class EntityLifecycleTests {
   }
 
   [Fact]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Early disposal tests native release and post-disposal guards; using protects cleanup if setup fails.")]
   public void Disposed_world_rejects_lifecycle_and_diagnostics_before_handle_validation() {
     var allocator = new TrackingNativeAllocator();
     using var world = new RuntimeBuilder().Build().CreateWorld(allocator);
@@ -160,7 +166,7 @@ public sealed class EntityLifecycleTests {
     Assert.Throws<ObjectDisposedException>(() => world.Exists(default));
     Assert.Throws<ObjectDisposedException>(() => world.Destroy(default));
     Assert.Throws<ObjectDisposedException>(() => world.RequireLocation(default));
-    Assert.Throws<ObjectDisposedException>(() => world.ValidateInvariants());
+    Assert.Throws<ObjectDisposedException>(world.ValidateInvariants);
   }
 
   [Theory]
@@ -173,6 +179,9 @@ public sealed class EntityLifecycleTests {
   [InlineData((int)PreparationStage.AfterNativePayload, 1024)]
   [InlineData((int)PreparationStage.TargetAppend, 1)]
   [InlineData((int)PreparationStage.TargetAppend, 1024)]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Release counters are asserted after explicit disposal; using prevents leaks on earlier assertion failure.")]
   public void Create_preparation_failure_preserves_entities_and_is_retryable(int stageValue, int count) {
     var stage = (PreparationStage)stageValue;
     var allocator = new TrackingNativeAllocator();
@@ -219,7 +228,7 @@ public sealed class EntityLifecycleTests {
     Assert.Equal(before, world.GetStatistics());
     AssertPreserved(world, entities, locations, before);
     Assert.Equal(before.ChunkCount, allocator.ActiveBlocks);
-    using (var reader = world.Read()) { }
+    using (var _ = world.Read()) { }
 
     world.Destroy(entities[row]);
     Assert.False(world.Exists(entities[row]));
@@ -230,6 +239,9 @@ public sealed class EntityLifecycleTests {
   [Theory]
   [InlineData(0)]
   [InlineData(1024)]
+  [SuppressMessage("ReSharper", "DisposeOnUsingVariable",
+    Justification =
+      "Release counters are asserted after explicit disposal; using prevents leaks on earlier assertion failure.")]
   public void Native_allocator_zero_return_is_retryable_without_a_leaked_reservation(int count) {
     var allocator = new TrackingNativeAllocator();
     using var world = new RuntimeBuilder().Build().CreateWorld(allocator);
@@ -277,9 +289,9 @@ public sealed class EntityLifecycleTests {
     var active = store.ActiveChunks;
     Assert.Empty(empty);
     Assert.Same(append.Chunk, Assert.Single(active));
-    var collection = Assert.IsAssignableFrom<ICollection<ChunkDescriptor>>(active);
+    var collection = Assert.IsType<ICollection<ChunkDescriptor>>(active, false);
     Assert.True(collection.IsReadOnly);
-    Assert.Throws<NotSupportedException>(() => collection.Clear());
+    Assert.Throws<NotSupportedException>(collection.Clear);
     store.PrepareRemoval(append.Chunk);
     append.Chunk.RemoveAt(0);
     store.PublishRemoval(append.Chunk);
