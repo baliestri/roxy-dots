@@ -21,11 +21,14 @@ internal static class GeneratorHarness {
         nullableContextOptions: NullableContextOptions.Enable));
 
   internal static (Compilation Output, GeneratorDriverRunResult Result) RunGenerator(CSharpCompilation compilation) {
-    GeneratorDriver driver = CSharpGeneratorDriver.Create([new RoxyGenerator().AsSourceGenerator()],
-      driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, true));
-    driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var _);
+    var driver = CreateDriver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var _);
     return (output, driver.GetRunResult());
   }
+
+  /// <summary>A driver that tracks incremental steps; reuse it across runs to observe caching.</summary>
+  internal static GeneratorDriver CreateDriver()
+    => CSharpGeneratorDriver.Create([new RoxyGenerator().AsSourceGenerator()],
+      driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, true));
 
   internal static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(CSharpCompilation compilation,
     CancellationToken cancellationToken)
