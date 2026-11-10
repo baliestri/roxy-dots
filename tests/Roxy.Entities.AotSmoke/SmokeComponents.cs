@@ -24,4 +24,14 @@ internal static class SmokeComponents {
 
   [Tag]
   internal readonly struct Player : IComponent;
+
+  [Component]
+  internal struct Velocity(Vector3 value) : IComponent {
+    public Vector3 Value = value;
+  }
+
+  [Component]
+  internal struct Health(int value) : IComponent {
+    public int Value = value;
+  }
 }

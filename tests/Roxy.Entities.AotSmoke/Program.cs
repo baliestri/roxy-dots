@@ -13,7 +13,8 @@ internal static class Program {
       }
 
       StorageSmoke.Run();
-      Console.WriteLine("Native storage consumer workflows passed.");
+      QueryCommandSmoke.Run();
+      Console.WriteLine("Native storage, query and command consumer workflows passed.");
       return 0;
     }
     catch (Exception exception) {
