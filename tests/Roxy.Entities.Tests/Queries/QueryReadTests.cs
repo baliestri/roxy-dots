@@ -7,6 +7,7 @@ using Roxy.Entities.Access;
 using Roxy.Entities.Memory;
 using Roxy.Entities.Queries;
 using Roxy.Entities.Storage;
+using Roxy.Entities.Tests.Fixtures;
 
 namespace Roxy.Entities.Tests.Queries;
 
@@ -604,7 +605,7 @@ public sealed class QueryReadTests {
     for (var index = 0; index < 100; index++) AddPosition(world, index);
     var query = world.Query().Read<Position>().Prepare();
     for (var index = 0; index < 100; index++) SumPositions(query);
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     var sum = 0f;
     for (var index = 0; index < 100; index++) sum += SumPositions(query);
     var allocated = GC.GetAllocatedBytesForCurrentThread() - before;

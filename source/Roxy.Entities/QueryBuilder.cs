@@ -56,6 +56,16 @@ public sealed class QueryBuilder {
     return this;
   }
 
+  public QueryBuilder Write<T>() where T : unmanaged, IComponent {
+    var component = _owner.ResolveQueryComponent<T>();
+    if (component.IsTag) {
+      throw new InvalidOperationException("Tags have no data storage.");
+    }
+
+    _access.Add(new QueryAccessEntry(component.Id, QueryAccessMode.Write));
+    return this;
+  }
+
   public PreparedQuery Prepare() {
     _owner.EnsureQueryAlive();
     var definition = QueryDefinition.Create(_components, CollectionsMarshal.AsSpan(_all),

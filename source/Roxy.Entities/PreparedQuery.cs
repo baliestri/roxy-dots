@@ -18,4 +18,7 @@ public sealed class PreparedQuery {
 
   public QueryReadScope Read()
     => new(_owner, _plan, _owner.AcquireQuery(_plan, AccessKind.Read));
+
+  public QueryWriteScope Write()
+    => new(_owner, _plan, _owner.AcquireQuery(_plan, AccessKind.Write));
 }
