@@ -4,4 +4,13 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+
+  <!-- The generator and analyzers ship inside this package, so consumers install a single package.
+       The project reference only orders the build; nothing from it becomes a runtime dependency. -->
+  <ItemGroup>
+    <ProjectReference Include="../Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../Roxy.Entities.CodeAnalysis/bin/$(Configuration)/netstandard2.0/Roxy.Entities.CodeAnalysis.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
+  </ItemGroup>
 </Project>
