@@ -1,7 +1,10 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Runtime.CompilerServices;
 using Roxy.Entities.Access;
+using Roxy.Entities.Registration;
+using Roxy.Entities.Storage;
 
 namespace Roxy.Entities;
 
@@ -16,6 +19,42 @@ public sealed partial class World {
     return new WriteScope(this, _access.Acquire(AccessKind.Write));
   }
 
+  internal unsafe ref readonly T GetRead<T>(AccessToken token, Entity entity) where T : unmanaged, IComponent {
+    var address = ResolveAddress<T>(token, entity, AccessKind.Read);
+    return ref Unsafe.AsRef<T>((void*)address);
+  }
+
+  internal unsafe ref T GetWrite<T>(AccessToken token, Entity entity) where T : unmanaged, IComponent {
+    var address = ResolveAddress<T>(token, entity, AccessKind.Write);
+    return ref Unsafe.AsRef<T>((void*)address);
+  }
+
+  internal bool Has<T>(AccessToken token, Entity entity) where T : unmanaged, IComponent {
+    var chunk = ResolveComponent<T>(token, entity, AccessKind.Read, out var component, out var _);
+    return chunk.Archetype.Contains(component.Id);
+  }
+
   internal void Release(AccessToken token)
     => _access.Release(token);
+
+  private nint ResolveAddress<T>(AccessToken token, Entity entity, AccessKind requiredKind)
+    where T : unmanaged, IComponent {
+    var chunk = ResolveComponent<T>(token, entity, requiredKind, out var component, out var row);
+    if (!chunk.Archetype.Contains(component.Id) ||
+        component.IsTag) {
+      throw new InvalidOperationException("Component is absent or has no data storage.");
+    }
+
+    return chunk.AddressOf(chunk.Archetype.Layout.GetColumn(component.Id), row);
+  }
+
+  private ChunkDescriptor ResolveComponent<T>(AccessToken token, Entity entity, AccessKind requiredKind,
+    out RegisteredComponent component, out int row) where T : unmanaged, IComponent {
+    EnsureAlive();
+    _access.EnsureActive(token, requiredKind);
+    var location = RequireLocation(entity);
+    component = _components.Resolve<T>();
+    row = checked((int)location.Row);
+    return _chunks.Resolve(location.ChunkId);
+  }
 }

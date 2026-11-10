@@ -15,6 +15,20 @@ public readonly ref struct WriteScope {
     _token = token;
   }
 
+  /// <summary>Borrows mutable component data until this acquisition is disposed.</summary>
+  public ref T Get<T>(Entity entity) where T : unmanaged, IComponent
+    => ref Owner.GetWrite<T>(_token, entity);
+
+  public void Set<T>(Entity entity, in T value) where T : unmanaged, IComponent {
+    var snapshot = value;
+    Owner.GetWrite<T>(_token, entity) = snapshot;
+  }
+
+  public bool Has<T>(Entity entity) where T : unmanaged, IComponent
+    => Owner.Has<T>(_token, entity);
+
   public void Dispose()
     => _owner?.Release(_token);
+
+  private World Owner => _owner ?? throw new InvalidOperationException("Scope has no owning World.");
 }

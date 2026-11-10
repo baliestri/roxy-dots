@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace Roxy.Entities.AotSmoke;
@@ -10,10 +11,11 @@ internal static class StorageSmoke {
     var runtime = new RuntimeBuilder()
       .RegisterComponent<SmokeComponents.Position>("Position")
       .RegisterComponent<SmokeComponents.Value<int>>("Value<int>")
+      .RegisterComponent<SmokeComponents.Constructed>("Constructed")
       .RegisterTag<SmokeComponents.Player>("Player")
       .Build();
 
-    if (runtime.Components.Count != 3 ||
+    if (runtime.Components.Count != 4 ||
         !runtime.Components.Contains<SmokeComponents.Position>() ||
         !runtime.Components.Contains<SmokeComponents.Value<int>>() ||
         !runtime.Components.Contains<SmokeComponents.Player>() ||
@@ -59,6 +61,7 @@ internal static class StorageSmoke {
 
     writer.Dispose();
     RunEntityLifecycle(first, second);
+    RunTypedStorage(first);
     first.Dispose();
     first.Dispose();
     rejected = false;
@@ -72,6 +75,67 @@ internal static class StorageSmoke {
     if (!rejected ||
         first.Id == 0) {
       throw new InvalidOperationException("Disposed World access was not rejected.");
+    }
+  }
+
+  private static void RunTypedStorage(World world) {
+    var entity = world.Create();
+    var position = new SmokeComponents.Position(new Vector3(1, 2, 3));
+    var value = new SmokeComponents.Value<int>(17);
+    world.Add(entity, in position);
+    world.Add(entity, in value);
+    world.Add<SmokeComponents.Player>(entity);
+    world.Add<SmokeComponents.Constructed>(entity);
+    using (var read = world.Read()) {
+      if (read.Get<SmokeComponents.Position>(entity).Value != position.Value ||
+          read.Get<SmokeComponents.Value<int>>(entity).Data != 17 ||
+          !read.Has<SmokeComponents.Player>(entity) ||
+          read.Get<SmokeComponents.Constructed>(entity).Value != 0 ||
+          new SmokeComponents.Constructed().Value != 42) {
+        throw new InvalidOperationException("Migration did not preserve typed data or zero initialization.");
+      }
+    }
+
+    using (var write = world.Write()) {
+      ref var borrowed = ref write.Get<SmokeComponents.Position>(entity);
+      borrowed.Value = new Vector3(4, 5, 6);
+      write.Set(entity, new SmokeComponents.Value<int>(99));
+      write.Set(entity, in write.Get<SmokeComponents.Value<int>>(entity));
+      if (!write.Has<SmokeComponents.Player>(entity) ||
+          write.Get<SmokeComponents.Value<int>>(entity).Data != 99) {
+        throw new InvalidOperationException("Scoped generic component writes failed.");
+      }
+    }
+
+    world.Remove<SmokeComponents.Value<int>>(entity);
+    VerifyTypedRemoval(world, entity);
+    world.Remove<SmokeComponents.Player>(entity);
+    using (var read = world.Read()) {
+      if (read.Has<SmokeComponents.Player>(entity) ||
+          read.Get<SmokeComponents.Position>(entity).Value != new Vector3(4, 5, 6)) {
+        throw new InvalidOperationException("Tag removal corrupted typed data.");
+      }
+    }
+
+    world.Remove<SmokeComponents.Constructed>(entity);
+    world.Remove<SmokeComponents.Position>(entity);
+    world.Destroy(entity);
+    if (world.EntityCount != 0 ||
+        world.GetStatistics().ActivePayloadBytes != 0) {
+      throw new InvalidOperationException("Typed storage did not release native payloads.");
+    }
+  }
+
+  private static void VerifyTypedRemoval(World world, Entity entity) {
+    using var read = world.Read();
+    if (!world.Exists(entity) ||
+        world.EntityCount != 1 ||
+        read.Has<SmokeComponents.Value<int>>(entity) ||
+        !read.Has<SmokeComponents.Player>(entity) ||
+        read.Get<SmokeComponents.Constructed>(entity).Value != 0 ||
+        read.Get<SmokeComponents.Position>(entity).Value != new Vector3(4, 5, 6) ||
+        world.GetStatistics().ChunkCount != 1) {
+      throw new InvalidOperationException("Component removal corrupted identity, values or payload ownership.");
     }
   }
 

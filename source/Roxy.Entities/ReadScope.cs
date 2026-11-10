@@ -15,6 +15,15 @@ public readonly ref struct ReadScope {
     _token = token;
   }
 
+  /// <summary>Borrows component data until this acquisition is disposed.</summary>
+  public ref readonly T Get<T>(Entity entity) where T : unmanaged, IComponent
+    => ref Owner.GetRead<T>(_token, entity);
+
+  public bool Has<T>(Entity entity) where T : unmanaged, IComponent
+    => Owner.Has<T>(_token, entity);
+
   public void Dispose()
     => _owner?.Release(_token);
+
+  private World Owner => _owner ?? throw new InvalidOperationException("Scope has no owning World.");
 }

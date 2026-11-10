@@ -17,6 +17,11 @@ internal static class SmokeComponents {
     public T Data = data;
   }
 
+  [Component]
+  internal struct Constructed() : IComponent {
+    public int Value = 42;
+  }
+
   [Tag]
   internal readonly struct Player : IComponent;
 }
