@@ -38,19 +38,21 @@ public sealed partial class CommandBuffer : IDisposable {
     Storage.EnsureCapacity(commandCapacity, payloadByteCapacity);
   }
 
-  /// <summary>Clears the logical lengths, keeps capacity and returns to Recording. No live World is required.</summary>
+  /// <summary>
+  ///   Clears the logical lengths and LastResult, keeps capacity and returns to Recording. No live World is required.
+  /// </summary>
   public void Reset() {
     ObjectDisposedException.ThrowIf(State == CommandBufferState.Disposed, this);
     RequireNotPlaying(State);
     Storage.Reset();
+    LastResult = null;
     State = CommandBufferState.Recording;
   }
 
   public CommandBufferStatistics GetStatistics() {
     ObjectDisposedException.ThrowIf(State == CommandBufferState.Disposed, this);
-    // Nothing is applied until playback exists; TotalApplied becomes a cumulative counter with it.
     return new CommandBufferStatistics(Storage.Count, Storage.CommandCapacity, Storage.PayloadBytes,
-      Storage.PayloadCapacity, Storage.GrowthEvents, Storage.TotalRecorded, 0);
+      Storage.PayloadCapacity, Storage.GrowthEvents, Storage.TotalRecorded, _totalApplied);
   }
 
   internal static void RequireRecording(CommandBufferState state) {

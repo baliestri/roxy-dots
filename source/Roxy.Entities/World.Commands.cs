@@ -11,6 +11,9 @@ public sealed partial class World {
   /// <summary>Total commands recorded by every buffer of this World; saturates instead of overflowing.</summary>
   internal long RecordedCommandCount { get; private set; }
 
+  /// <summary>Total recorded commands applied by playback in this World; saturates instead of overflowing.</summary>
+  internal long ExecutedCommandCount { get; private set; }
+
   /// <summary>Creates a buffer bound to this World. Capacities are absolute totals and never shrink.</summary>
   public CommandBuffer CreateCommandBuffer(int commandCapacity = 0, int payloadByteCapacity = 0) {
     EnsureAlive();
@@ -47,6 +50,9 @@ public sealed partial class World {
 
   internal void OnCommandRecorded()
     => RecordedCommandCount = RecordedCommandCount == long.MaxValue ? long.MaxValue : RecordedCommandCount + 1;
+
+  internal void OnCommandExecuted()
+    => ExecutedCommandCount = ExecutedCommandCount == long.MaxValue ? long.MaxValue : ExecutedCommandCount + 1;
 
   /// <summary>
   ///   Applies one recorded operation under an already active structural token. Semantic outcomes are returned;
