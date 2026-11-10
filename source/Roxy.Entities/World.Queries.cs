@@ -3,10 +3,48 @@
 
 using Roxy.Entities.Access;
 using Roxy.Entities.Queries;
+using Roxy.Entities.Registration;
 
 namespace Roxy.Entities;
 
 public sealed partial class World {
+  public QueryBuilder Query() {
+    EnsureAlive();
+    return new QueryBuilder(this, _components);
+  }
+
+  internal void EnsureQueryAlive()
+    => EnsureAlive();
+
+  internal RegisteredComponent ResolveQueryComponent<T>() where T : unmanaged, IComponent {
+    EnsureAlive();
+    return _components.Resolve<T>();
+  }
+
+  internal AccessToken AcquireQuery(QueryPlan plan, AccessKind kind) {
+    EnsureAlive();
+    ValidateQueryPlan(plan, kind);
+    return _access.Acquire(kind);
+  }
+
+  internal void ValidateQueryAccess(QueryPlan plan, AccessToken token, AccessKind kind) {
+    EnsureAlive();
+    ValidateQueryPlan(plan, kind);
+    _access.EnsureActive(token, kind);
+  }
+
+  private void ValidateQueryPlan(QueryPlan plan, AccessKind kind) {
+    if (kind is not (AccessKind.Read or AccessKind.Write)) {
+      throw new ArgumentOutOfRangeException(nameof(kind), kind, "Queries require Read or Write access.");
+    }
+
+    _queries.Validate(plan);
+    if (kind == AccessKind.Read &&
+        plan.Definition.Access.HasWrites) {
+      throw new InvalidOperationException("A query declaring writes cannot acquire Read access.");
+    }
+  }
+
   internal QueryPlan PrepareQuery(QueryDefinition definition) {
     EnsureAlive();
     var token = _access.Acquire(AccessKind.Structural);
