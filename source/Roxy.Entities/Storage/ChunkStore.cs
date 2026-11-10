@@ -1,0 +1,224 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using Roxy.Entities.Diagnostics;
+using Roxy.Entities.Memory;
+
+namespace Roxy.Entities.Storage;
+
+internal sealed class ChunkStore : IDisposable {
+  private readonly INativeAllocator _allocator;
+  private readonly List<ChunkDescriptor?> _chunks = [null];
+  private readonly PreparationFaults _faults;
+  private readonly List<uint> _freeIds = [];
+  private bool _disposed;
+  private ulong _generation;
+  private ChunkDescriptor? _pendingChunk;
+  private ChunkReservation? _pendingOwner;
+
+  internal ChunkStore(INativeAllocator allocator, PreparationFaults faults) {
+    ArgumentNullException.ThrowIfNull(allocator);
+    ArgumentNullException.ThrowIfNull(faults);
+    _allocator = allocator;
+    _faults = faults;
+  }
+
+  internal int Count { get; private set; }
+  internal long ActivePayloadBytes { get; private set; }
+  internal long PeakPayloadBytes { get; private set; }
+  internal long GrowthEvents { get; private set; }
+
+  public void Dispose() {
+    if (_disposed) {
+      return;
+    }
+
+    AbortAppend(_generation);
+    for (var index = 1; index < _chunks.Count; index++) {
+      if (_chunks[index] is not { } chunk) {
+        continue;
+      }
+
+      chunk.Archetype.RemoveChunk(chunk);
+      _chunks[index] = null;
+      ReleasePayload(chunk.Payload);
+    }
+
+    Count = 0;
+    _freeIds.Clear();
+    _disposed = true;
+  }
+
+  internal AppendReservation PrepareAppend(Archetype archetype) {
+    ObjectDisposedException.ThrowIf(_disposed, this);
+    ArgumentNullException.ThrowIfNull(archetype);
+    if (_pendingChunk is not null) {
+      throw new InvalidOperationException("Only one append may be pending in a store.");
+    }
+
+    var generation = checked(_generation + 1);
+    archetype.BindChunks(this);
+    _faults.Before(PreparationStage.TargetAppend);
+    ChunkDescriptor chunk;
+    ChunkReservation? owner = null;
+    if (archetype.NonFullChunks.Count != 0) {
+      chunk = archetype.NonFullChunks[^1];
+    }
+    else {
+      _faults.Before(PreparationStage.ChunkMetadata);
+      var proposedId = _freeIds.Count == 0 ? checked((uint)_chunks.Count) : _freeIds[^1];
+      _chunks.EnsureCapacity(checked(_chunks.Count + 1));
+      archetype.Chunks.EnsureCapacity(checked(archetype.Chunks.Count + 1));
+      archetype.NonFullChunks.EnsureCapacity(checked(archetype.NonFullChunks.Count + 1));
+      _faults.Before(PreparationStage.NativePayload);
+      owner = PrepareChunk(archetype, proposedId);
+      chunk = owner.Chunk;
+    }
+
+    _generation = generation;
+    _pendingChunk = chunk;
+    _pendingOwner = owner;
+    return new AppendReservation(this, generation, chunk, chunk.Count);
+  }
+
+  internal void PublishAppend(ulong generation, ChunkDescriptor chunk, int row, Entity entity) {
+    ObjectDisposedException.ThrowIf(_disposed, this);
+    if (_pendingChunk is null ||
+        generation != _generation ||
+        !ReferenceEquals(chunk, _pendingChunk) ||
+        row != chunk.Count ||
+        row >= chunk.Archetype.Layout.Capacity ||
+        _pendingOwner is { IsPending: false }) {
+      throw new InvalidOperationException("Append reservation is no longer active.");
+    }
+
+    var freeIndex = -1;
+    if (_pendingOwner is not null &&
+        chunk.Id < (uint)_chunks.Count) {
+      freeIndex = _freeIds.IndexOf(chunk.Id);
+      if (freeIndex < 0 ||
+          _chunks[(int)chunk.Id] is not null) {
+        throw new InvalidOperationException("Proposed chunk ID is no longer available.");
+      }
+    }
+
+    // All capacity and ownership checks precede the first payload write.
+    chunk.WriteEntity(row, entity);
+    if (_pendingOwner is not null) {
+      _pendingOwner.Transfer();
+      if (freeIndex < 0) {
+        _chunks.Add(chunk);
+      }
+      else {
+        _freeIds[freeIndex] = _freeIds[^1];
+        _freeIds.RemoveAt(_freeIds.Count - 1);
+        _chunks[(int)chunk.Id] = chunk;
+      }
+
+      chunk.Archetype.AddChunk(chunk);
+      Count++;
+    }
+
+    chunk.Count++;
+    if (chunk.Count == chunk.Archetype.Layout.Capacity) {
+      chunk.Archetype.RemoveNonFull(chunk);
+    }
+
+    _pendingChunk = null;
+    _pendingOwner = null;
+  }
+
+  internal void AbortAppend(ulong generation) {
+    if (_pendingChunk is null ||
+        generation != _generation) {
+      return;
+    }
+
+    var owner = _pendingOwner;
+    _pendingChunk = null;
+    _pendingOwner = null;
+    owner?.Dispose();
+  }
+
+  internal void PrepareRemoval(ChunkDescriptor chunk) {
+    Validate(chunk);
+    if (chunk.Count == 0) {
+      throw new InvalidOperationException("Chunk has no occupied row to remove.");
+    }
+
+    _faults.Before(PreparationStage.SourceRemoval);
+    chunk.Archetype.NonFullChunks.EnsureCapacity(checked(chunk.Archetype.NonFullChunks.Count + 1));
+    _freeIds.EnsureCapacity(checked(_freeIds.Count + 1));
+  }
+
+  internal void PublishRemoval(ChunkDescriptor chunk) {
+    Validate(chunk);
+    if (chunk.Count == 0) {
+      chunk.Archetype.RemoveChunk(chunk);
+      _chunks[(int)chunk.Id] = null;
+      _freeIds.Add(chunk.Id);
+      Count--;
+      ReleasePayload(chunk.Payload);
+    }
+    else {
+      chunk.Archetype.AddNonFull(chunk);
+    }
+  }
+
+  internal ChunkDescriptor Resolve(uint id) {
+    ObjectDisposedException.ThrowIf(_disposed, this);
+    if (id == 0 ||
+        id >= (uint)_chunks.Count ||
+        _chunks[(int)id] is not { } chunk) {
+      throw new InvalidOperationException("Chunk ID is not active.");
+    }
+
+    return chunk;
+  }
+
+  internal void ReleasePayload(NativeBlock block) {
+    if (block.IsDisposed) {
+      return;
+    }
+
+    ActivePayloadBytes -= checked((long)block.ByteCount);
+    block.Dispose();
+  }
+
+  private ChunkReservation PrepareChunk(Archetype archetype, uint proposedId) {
+    var block = NativeBlock.Allocate(_allocator, ChunkLayout.PAYLOAD_BYTES, ChunkLayout.ALIGNMENT);
+    var recorded = false;
+    try {
+      RecordPayloadAllocation(block.ByteCount);
+      recorded = true;
+      _faults.Before(PreparationStage.AfterNativePayload);
+      return new ChunkReservation(this, archetype, proposedId, block);
+    }
+    catch {
+      if (recorded) {
+        ReleasePayload(block);
+      }
+      else {
+        block.Dispose();
+      }
+
+      throw;
+    }
+  }
+
+  private void RecordPayloadAllocation(nuint byteCount) {
+    var active = checked(ActivePayloadBytes + (long)byteCount);
+    var peak = Math.Max(PeakPayloadBytes, active);
+    var growth = checked(GrowthEvents + 1);
+    ActivePayloadBytes = active;
+    PeakPayloadBytes = peak;
+    GrowthEvents = growth;
+  }
+
+  private void Validate(ChunkDescriptor chunk) {
+    ArgumentNullException.ThrowIfNull(chunk);
+    if (!ReferenceEquals(Resolve(chunk.Id), chunk)) {
+      throw new ArgumentException("Descriptor is not owned by this store.", nameof(chunk));
+    }
+  }
+}

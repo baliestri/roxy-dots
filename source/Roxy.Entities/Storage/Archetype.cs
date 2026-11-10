@@ -5,8 +5,6 @@ using Roxy.Entities.Registration;
 
 namespace Roxy.Entities.Storage;
 
-// Task 8 adds the chunk occupancy part without introducing descriptors here.
-// ReSharper disable once PartialTypeWithSinglePart
 internal sealed partial class Archetype {
   internal Archetype(uint id, ArchetypeSignature signature, ChunkLayout layout) {
     Id = id;

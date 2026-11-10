@@ -1,6 +1,8 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using Roxy.Entities.Diagnostics;
+
 namespace Roxy.Entities.Storage;
 
 internal sealed class EntityTable {
@@ -8,14 +10,16 @@ internal sealed class EntityTable {
   private const int PAGE_SIZE = 4096;
   private const uint PAGE_MASK = 4095;
   private const uint FREE_END = uint.MaxValue;
+  private readonly PreparationFaults? _faults;
   private readonly uint _initialGeneration;
 
   private readonly List<EntitySlot[]> _pages = [];
   private uint _freeHead = FREE_END;
 
-  internal EntityTable(uint initialGeneration = 1) {
+  internal EntityTable(uint initialGeneration = 1, PreparationFaults? faults = null) {
     ArgumentOutOfRangeException.ThrowIfZero(initialGeneration);
     _initialGeneration = initialGeneration;
+    _faults = faults;
   }
 
   internal uint AliveCount { get; private set; }
@@ -40,6 +44,7 @@ internal sealed class EntityTable {
       index = AllocatedSlotCount;
       var page = checked((int)(index >> PAGE_SHIFT));
       if (page == _pages.Count) {
+        _faults?.Before(PreparationStage.EntityPage);
         // Both the page and its directory entry must exist before consuming an index.
         _pages.Add(new EntitySlot[PAGE_SIZE]);
       }
