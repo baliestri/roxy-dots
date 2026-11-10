@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using Roxy.Entities.Diagnostics;
+using Roxy.Entities.Queries;
 using Roxy.Entities.Registration;
 
 namespace Roxy.Entities.Storage;
@@ -11,13 +12,15 @@ internal sealed class ArchetypeRegistry {
   private readonly ComponentRegistry _components;
   private readonly PreparationFaults? _faults;
   private readonly List<Archetype> _published = [];
+  private readonly QueryRegistry? _queries;
 
   internal ArchetypeRegistry(ComponentRegistry components, IEqualityComparer<ArchetypeSignature>? comparer = null,
-    PreparationFaults? faults = null) {
+    PreparationFaults? faults = null, QueryRegistry? queries = null) {
     ArgumentNullException.ThrowIfNull(components);
     _components = components;
     _bySignature = new Dictionary<ArchetypeSignature, Archetype>(comparer);
     _faults = faults;
+    _queries = queries;
     Archetypes = _published.AsReadOnly();
   }
 
@@ -50,13 +53,16 @@ internal sealed class ArchetypeRegistry {
     var id = checked((uint)_published.Count + 1);
     var archetype = new Archetype(id, signature, layout);
     var capacity = checked(_published.Count + 1);
+    var updates = _queries?.PrepareArchetype(archetype) ?? [];
     _bySignature.EnsureCapacity(capacity);
     _published.EnsureCapacity(capacity);
     _faults?.Before(PreparationStage.Archetype);
+    _faults?.Before(PreparationStage.QueryPublication);
 
     // No growth or fallible preparation remains after the first publication.
     _bySignature.Add(signature, archetype);
     _published.Add(archetype);
+    _queries?.PublishArchetype(updates);
     return archetype;
   }
 }

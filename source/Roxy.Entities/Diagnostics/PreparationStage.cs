@@ -11,5 +11,8 @@ internal enum PreparationStage {
   NativePayload,
   AfterNativePayload,
   TargetAppend,
-  SourceRemoval
+  SourceRemoval,
+  QueryPlan,
+  QueryBinding,
+  QueryPublication
 }
