@@ -1,0 +1,42 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+namespace Roxy.Entities.CodeAnalysis.Tests.Harness;
+
+/// <summary>Compiles sources in memory against the real runtime and drives the generator over them.</summary>
+internal static class GeneratorHarness {
+  private readonly static ImmutableArray<MetadataReference> References = CreateReferences();
+
+  internal static CSharpCompilation Compile(params string[] sources)
+    => CSharpCompilation.Create("Consumer",
+      sources.Select(static (source, index) => CSharpSyntaxTree.ParseText(source, path: $"Source{index}.cs")),
+      References,
+      new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
+        nullableContextOptions: NullableContextOptions.Enable));
+
+  internal static (Compilation Output, GeneratorDriverRunResult Result) RunGenerator(CSharpCompilation compilation) {
+    GeneratorDriver driver = CSharpGeneratorDriver.Create([new RoxyGenerator().AsSourceGenerator()],
+      driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, true));
+    driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var _);
+    return (output, driver.GetRunResult());
+  }
+
+  internal static ImmutableArray<Diagnostic> Errors(Compilation compilation)
+    => [.. compilation.GetDiagnostics().Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)];
+
+  private static ImmutableArray<MetadataReference> CreateReferences() {
+    var platform = (string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!;
+    var paths = platform.Split(Path.PathSeparator).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    paths.Add(typeof(World).Assembly.Location);
+    // The test assembly itself must not leak its own fixtures into in-memory compilations.
+    paths.Remove(typeof(GeneratorHarness).Assembly.Location);
+    return [
+      .. paths.Order(StringComparer.OrdinalIgnoreCase).Select(static path
+        => (MetadataReference)MetadataReference.CreateFromFile(path))
+    ];
+  }
+}

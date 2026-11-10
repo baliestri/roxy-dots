@@ -10,12 +10,14 @@
   </Folder>
   <Folder Name="/Source/">
     <Project Path="source/Roxy.Entities/Roxy.Entities.csproj" />
+    <Project Path="source/Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj" />
   </Folder>
   <Folder Name="/Benchmarks/">
     <Project Path="benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/Roxy.Entities.Tests/Roxy.Entities.Tests.csproj" />
+    <Project Path="tests/Roxy.Entities.CodeAnalysis.Tests/Roxy.Entities.CodeAnalysis.Tests.csproj" />
     <Project Path="tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj" />
   </Folder>
 </Solution>

@@ -1,0 +1,52 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Globalization;
+using Microsoft.CodeAnalysis;
+
+namespace Roxy.Entities.CodeAnalysis.Classification;
+
+/// <summary>Metadata names of the runtime contracts the generator and analyzers recognize.</summary>
+internal static class KnownTypes {
+  internal const string COMPONENT_ATTRIBUTE = "Roxy.Entities.ComponentAttribute";
+  internal const string TAG_ATTRIBUTE = "Roxy.Entities.TagAttribute";
+  internal const string MODULE_ATTRIBUTE = "Roxy.Entities.ModuleAttribute";
+  internal const string REGISTERS_ATTRIBUTE = "Roxy.Entities.RegistersAttribute`1";
+  internal const string COMPONENT_INTERFACE = "Roxy.Entities.IComponent";
+
+  private readonly static SymbolDisplayFormat MetadataFormat = new(
+    typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
+
+  /// <summary>Compares a type with a metadata name such as <c>Namespace.Type`1</c>, ignoring type arguments.</summary>
+  internal static bool Is(ITypeSymbol? type, string metadataName) {
+    if (type is not INamedTypeSymbol named) {
+      return false;
+    }
+
+    var definition = named.OriginalDefinition;
+    var name = definition.ToDisplayString(MetadataFormat);
+    if (definition.Arity != 0) {
+      name += "`" + definition.Arity.ToString(CultureInfo.InvariantCulture);
+    }
+
+    return string.Equals(name, metadataName, StringComparison.Ordinal);
+  }
+
+  internal static bool HasAttribute(ISymbol symbol, string metadataName) {
+    foreach (var attribute in symbol.GetAttributes())
+      if (Is(attribute.AttributeClass, metadataName)) {
+        return true;
+      }
+
+    return false;
+  }
+
+  internal static bool Implements(ITypeSymbol type, string metadataName) {
+    foreach (var candidate in type.AllInterfaces)
+      if (Is(candidate, metadataName)) {
+        return true;
+      }
+
+    return false;
+  }
+}
