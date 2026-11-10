@@ -155,7 +155,8 @@ public sealed class CommandRecordingTests {
     commands.Set(entity, new Health(4));
     commands.Destroy(entity);
     Assert.Equal(7, commands.GetStatistics().Count);
-    Assert.Equal(before, world.GetStatistics());
+    // Recording counts the commands but never touches storage until playback.
+    Assert.Equal(before with { CommandsRecorded = before.CommandsRecorded + 7 }, world.GetStatistics());
     Assert.Equal(location, world.RequireLocation(entity));
     using var read = world.Read();
     Assert.Equal(1, read.Get<Health>(entity).Value);

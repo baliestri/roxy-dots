@@ -8,8 +8,15 @@ namespace Roxy.Entities;
 public sealed partial class World {
   public WorldStatistics GetStatistics() {
     EnsureAlive();
+    // Every value comes from a maintained counter; nothing is enumerated or formatted here.
     return new WorldStatistics(_entities.AliveCount, _entities.AllocatedSlotCount, _entities.PageCount,
-      _archetypes.Count, _chunks.Count, _chunks.ActivePayloadBytes, 0, _chunks.PeakPayloadBytes, _chunks.GrowthEvents);
+      _archetypes.Count, _chunks.Count, _chunks.ActivePayloadBytes, 0, _chunks.PeakPayloadBytes, _chunks.GrowthEvents) {
+      QueryPlanCount = _queries.Count,
+      QueryBindingCount = _queries.BindingCount,
+      QueryGrowthEvents = _queries.GrowthEvents,
+      CommandsRecorded = RecordedCommandCount,
+      CommandsExecuted = ExecutedCommandCount
+    };
   }
 
   internal void ValidateInvariants() {

@@ -71,7 +71,12 @@ public sealed class QueryCommandFailureTests {
     faults.Arm((PreparationStage)stageValue, occurrence);
     Assert.Throws<OutOfMemoryException>(() => world.Query().All<Health>().Prepare());
     faults.Disarm();
-    Assert.Equal(before, world.GetStatistics());
+    // Nothing is published, but capacity reserved before the failure stays observable as growth.
+    var after = world.GetStatistics();
+    Assert.Equal(before with { QueryGrowthEvents = after.QueryGrowthEvents }, after);
+    Assert.True(after.QueryGrowthEvents >= before.QueryGrowthEvents);
+    Assert.Equal(0, after.QueryPlanCount);
+    Assert.Equal(0, after.QueryBindingCount);
     world.ValidateInvariants();
     var query = world.Query().Read<Health>().Prepare();
     Assert.Equal(3, SumHealth(query));

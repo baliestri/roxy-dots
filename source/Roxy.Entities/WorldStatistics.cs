@@ -5,7 +5,10 @@ using System.Runtime.InteropServices;
 
 namespace Roxy.Entities;
 
-/// <summary>Counts storage structures and native payload bytes, not managed object sizes.</summary>
+/// <summary>
+///   Counts storage structures and native payload bytes, not managed object sizes. <see cref="GrowthEvents" /> counts
+///   native payload growth only; query and command counters are separate init properties.
+/// </summary>
 [StructLayout(LayoutKind.Auto)]
 public readonly record struct WorldStatistics(
   uint EntityCount,
@@ -17,4 +20,19 @@ public readonly record struct WorldStatistics(
   long RetainedPayloadBytes,
   long PeakPayloadBytes,
   long GrowthEvents
-);
+) {
+  /// <summary>Prepared queries published in this World.</summary>
+  public int QueryPlanCount { get; init; }
+
+  /// <summary>Published query-to-archetype bindings, including bindings to archetypes without chunks.</summary>
+  public int QueryBindingCount { get; init; }
+
+  /// <summary>Capacity growth of query metadata; growth reserved by a failed preparation stays counted.</summary>
+  public long QueryGrowthEvents { get; init; }
+
+  /// <summary>Commands recorded by every buffer of this World; cumulative and saturating.</summary>
+  public long CommandsRecorded { get; init; }
+
+  /// <summary>Recorded commands applied by playback; a failed command is never counted. Cumulative and saturating.</summary>
+  public long CommandsExecuted { get; init; }
+}
