@@ -4,10 +4,14 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using static Roxy.Entities.Benchmarks.BenchmarkComponents;
+using static Roxy.Entities.Benchmarks.BenchmarkSystems;
 
 namespace Roxy.Entities.Benchmarks;
 
-/// <summary>Compares a prepared query traversal with a plain array baseline doing the same per-row work.</summary>
+/// <summary>
+///   Compares four ways of doing the same per-row work over the same data: a plain array baseline, a prepared query
+///   with typed column access, the same query with column handles, and a generated system runner.
+/// </summary>
 internal static class QueryBenchmarks {
   private const int LOOKUP_SEED = 1234;
 
@@ -20,6 +24,9 @@ internal static class QueryBenchmarks {
     foreach (var size in lookups) RunRandomLookup(size, samples);
   }
 
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before the World is disposed.")]
   private static void RunSequential(int size, int samples) {
     var passes = Math.Clamp(2_000_000 / size, 4, 200_000);
     using var world = CreateRuntime().CreateWorld();
@@ -34,52 +41,38 @@ internal static class QueryBenchmarks {
     var velocities = new Velocity[size];
     for (var index = 0; index < size; index++) velocities[index] = new Velocity(InitialVelocity(index));
     var update = world.Query().Write<Position>().Read<Velocity>().Prepare();
+    var positionColumn = update.Column<Position>();
+    var velocityColumn = update.Column<Velocity>();
     var read = world.Query().Read<Position>().Prepare();
+    var runner = MoveSystem.Prepare(world);
     var expected = passes * SumVelocityX(size);
+    var resetWorld = () => ResetPositions(update);
+    var worldChecksum = () => ChecksumQuery(read);
+    (string Name, Action Reset, Action Body, Func<long> Checksum)[] variants = [
+      ("array", () => Array.Clear(positions), () => ArrayPasses(positions, velocities, passes),
+        () => ChecksumArray(positions)),
+      ("query", resetWorld, () => QueryPasses(update, passes), worldChecksum),
+      ("query-handles", resetWorld, () => HandlePasses(update, positionColumn, velocityColumn, passes),
+        worldChecksum),
+      ("runner", resetWorld, () => RunnerPasses(runner, passes), worldChecksum)
+    ];
     // Equivalence gate: identical data and passes must produce identical results before any timing is trusted.
-    ResetArray();
-    ArrayBody();
-    ResetQuery();
-    QueryBody();
-    if (ArrayChecksum() != expected ||
-        QueryChecksum() != expected) {
-      throw new InvalidOperationException(FormattableString.Invariant(
-        $"n={size}: array checksum {ArrayChecksum()} and query checksum {QueryChecksum()} differ from {expected}."));
+    foreach (var variant in variants) {
+      variant.Reset();
+      variant.Body();
+      if (variant.Checksum() != expected) {
+        throw new InvalidOperationException(FormattableString.Invariant(
+          $"n={size}: {variant.Name} checksum {variant.Checksum()} differs from {expected}."));
+      }
     }
 
-    var operations = size * passes;
-    BenchmarkMeasurement.Run(FormattableString.Invariant($"array/sequential n={size} passes={passes}"), operations,
-      samples, ResetArray, ArrayBody, ArrayChecksum, expected, static () => { });
-    BenchmarkMeasurement.Run(FormattableString.Invariant($"query/sequential n={size} passes={passes}"), operations,
-      samples, ResetQuery, QueryBody, QueryChecksum, expected, static () => { });
+    foreach (var variant in variants)
+      BenchmarkMeasurement.Run(FormattableString.Invariant($"{variant.Name}/sequential n={size} passes={passes}"),
+        size * passes, samples, variant.Reset, variant.Body, variant.Checksum, expected, static () => { });
+
     var statistics = world.GetStatistics();
     Console.WriteLine(FormattableString.Invariant(
       $"  chunks={statistics.ChunkCount}; active native={statistics.ActivePayloadBytes} B; peak native={statistics.PeakPayloadBytes} B; entities={entities.Length}"));
-    return;
-
-    void ResetArray() {
-      Array.Clear(positions);
-    }
-
-    void ArrayBody() {
-      ArrayPasses(positions, velocities, passes);
-    }
-
-    long ArrayChecksum() {
-      return ChecksumArray(positions);
-    }
-
-    void ResetQuery() {
-      ResetPositions(update);
-    }
-
-    void QueryBody() {
-      QueryPasses(update, passes);
-    }
-
-    long QueryChecksum() {
-      return ChecksumQuery(read);
-    }
   }
 
   [SuppressMessage("ReSharper", "AccessToDisposedClosure",
@@ -136,6 +129,22 @@ internal static class QueryBenchmarks {
         for (var row = 0; row < positions.Length; row++) positions[row].Value += velocities[row].Value;
       }
     }
+  }
+
+  private static void HandlePasses(PreparedQuery query, QueryColumn<Position> positionColumn,
+    QueryColumn<Velocity> velocityColumn, int passes) {
+    for (var pass = 0; pass < passes; pass++) {
+      using var scope = query.Write();
+      foreach (var chunk in scope) {
+        var positions = chunk.Write(positionColumn);
+        var velocities = chunk.Read(velocityColumn);
+        for (var row = 0; row < positions.Length; row++) positions[row].Value += velocities[row].Value;
+      }
+    }
+  }
+
+  private static void RunnerPasses(MoveSystem.Runner runner, int passes) {
+    for (var pass = 0; pass < passes; pass++) runner.Run(default);
   }
 
   private static void LookupPasses(World world, Entity[] order, int passes) {
