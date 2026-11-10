@@ -16,6 +16,7 @@
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply        # full validation cycle
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Benchmark              # quick benchmark pass (--quick)
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Benchmark -Full        # full benchmark run; takes minutes
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Pack                   # packs the runtime and verifies the package
 
   -Verbose prints the complete command output instead of the filtered summary.
   Any external command that exits with a nonzero code stops the script with exit code 1.
@@ -24,7 +25,7 @@
 param(
   [Parameter(Mandatory, ParameterSetName = 'Run')]
   [ValidateSet('Test', 'CleanupCode', 'InspectCode', 'Restore', 'Build', 'DiffCheck', 'AotSmoke', 'AotPublish',
-    'Benchmark', 'Validate')]
+    'Benchmark', 'Pack', 'Validate')]
   [string] $Task,
 
   [Parameter(ParameterSetName = 'List')]
@@ -66,6 +67,7 @@ $Tasks = [ordered]@{
   AotSmoke    = 'Runs the Roxy.Entities.AotSmoke smoke test under JIT (Release).'
   AotPublish  = 'Publishes the smoke test with NativeAOT (Release) to artifacts/aot/<rid> and runs the binary.'
   Benchmark   = 'Runs Roxy.Entities.Benchmarks in Release with --quick, or the full mode with -Full.'
+  Pack        = 'Packs Roxy.Entities (Release) into artifacts/packages and verifies the generator ships inside it.'
   Validate    = 'Validation cycle: cleanup (with -Apply), inspection, build, Debug and Release tests, diff check.'
 }
 
@@ -290,6 +292,49 @@ function Invoke-Benchmark {
   Assert-Success $result
 }
 
+function Invoke-Pack {
+  Write-Step 'Pack (Release)'
+  $output = 'artifacts/packages'
+  $result = Invoke-Native dotnet @('pack', 'source/Roxy.Entities/Roxy.Entities.csproj', '-c', 'Release', '-o', $output)
+  Write-CommandOutput $result { $input | Where-Object { $_ -match ': (error|warning) |Successfully created' } }
+  Assert-Success $result
+
+  $package = Get-ChildItem (Join-Path $RepoRoot $output) -Filter 'Roxy.Entities.*.nupkg' |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+  if (-not $package) {
+    throw "No Roxy.Entities package was produced in $output."
+  }
+
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $archive = [System.IO.Compression.ZipFile]::OpenRead($package.FullName)
+  try {
+    $entries = @($archive.Entries | ForEach-Object { $_.FullName })
+    $nuspec = $archive.Entries | Where-Object { $_.FullName -like '*.nuspec' } | Select-Object -First 1
+    $reader = [System.IO.StreamReader]::new($nuspec.Open())
+    try { $manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+  }
+  finally {
+    $archive.Dispose()
+  }
+
+  # The single-package contract: the analyzer is inside, and nothing it needs leaks out as a dependency.
+  $analyzer = 'analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.dll'
+  if ($entries -notcontains $analyzer) {
+    throw "The package does not contain $analyzer."
+  }
+
+  if ($entries -notcontains 'lib/net10.0/Roxy.Entities.dll') {
+    throw 'The package does not contain lib/net10.0/Roxy.Entities.dll.'
+  }
+
+  if ($manifest -match '<dependency ') {
+    throw 'The package declares dependencies; the runtime must have none and the generator dependencies stay private.'
+  }
+
+  Write-Host "Package verified: $($package.Name) ($($package.Length) bytes)" -ForegroundColor Green
+  $entries | Where-Object { $_ -match '^(lib|analyzers)/' } | ForEach-Object { Write-Host "  $_" }
+}
+
 function Invoke-Validate {
   if (-not $Apply) {
     Write-Host 'Validate without -Apply: the cleanup step is only simulated.' -ForegroundColor Yellow
@@ -330,6 +375,7 @@ try {
     'AotSmoke' { Invoke-AotSmoke }
     'AotPublish' { Invoke-AotPublish }
     'Benchmark' { Invoke-Benchmark }
+    'Pack' { Invoke-Pack }
     'Validate' { Invoke-Validate }
   }
 
