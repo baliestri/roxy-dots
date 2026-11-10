@@ -58,5 +58,19 @@ public readonly ref struct QueryWriteChunk {
     return new Span<T>((byte*)_chunk!.Payload.Address + column.Offset, _chunk.Count);
   }
 
+  /// <summary>Borrows a declared RO or RW column through a handle of this query.</summary>
+  public unsafe ReadOnlySpan<T> Read<T>(QueryColumn<T> column) where T : unmanaged, IComponent {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    var layout = _binding!.GetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Read);
+    return new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + layout.Offset, _chunk.Count);
+  }
+
+  /// <summary>Borrows a declared RW column through a handle of this query.</summary>
+  public unsafe Span<T> Write<T>(QueryColumn<T> column) where T : unmanaged, IComponent {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    var layout = _binding!.GetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Write);
+    return new Span<T>((byte*)_chunk!.Payload.Address + layout.Offset, _chunk.Count);
+  }
+
   private World Owner => field ?? throw new InvalidOperationException("Chunk has no owning World.");
 }

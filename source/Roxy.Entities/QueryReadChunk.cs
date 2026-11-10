@@ -49,5 +49,12 @@ public readonly ref struct QueryReadChunk {
     return new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + column.Offset, _chunk.Count);
   }
 
+  /// <summary>Borrows a column through a handle of this query, without a per-chunk type lookup.</summary>
+  public unsafe ReadOnlySpan<T> Read<T>(QueryColumn<T> column) where T : unmanaged, IComponent {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    var layout = _binding!.GetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Read);
+    return new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + layout.Offset, _chunk.Count);
+  }
+
   private World Owner => field ?? throw new InvalidOperationException("Chunk has no owning World.");
 }

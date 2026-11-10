@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using Roxy.Entities.Registration;
 using Roxy.Entities.Storage;
 
@@ -21,6 +22,24 @@ internal sealed class QueryArchetypeBinding {
 
   internal Archetype Archetype { get; }
   internal ReadOnlySpan<QueryColumnBinding> Columns => _columns;
+
+  /// <summary>Resolves a column through a handle. An identical plan guarantees the slot is in range.</summary>
+  [SuppressMessage("ReSharper", "ParameterOnlyUsedForPreconditionCheck.Global",
+    Justification = "Plan identity and access mode are authorization checks: a foreign or read-only handle must fail.")]
+  internal ColumnLayout GetColumn(QueryPlan plan, QueryPlan? handlePlan, int slot, QueryAccessMode declared,
+    QueryAccessMode required) {
+    if (!ReferenceEquals(plan, handlePlan)) {
+      throw new InvalidOperationException("Column handle does not belong to this query.");
+    }
+
+    if (required == QueryAccessMode.Write &&
+        declared != QueryAccessMode.Write) {
+      throw new InvalidOperationException("Query does not authorize the requested column access.");
+    }
+
+    // Bindings hold one column per access entry, in the same canonical order as the plan.
+    return _columns[slot].Column;
+  }
 
   internal ColumnLayout GetColumn(ComponentTypeId id, QueryAccessMode requiredMode) {
     if (requiredMode is not (QueryAccessMode.Read or QueryAccessMode.Write)) {

@@ -16,6 +16,18 @@ public sealed class PreparedQuery {
     _plan = plan;
   }
 
+  /// <summary>Resolves a declared data column once. Fails when <typeparamref name="T" /> has no declared access.</summary>
+  public QueryColumn<T> Column<T>() where T : unmanaged, IComponent {
+    var component = _owner.ResolveQueryComponent<T>();
+    var entries = _plan.Definition.Access.Entries;
+    for (var slot = 0; slot < entries.Length; slot++)
+      if (entries[slot].Id == component.Id) {
+        return new QueryColumn<T>(_plan, slot, entries[slot].Mode);
+      }
+
+    throw new InvalidOperationException("Query does not declare access to the requested component.");
+  }
+
   public QueryReadScope Read()
     => new(_owner, _plan, _owner.AcquireQuery(_plan, AccessKind.Read));
 
