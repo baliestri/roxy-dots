@@ -39,6 +39,7 @@ public sealed partial class World {
     }
 
     ValidateArchetypeChunks();
+    _queries.ValidateBindings(_archetypes.Archetypes);
     if (aliveSlots != _entities.AliveCount ||
         rows != _entities.AliveCount ||
         active.Count != _chunks.Count ||
