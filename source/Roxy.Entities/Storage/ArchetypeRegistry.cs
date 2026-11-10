@@ -1,0 +1,62 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using Roxy.Entities.Diagnostics;
+using Roxy.Entities.Registration;
+
+namespace Roxy.Entities.Storage;
+
+internal sealed class ArchetypeRegistry {
+  private readonly Dictionary<ArchetypeSignature, Archetype> _bySignature;
+  private readonly ComponentRegistry _components;
+  private readonly PreparationFaults? _faults;
+  private readonly List<Archetype> _published = [];
+
+  internal ArchetypeRegistry(ComponentRegistry components, IEqualityComparer<ArchetypeSignature>? comparer = null,
+    PreparationFaults? faults = null) {
+    ArgumentNullException.ThrowIfNull(components);
+    _components = components;
+    _bySignature = new Dictionary<ArchetypeSignature, Archetype>(comparer);
+    _faults = faults;
+    Archetypes = _published.AsReadOnly();
+  }
+
+  internal int Count => _published.Count;
+  internal IReadOnlyList<Archetype> Archetypes { get; }
+
+  internal RegisteredComponent Resolve(ComponentTypeId id)
+    => _components.Resolve(id);
+
+  internal void Validate(Archetype archetype) {
+    ArgumentNullException.ThrowIfNull(archetype);
+    if (archetype.Id == 0 ||
+        archetype.Id > (uint)_published.Count ||
+        !ReferenceEquals(_published[(int)archetype.Id - 1], archetype)) {
+      throw new ArgumentException("Archetype is not published in this registry.", nameof(archetype));
+    }
+  }
+
+  internal Archetype GetOrCreate(ReadOnlySpan<ComponentTypeId> ids) {
+    var signature = ArchetypeSignature.Create(ids);
+    if (_bySignature.TryGetValue(signature, out var existing)) {
+      return existing;
+    }
+
+    var components = new RegisteredComponent[signature.Ids.Length];
+    for (var index = 0; index < components.Length; index++)
+      components[index] = _components.Resolve(signature.Ids[index]);
+
+    var layout = ChunkLayout.Create(components);
+    var id = checked((uint)_published.Count + 1);
+    var archetype = new Archetype(id, signature, layout);
+    var capacity = checked(_published.Count + 1);
+    _bySignature.EnsureCapacity(capacity);
+    _published.EnsureCapacity(capacity);
+    _faults?.Before(PreparationStage.Archetype);
+
+    // No growth or fallible preparation remains after the first publication.
+    _bySignature.Add(signature, archetype);
+    _published.Add(archetype);
+    return archetype;
+  }
+}
