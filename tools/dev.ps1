@@ -14,6 +14,8 @@
     pwsh -NoProfile -File ./tools/dev.ps1 -Task CleanupCode -Apply     # modifies solution files
     pwsh -NoProfile -File ./tools/dev.ps1 -Task InspectCode
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply        # full validation cycle
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Benchmark              # quick benchmark pass (--quick)
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Benchmark -Full        # full benchmark run; takes minutes
 
   -Verbose prints the complete command output instead of the filtered summary.
   Any external command that exits with a nonzero code stops the script with exit code 1.
@@ -22,7 +24,7 @@
 param(
   [Parameter(Mandatory, ParameterSetName = 'Run')]
   [ValidateSet('Test', 'CleanupCode', 'InspectCode', 'Restore', 'Build', 'DiffCheck', 'AotSmoke', 'AotPublish',
-    'Validate')]
+    'Benchmark', 'Validate')]
   [string] $Task,
 
   [Parameter(ParameterSetName = 'List')]
@@ -38,7 +40,11 @@ param(
 
   # Required for CleanupCode (and the Validate cleanup step) to modify files.
   [Parameter(ParameterSetName = 'Run')]
-  [switch] $Apply
+  [switch] $Apply,
+
+  # Runs the full benchmark mode instead of --quick.
+  [Parameter(ParameterSetName = 'Run')]
+  [switch] $Full
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,6 +53,7 @@ Set-StrictMode -Version Latest
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Solution = 'Roxy.slnx'
 $AotProject = 'tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj'
+$BenchmarkProject = 'benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj'
 $FullOutput = [bool]$PSBoundParameters['Verbose']
 
 $Tasks = [ordered]@{
@@ -58,6 +65,7 @@ $Tasks = [ordered]@{
   DiffCheck   = 'git diff --check (whitespace errors and conflict markers).'
   AotSmoke    = 'Runs the Roxy.Entities.AotSmoke smoke test under JIT (Release).'
   AotPublish  = 'Publishes the smoke test with NativeAOT (Release) to artifacts/aot/<rid> and runs the binary.'
+  Benchmark   = 'Runs Roxy.Entities.Benchmarks in Release with --quick, or the full mode with -Full.'
   Validate    = 'Validation cycle: cleanup (with -Apply), inspection, build, Debug and Release tests, diff check.'
 }
 
@@ -244,6 +252,26 @@ function Invoke-AotPublish {
   Assert-Success $run
 }
 
+function Invoke-Benchmark {
+  $mode = if ($Full) { 'full' } else { 'quick' }
+  Write-Step "Benchmarks ($mode, Release)"
+  if ($Full) {
+    Write-Host 'The full mode includes one million entities and takes several minutes; output appears at the end.' -ForegroundColor Yellow
+  }
+
+  $arguments = @('run', '--project', $BenchmarkProject, '-c', 'Release')
+  if (-not $Full) {
+    $arguments += @('--', '--quick')
+  }
+
+  $result = Invoke-Native dotnet $arguments
+  # The summary keeps the run context and one line per scenario; -Verbose adds samples and snapshots.
+  Write-CommandOutput $result {
+    $input | Where-Object { $_ -match '^(runtime|os|cpu|configuration|tiered|position)|^[a-z-]+/|matched' }
+  }
+  Assert-Success $result
+}
+
 function Invoke-Validate {
   if (-not $Apply) {
     Write-Host 'Validate without -Apply: the cleanup step is only simulated.' -ForegroundColor Yellow
@@ -264,7 +292,7 @@ function Show-TaskList {
   }
 
   Write-Host ''
-  Write-Host 'Options: -Configuration Debug|Release, -Project <csproj or name under tests/>, -Apply, -Verbose.'
+  Write-Host 'Options: -Configuration Debug|Release, -Project <csproj or name under tests/>, -Apply, -Full, -Verbose.'
 }
 
 if ($PSCmdlet.ParameterSetName -eq 'List') {
@@ -283,6 +311,7 @@ try {
     'DiffCheck' { Invoke-DiffCheck }
     'AotSmoke' { Invoke-AotSmoke }
     'AotPublish' { Invoke-AotPublish }
+    'Benchmark' { Invoke-Benchmark }
     'Validate' { Invoke-Validate }
   }
 
