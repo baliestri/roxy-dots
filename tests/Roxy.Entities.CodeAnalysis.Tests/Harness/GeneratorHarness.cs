@@ -4,6 +4,8 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Roxy.Entities.CodeAnalysis.Diagnostics;
 
 namespace Roxy.Entities.CodeAnalysis.Tests.Harness;
 
@@ -24,6 +26,11 @@ internal static class GeneratorHarness {
     driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var _);
     return (output, driver.GetRunResult());
   }
+
+  internal static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(CSharpCompilation compilation,
+    CancellationToken cancellationToken)
+    => compilation.WithAnalyzers([new ContractAnalyzer()])
+      .GetAnalyzerDiagnosticsAsync(cancellationToken);
 
   internal static ImmutableArray<Diagnostic> Errors(Compilation compilation)
     => [.. compilation.GetDiagnostics().Where(static diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)];

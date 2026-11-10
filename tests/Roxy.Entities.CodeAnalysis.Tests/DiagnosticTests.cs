@@ -1,0 +1,115 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Globalization;
+using Microsoft.CodeAnalysis;
+using Roxy.Entities.CodeAnalysis.Tests.Harness;
+
+namespace Roxy.Entities.CodeAnalysis.Tests;
+
+public sealed class DiagnosticTests {
+  private const string PREAMBLE = """
+    using Roxy.Entities;
+    [Component] public struct Position : IComponent { public float X; }
+    [Tag] public struct Player : IComponent;
+
+    """;
+
+  public static TheoryData<string, string, string> ComponentAndModuleCases
+    => new() {
+      { "ROXY0001", "[Component] public struct A { public int X; }", "A" },
+      { "ROXY0001", "[Tag] public struct A;", "A" },
+      { "ROXY0002", "public struct A : IComponent { public int X; }", "A" },
+      { "ROXY0003", "[Component][Tag] public struct A : IComponent;", "A" },
+      { "ROXY0004", "[Component] public struct A : IComponent { public string? Name; }", "A" }, {
+        "ROXY0004",
+        "[Component] public struct A : IComponent { public Holder Inner; } public struct Holder { public object? Value; }",
+        "A"
+      },
+      { "ROXY0005", "[Tag] public struct A : IComponent { public int X; }", "A" }, {
+        "ROXY0006",
+        "[Module] public partial struct M; public partial class Outer { [Component] private struct A : IComponent { public int X; } }",
+        "A"
+      },
+      { "ROXY0201", "[Module] public struct M;", "M" },
+      { "ROXY0201", "public partial class Outer { [Module] public partial struct M; }", "M" },
+      { "ROXY0202", "[Module] public partial struct M; [Module] public partial struct N;", "N" },
+      { "ROXY0203", "[Registers<Position>] public partial struct NotModule;", "NotModule" }
+    };
+
+  [Theory]
+  [MemberData(nameof(ComponentAndModuleCases))]
+  public async Task Invalid_declaration_reports_its_error_at_the_declaration(string id, string source,
+    string locationText) {
+    var token = TestContext.Current.CancellationToken;
+    var diagnostics = await GeneratorHarness.AnalyzeAsync(GeneratorHarness.Compile(PREAMBLE + source), token);
+    var diagnostic = Assert.Single(diagnostics, candidate => string.Equals(candidate.Id, id, StringComparison.Ordinal));
+    Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+    Assert.Equal("Roxy.Entities", diagnostic.Descriptor.Category);
+    var text = await diagnostic.Location.SourceTree!.GetTextAsync(token);
+    Assert.Equal(locationText, text.ToString(diagnostic.Location.SourceSpan));
+    var message = diagnostic.GetMessage(CultureInfo.InvariantCulture);
+    Assert.Contains(locationText, message, StringComparison.Ordinal);
+    Assert.DoesNotContain("{0}", message, StringComparison.Ordinal);
+    // Only the expected rule fires: one invalid declaration must not cascade into unrelated errors.
+    Assert.Equal([id], diagnostics.Select(static candidate => candidate.Id).Distinct(StringComparer.Ordinal),
+      StringComparer.Ordinal);
+  }
+
+  [Fact]
+  public async Task Valid_declarations_report_nothing() {
+    var compilation = GeneratorHarness.Compile(PREAMBLE + """
+    [Module] [Registers<Value<int>>] public partial struct M;
+    [Component] public struct Value<T> : IComponent where T : unmanaged { public T Data; }
+    public struct Plain { public int X; }
+    internal static class Holder { [Tag] internal struct Nested : IComponent; }
+    """);
+    Assert.Empty(await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken));
+  }
+
+  [Fact]
+  public async Task Inaccessible_component_is_only_an_error_when_a_module_must_register_it() {
+    var compilation = GeneratorHarness.Compile(PREAMBLE +
+                                               "public partial class Outer { [Component] private struct A : IComponent { public int X; } }");
+    Assert.Empty(await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken));
+  }
+
+  [Fact]
+  public async Task Every_extra_module_is_reported() {
+    var compilation = GeneratorHarness.Compile(PREAMBLE +
+                                               "[Module] public partial struct A; [Module] public partial struct B; [Module] public partial struct C;");
+    var token = TestContext.Current.CancellationToken;
+    var diagnostics = await GeneratorHarness.AnalyzeAsync(compilation, token);
+    Assert.Equal(["B", "C"], diagnostics
+      .Where(static candidate => string.Equals(candidate.Id, "ROXY0202", StringComparison.Ordinal))
+      .Select(candidate => candidate.Location.SourceTree!.GetText(token).ToString(candidate.Location.SourceSpan))
+      .Order(StringComparer.Ordinal), StringComparer.Ordinal);
+  }
+
+  [Fact]
+  public async Task Runtime_absent_from_the_compilation_reports_nothing() {
+    var compilation = GeneratorHarness.Compile("public struct A { public string? Name; }");
+    Assert.Empty(await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken));
+  }
+
+  [Fact]
+  public void Invalid_components_are_left_out_of_the_module() {
+    var compilation = GeneratorHarness.Compile(PREAMBLE +
+                                               "[Module] public partial struct M; [Tag] public struct Bad : IComponent { public int X; }");
+    var (_, result) = GeneratorHarness.RunGenerator(compilation);
+    var text = Assert.Single(result.GeneratedTrees).ToString();
+    Assert.Contains("global::Position", text, StringComparison.Ordinal);
+    Assert.Contains("global::Player", text, StringComparison.Ordinal);
+    Assert.DoesNotContain("Bad", text, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public void Invalid_or_duplicate_modules_generate_nothing() {
+    foreach (var source in new[] {
+               "[Module] public struct M;", "[Module] public partial struct M; [Module] public partial struct N;"
+             }) {
+      var (_, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(PREAMBLE + source));
+      Assert.Empty(result.GeneratedTrees);
+    }
+  }
+}
