@@ -51,6 +51,29 @@ public sealed partial class World : IDisposable {
     _chunks.Dispose();
   }
 
+  public bool Exists(Entity entity) {
+    EnsureAlive();
+    return entity.WorldId == Id && _entities.TryLocate(entity.Index, entity.Generation, out var _);
+  }
+
+  internal EntityLocation RequireLocation(Entity entity) {
+    EnsureAlive();
+    if (entity.WorldId == 0 ||
+        entity.Generation == 0) {
+      throw new InvalidOperationException("Entity handle is invalid.");
+    }
+
+    if (entity.WorldId != Id) {
+      throw new ArgumentException("Entity belongs to another World.", nameof(entity));
+    }
+
+    if (!_entities.TryLocate(entity.Index, entity.Generation, out var location)) {
+      throw new InvalidOperationException("Entity is not alive.");
+    }
+
+    return location;
+  }
+
   private void EnsureAlive()
     => ObjectDisposedException.ThrowIf(_access.IsDisposed, this);
 }

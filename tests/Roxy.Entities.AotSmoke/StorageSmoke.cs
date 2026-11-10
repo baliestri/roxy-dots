@@ -58,6 +58,7 @@ internal static class StorageSmoke {
     using (var exclusive = first.Write()) { }
 
     writer.Dispose();
+    RunEntityLifecycle(first, second);
     first.Dispose();
     first.Dispose();
     rejected = false;
@@ -71,6 +72,77 @@ internal static class StorageSmoke {
     if (!rejected ||
         first.Id == 0) {
       throw new InvalidOperationException("Disposed World access was not rejected.");
+    }
+  }
+
+  private static void RunEntityLifecycle(World world, World other) {
+    var entities = new Entity[1025];
+    for (var index = 0; index < entities.Length; index++) entities[index] = world.Create();
+
+    var populated = world.GetStatistics();
+    if (world.EntityCount != 1025 ||
+        populated.ChunkCount != 2 ||
+        populated.ActivePayloadBytes != 32768 ||
+        populated.PeakPayloadBytes != 32768 ||
+        populated.RetainedPayloadBytes != 0) {
+      throw new InvalidOperationException("Entity creation did not allocate the expected native payloads.");
+    }
+
+    VerifyWrongWorld(world, other, entities[0]);
+    world.Destroy(entities[0]);
+    VerifyStale(world, entities[0]);
+    var recycled = world.Create();
+    if (recycled.Index != entities[0].Index ||
+        recycled.Generation == entities[0].Generation ||
+        !world.Exists(recycled) ||
+        !world.Exists(entities[1023])) {
+      throw new InvalidOperationException("Entity recycling or swap-back corrupted live handles.");
+    }
+
+    VerifyStale(world, entities[0]);
+    world.Destroy(recycled);
+    for (var index = 1; index < entities.Length; index++) world.Destroy(entities[index]);
+
+    var empty = world.GetStatistics();
+    if (world.EntityCount != 0 ||
+        empty.ChunkCount != 0 ||
+        empty.ActivePayloadBytes != 0 ||
+        empty.RetainedPayloadBytes != 0 ||
+        empty.PeakPayloadBytes != 32768) {
+      throw new InvalidOperationException("Destroy did not release all native payloads.");
+    }
+  }
+
+  private static void VerifyWrongWorld(World owner, World other, Entity entity) {
+    var rejected = false;
+    try {
+      other.Destroy(entity);
+    }
+    catch (ArgumentException) {
+      rejected = true;
+    }
+
+    if (!rejected ||
+        other.Exists(entity) ||
+        other.EntityCount != 0 ||
+        !owner.Exists(entity)) {
+      throw new InvalidOperationException("Cross-World entity access was not rejected.");
+    }
+  }
+
+  private static void VerifyStale(World world, Entity entity) {
+    var rejected = false;
+    try {
+      world.Destroy(entity);
+    }
+    catch (InvalidOperationException) {
+      rejected = true;
+    }
+
+    if (!rejected ||
+        world.Exists(entity) ||
+        world.Exists(default)) {
+      throw new InvalidOperationException("Stale or default entity access was not rejected.");
     }
   }
 }

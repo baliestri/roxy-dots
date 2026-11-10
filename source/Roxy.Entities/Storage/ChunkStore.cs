@@ -28,6 +28,20 @@ internal sealed class ChunkStore : IDisposable {
   internal long PeakPayloadBytes { get; private set; }
   internal long GrowthEvents { get; private set; }
 
+  internal IReadOnlyList<ChunkDescriptor> ActiveChunks {
+    get
+    {
+      ObjectDisposedException.ThrowIf(_disposed, this);
+      var active = new List<ChunkDescriptor>(Count);
+      foreach (var chunk in _chunks)
+        if (chunk is not null) {
+          active.Add(chunk);
+        }
+
+      return active.AsReadOnly();
+    }
+  }
+
   public void Dispose() {
     if (_disposed) {
       return;
