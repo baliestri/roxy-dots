@@ -1,9 +1,9 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Roxy.Entities.Access;
+using Roxy.Entities.Registration;
 using Roxy.Entities.Storage;
 
 namespace Roxy.Entities;
@@ -38,16 +38,7 @@ public sealed partial class World {
     EnsureAlive();
     var token = _access.Acquire(AccessKind.Structural);
     try {
-      var location = RequireLocation(entity);
-      var chunk = _chunks.Resolve(location.ChunkId);
-      _chunks.PrepareRemoval(chunk);
-      var moved = chunk.RemoveAt(checked((int)location.Row));
-      if (moved.WorldId != 0) {
-        _entities.Move(moved.Index, moved.Generation, location with { ChunkId = chunk.Id });
-      }
-
-      _entities.Destroy(entity.Index, entity.Generation);
-      _chunks.PublishRemoval(chunk);
+      DestroyUnderAccess(token, entity);
     }
     finally {
       _access.Release(token);
@@ -64,51 +55,103 @@ public sealed partial class World {
     EnsureAlive();
     var token = _access.Acquire(AccessKind.Structural);
     try {
-      var location = RequireLocation(entity);
-      var component = _components.Resolve<T>();
-      var source = _chunks.Resolve(location.ChunkId);
-      var plan = _transitions.Remove(source.Archetype, component);
-      using var append = _chunks.PrepareAppend(plan.Destination);
-      _chunks.PrepareRemoval(source);
-      CopyShared(plan, source, checked((int)location.Row), append);
-      PublishMigration(entity, location, source, append);
+      // Identity is validated before component registration, preserving the public error precedence.
+      RequireLocation(entity);
+      RemoveUnderAccess(token, entity, _components.Resolve<T>());
     }
     finally {
       _access.Release(token);
     }
   }
 
-  private unsafe void AddCore<T>(Entity entity, in T value, bool supplied) where T : unmanaged, IComponent {
+  private void AddCore<T>(Entity entity, in T value, bool supplied) where T : unmanaged, IComponent {
     EnsureAlive();
     var token = _access.Acquire(AccessKind.Structural);
     try {
+      // The value may alias a World column; copy it before any storage changes.
       var snapshot = value;
-      var location = RequireLocation(entity);
+      RequireLocation(entity);
       var component = _components.Resolve<T>();
-      if (supplied && component.IsTag) {
-        throw new InvalidOperationException("Tags have no data storage.");
-      }
-
-      var source = _chunks.Resolve(location.ChunkId);
-      var plan = _transitions.Add(source.Archetype, component);
-      using var append = _chunks.PrepareAppend(plan.Destination);
-      _chunks.PrepareRemoval(source);
-      CopyShared(plan, source, checked((int)location.Row), append);
-      if (!component.IsTag) {
-        var address = append.Chunk.AddressOf(plan.Destination.Layout.GetColumn(component.Id), append.Row);
-        if (supplied) {
-          Unsafe.AsRef<T>((void*)address) = snapshot;
-        }
-        else {
-          NativeMemory.Clear((void*)address, (nuint)component.StorageSize);
-        }
-      }
-
-      PublishMigration(entity, location, source, append);
+      var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref snapshot, 1));
+      AddUnderAccess(token, entity, component, supplied ? bytes : [], supplied);
     }
     finally {
       _access.Release(token);
     }
+  }
+
+  private void DestroyUnderAccess(AccessToken token, Entity entity) {
+    _access.EnsureActive(token, AccessKind.Structural);
+    var location = RequireLocation(entity);
+    var chunk = _chunks.Resolve(location.ChunkId);
+    _chunks.PrepareRemoval(chunk);
+    var moved = chunk.RemoveAt(checked((int)location.Row));
+    if (moved.WorldId != 0) {
+      _entities.Move(moved.Index, moved.Generation, location with { ChunkId = chunk.Id });
+    }
+
+    _entities.Destroy(entity.Index, entity.Generation);
+    _chunks.PublishRemoval(chunk);
+  }
+
+  private void RemoveUnderAccess(AccessToken token, Entity entity, RegisteredComponent component) {
+    _access.EnsureActive(token, AccessKind.Structural);
+    var location = RequireLocation(entity);
+    var source = _chunks.Resolve(location.ChunkId);
+    var plan = _transitions.Remove(source.Archetype, component);
+    using var append = _chunks.PrepareAppend(plan.Destination);
+    _chunks.PrepareRemoval(source);
+    CopyShared(plan, source, checked((int)location.Row), append);
+    PublishMigration(entity, location, source, append);
+  }
+
+  private unsafe void AddUnderAccess(AccessToken token, Entity entity, RegisteredComponent component,
+    ReadOnlySpan<byte> value, bool supplied) {
+    _access.EnsureActive(token, AccessKind.Structural);
+    var location = RequireLocation(entity);
+    if (supplied && component.IsTag) {
+      throw new InvalidOperationException("Tags have no data storage.");
+    }
+
+    if (value.Length != (supplied ? component.StorageSize : 0)) {
+      throw new ArgumentException("Component value does not match its storage size.", nameof(value));
+    }
+
+    var source = _chunks.Resolve(location.ChunkId);
+    var plan = _transitions.Add(source.Archetype, component);
+    using var append = _chunks.PrepareAppend(plan.Destination);
+    _chunks.PrepareRemoval(source);
+    CopyShared(plan, source, checked((int)location.Row), append);
+    if (!component.IsTag) {
+      var address = append.Chunk.AddressOf(plan.Destination.Layout.GetColumn(component.Id), append.Row);
+      if (supplied) {
+        value.CopyTo(new Span<byte>((void*)address, component.StorageSize));
+      }
+      else {
+        NativeMemory.Clear((void*)address, (nuint)component.StorageSize);
+      }
+    }
+
+    PublishMigration(entity, location, source, append);
+  }
+
+  private unsafe void SetUnderAccess(AccessToken token, Entity entity, RegisteredComponent component,
+    ReadOnlySpan<byte> value) {
+    _access.EnsureActive(token, AccessKind.Structural);
+    var location = RequireLocation(entity);
+    var chunk = _chunks.Resolve(location.ChunkId);
+    if (component.IsTag ||
+        !chunk.Archetype.Contains(component.Id)) {
+      throw new InvalidOperationException("Component is absent or has no data storage.");
+    }
+
+    if (value.Length != component.StorageSize) {
+      throw new ArgumentException("Component value does not match its storage size.", nameof(value));
+    }
+
+    // Set writes in place; it never migrates nor adds components.
+    var address = chunk.AddressOf(chunk.Archetype.Layout.GetColumn(component.Id), checked((int)location.Row));
+    value.CopyTo(new Span<byte>((void*)address, component.StorageSize));
   }
 
   private static unsafe void CopyShared(TransitionPlan plan, ChunkDescriptor source, int sourceRow,
