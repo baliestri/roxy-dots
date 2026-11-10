@@ -8,5 +8,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../source/Roxy.Entities/Roxy.Entities.csproj" />
+    <!-- A project reference to the runtime does not carry its analyzer; the package does. -->
+    <ProjectReference Include="../../source/Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>
