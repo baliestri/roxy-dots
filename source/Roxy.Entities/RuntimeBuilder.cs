@@ -17,6 +17,16 @@ public sealed class RuntimeBuilder {
   public RuntimeBuilder RegisterTag<T>(string displayName) where T : unmanaged, IComponent
     => Register<T>(displayName, true);
 
+  /// <summary>
+  ///   Runs the registrations of an explicitly chosen module. Equivalent repeated registrations are idempotent;
+  ///   conflicting ones fail.
+  /// </summary>
+  public RuntimeBuilder AddModule<TModule>() where TModule : IModule {
+    ThrowIfBuilt();
+    TModule.Register(this);
+    return this;
+  }
+
   public Runtime Build() {
     ThrowIfBuilt();
     var runtime = new Runtime(new ComponentRegistry(_byType));
