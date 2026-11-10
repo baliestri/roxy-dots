@@ -17,7 +17,7 @@ playback. Bootstrap is manual and does not require code generation or assembly s
   if linking fails with `'vswhere.exe' is not recognized`, add
   `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer` to `PATH` for that shell.
 - For NativeAOT on Linux: `clang` and zlib development headers on the Linux host
-  (`clang` and `zlib1g-dev` on Ubuntu).
+  (`clang` and `zlib1g-dev` on Ubuntu, `clang` and `zlib` on Arch Linux).
 
 ## Build and validate
 
@@ -48,8 +48,10 @@ dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Rel
 ```
 
 The storage workflow configures Windows and Linux jobs for build, tests, the JIT smoke, quick benchmarks, and
-NativeAOT publish/run. Local validation has been performed on Windows only; Linux execution is not yet
-verified. Cross-publishing from Windows is not a substitute for running on Linux.
+NativeAOT publish/run. The same sequence has been run locally on Windows x64 and on Linux x64 under WSL2
+(Arch Linux, clang 23), from a clone of the repository inside the Linux file system, including native
+publish and execution. The CI jobs themselves have not run yet. Cross-publishing from Windows is not a
+substitute for running on Linux.
 
 ## Manual consumer example
 
