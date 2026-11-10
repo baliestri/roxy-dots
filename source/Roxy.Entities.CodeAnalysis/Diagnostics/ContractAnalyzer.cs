@@ -44,6 +44,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
       inaccessible.Add(type);
     }
 
+    Report(context, SystemClassifier.Classify(type, context.CancellationToken).Violations);
     Report(context, ModuleClassifier.Classify(type, context.CancellationToken).Violations);
     if (KnownTypes.HasAttribute(type, KnownTypes.MODULE_ATTRIBUTE)) {
       modules.Add(type);

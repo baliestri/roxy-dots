@@ -11,9 +11,64 @@ public sealed class DiagnosticTests {
   private const string PREAMBLE = """
     using Roxy.Entities;
     [Component] public struct Position : IComponent { public float X; }
+    [Component] public struct Velocity : IComponent { public float X; }
     [Tag] public struct Player : IComponent;
+    public struct Delta { public float Value; }
 
     """;
+
+  public static TheoryData<string, string, string> SystemCases
+    => new() {
+      { "ROXY0101", "[System] public partial struct S : ISystem { public void Execute(ref Position p) { } }", "S" },
+      { "ROXY0101", "[System] public readonly partial struct S { public void Execute(ref Position p) { } }", "S" }, {
+        "ROXY0101",
+        "[System] public readonly partial struct S<T> : ISystem { public void Execute(ref Position p) { } }", "S"
+      }, {
+        "ROXY0101",
+        "public class Outer { [System] public readonly partial struct S : ISystem { public void Execute(ref Position p) { } } }",
+        "S"
+      },
+      { "ROXY0102", "[System] public readonly partial struct S : ISystem;", "S" }, {
+        "ROXY0102",
+        "[System] public readonly partial struct S : ISystem { public void Execute(ref Position p) { } public void Execute(in Velocity v) { } }",
+        "S"
+      }, {
+        "ROXY0103",
+        "[System] public readonly partial struct S : ISystem { public static void Execute(ref Position p) { } }",
+        "Execute"
+      }, {
+        "ROXY0103", "[System] public readonly partial struct S : ISystem { public int Execute(ref Position p) => 0; }",
+        "Execute"
+      }, {
+        "ROXY0104", "[System] public readonly partial struct S : ISystem { public void Execute(Position p) { } }", "p"
+      }, {
+        "ROXY0105",
+        "[System] public readonly partial struct S : ISystem { public void Execute(ref Position a, in Position b) { } }",
+        "b"
+      }, {
+        "ROXY0106", "[System] public readonly partial struct S : ISystem { public void Execute(in Player p) { } }", "p"
+      }, {
+        "ROXY0107",
+        "[System][WithNone<Position>] public readonly partial struct S : ISystem { public void Execute(ref Position p) { } }",
+        "p"
+      }, {
+        "ROXY0108",
+        "[System] public readonly partial struct S : ISystem { public void Execute(ref Position p, [Input] Delta d) { } }",
+        "d"
+      }, {
+        "ROXY0108",
+        "[System] public readonly partial struct S : ISystem { public void Execute(ref Position p, [Input] in string d) { } }",
+        "d"
+      }, {
+        "ROXY0109",
+        "[System] public readonly partial struct S : ISystem { public void Execute(ref Position p, World w) { } }", "w"
+      }, {
+        "ROXY0109", "[System] public readonly partial struct S : ISystem { public void Execute(ref Entity e) { } }", "e"
+      }, {
+        "ROXY0109",
+        "[System] public readonly partial struct S : ISystem { public void Execute(Entity a, Entity b) { } }", "b"
+      }
+    };
 
   public static TheoryData<string, string, string> ComponentAndModuleCases
     => new() {
@@ -39,6 +94,7 @@ public sealed class DiagnosticTests {
 
   [Theory]
   [MemberData(nameof(ComponentAndModuleCases))]
+  [MemberData(nameof(SystemCases))]
   public async Task Invalid_declaration_reports_its_error_at_the_declaration(string id, string source,
     string locationText) {
     var token = TestContext.Current.CancellationToken;
@@ -54,6 +110,50 @@ public sealed class DiagnosticTests {
     // Only the expected rule fires: one invalid declaration must not cascade into unrelated errors.
     Assert.Equal([id], diagnostics.Select(static candidate => candidate.Id).Distinct(StringComparer.Ordinal),
       StringComparer.Ordinal);
+  }
+
+  [Theory]
+  [MemberData(nameof(SystemCases))]
+  public void Invalid_system_generates_no_runner(string id, string source, string locationText) {
+    var (_, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(PREAMBLE + source));
+    Assert.True(result.GeneratedTrees.IsEmpty, $"{id} at '{locationText}' must not produce generated code.");
+  }
+
+  [Fact]
+  public async Task Valid_system_reports_nothing_and_generates_a_runner_that_compiles() {
+    var compilation = GeneratorHarness.Compile(PREAMBLE + """
+    public static partial class Outer {
+      [System] [WithAll<Player>] [WithNone<Velocity>]
+      internal readonly partial struct S : ISystem {
+        public void Execute(in Entity entity, ref Position position, [Input] in Delta delta, [Input] in Velocity push) { }
+      }
+    }
+    """);
+    Assert.Empty(await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken));
+    var (output, result) = GeneratorHarness.RunGenerator(compilation);
+    Assert.EndsWith("Outer.S.Runner.g.cs", Assert.Single(result.GeneratedTrees).FilePath, StringComparison.Ordinal);
+    Assert.Empty(GeneratorHarness.Errors(output));
+  }
+
+  [Fact]
+  public async Task Every_invalid_parameter_of_a_system_is_reported() {
+    var compilation = GeneratorHarness.Compile(PREAMBLE +
+                                               "[System] public readonly partial struct S : ISystem { public void Execute(Position a, in Player b, World c) { } }");
+    var diagnostics = await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken);
+    Assert.Equal(["ROXY0104", "ROXY0106", "ROXY0109"],
+      diagnostics.Select(static candidate => candidate.Id).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+  }
+
+  [Fact]
+  public async Task System_using_an_invalid_component_reports_only_the_component() {
+    var compilation = GeneratorHarness.Compile(PREAMBLE + """
+    [Component] public struct Managed : IComponent { public string? Name; }
+    [System] public readonly partial struct S : ISystem { public void Execute(ref Managed m) { } }
+    """);
+    var diagnostics = await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken);
+    Assert.Equal("ROXY0004", Assert.Single(diagnostics).Id);
+    var (_, result) = GeneratorHarness.RunGenerator(compilation);
+    Assert.Empty(result.GeneratedTrees);
   }
 
   [Fact]

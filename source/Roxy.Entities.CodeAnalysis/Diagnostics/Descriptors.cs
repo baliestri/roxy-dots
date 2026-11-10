@@ -34,6 +34,24 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.INACCESSIBLE_COMPONENT, "Component is not accessible to the module",
       "'{0}' cannot be registered by the assembly module because it is not accessible; make it at least internal",
       true);
+    Add(builder, DiagnosticIds.INVALID_SYSTEM_SHAPE, "System has an unsupported shape",
+      "System '{0}' must be a non-generic readonly partial struct that implements ISystem, and every containing type must be partial and non-generic");
+    Add(builder, DiagnosticIds.EXECUTE_COUNT, "System must declare exactly one Execute method",
+      "System '{0}' must declare exactly one method named Execute");
+    Add(builder, DiagnosticIds.INVALID_EXECUTE_SHAPE, "Execute has an unsupported shape",
+      "'{0}' must be a synchronous, non-generic instance method that returns void");
+    Add(builder, DiagnosticIds.COMPONENT_BY_VALUE, "Component passed by value",
+      "Component parameter '{0}' must be passed by ref (read and write) or in (read only)");
+    Add(builder, DiagnosticIds.DUPLICATE_COMPONENT, "Component used by more than one parameter",
+      "Parameter '{0}' repeats a component that is already a column of this system");
+    Add(builder, DiagnosticIds.TAG_AS_DATA, "Tag used as a data parameter",
+      "Parameter '{0}' is a tag; tags have no data and can only be used in filters");
+    Add(builder, DiagnosticIds.EXCLUDED_COMPONENT, "Component is excluded by a filter",
+      "Parameter '{0}' is a component that the system also excludes with [WithNone]");
+    Add(builder, DiagnosticIds.INVALID_INPUT, "Input parameter is not supported",
+      "Input parameter '{0}' must be passed by in and have an unmanaged type");
+    Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
+      "Parameter '{0}' is not supported; use a component by ref or in, a single Entity, or an [Input] value");
     Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
       "Module '{0}' must be a non-generic, top-level partial struct");
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",

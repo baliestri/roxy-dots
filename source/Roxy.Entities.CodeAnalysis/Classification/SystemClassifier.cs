@@ -192,8 +192,12 @@ internal static class SystemClassifier {
   }
 
   /// <summary>The declared filters of a system, sorted so emission is deterministic.</summary>
-  private sealed class Filters(EquatableArray<string> all, EquatableArray<string> any,
-    EquatableArray<string> none, HashSet<ITypeSymbol> excluded) {
+  private sealed class Filters(
+    EquatableArray<string> all,
+    EquatableArray<string> any,
+    EquatableArray<string> none,
+    HashSet<ITypeSymbol> excluded
+  ) {
     internal EquatableArray<string> All { get; } = all;
 
     internal EquatableArray<string> Any { get; } = any;
