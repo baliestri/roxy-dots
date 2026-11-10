@@ -236,7 +236,25 @@ function Invoke-AotSmoke {
   Assert-Success $result
 }
 
+# The Visual Studio environment scripts used by the NativeAOT linker call vswhere.exe through PATH.
+# When the Installer folder is missing from PATH, add it for this process only; nothing persistent changes.
+function Initialize-VsWhere {
+  if (-not $IsWindows -or (Get-Command vswhere.exe -ErrorAction SilentlyContinue)) {
+    return
+  }
+
+  $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
+  if (-not (Test-Path -LiteralPath (Join-Path $installer 'vswhere.exe') -PathType Leaf)) {
+    Write-Host "Warning: vswhere.exe was not found on PATH or in '$installer'; NativeAOT linking may fail." -ForegroundColor Yellow
+    return
+  }
+
+  $env:PATH = "$installer;$env:PATH"
+  Write-Host "vswhere.exe added to PATH for this run: $installer" -ForegroundColor DarkGray
+}
+
 function Invoke-AotPublish {
+  Initialize-VsWhere
   $rid = if ($IsWindows) { 'win-x64' } else { 'linux-x64' }
   $outputDirectory = "artifacts/aot/$rid"
   Write-Step "NativeAOT publish ($rid)"
