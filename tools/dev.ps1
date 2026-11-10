@@ -1,0 +1,300 @@
+#Requires -Version 7.0
+<#
+.SYNOPSIS
+  Roxy development tasks behind a single entry point.
+
+.DESCRIPTION
+  Usage (-NoProfile keeps the user profile from loading and holding the process open):
+    pwsh -NoProfile -File ./tools/dev.ps1 -List
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Test
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Test -Project Roxy.Entities.Tests -Configuration Release
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Test -Verbose
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Build -Configuration Release
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task CleanupCode            # only shows what it would do
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task CleanupCode -Apply     # modifies solution files
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task InspectCode
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply        # full validation cycle
+
+  -Verbose prints the complete command output instead of the filtered summary.
+  Any external command that exits with a nonzero code stops the script with exit code 1.
+#>
+[CmdletBinding(DefaultParameterSetName = 'List')]
+param(
+  [Parameter(Mandatory, ParameterSetName = 'Run')]
+  [ValidateSet('Test', 'CleanupCode', 'InspectCode', 'Restore', 'Build', 'DiffCheck', 'AotSmoke', 'AotPublish',
+    'Validate')]
+  [string] $Task,
+
+  [Parameter(ParameterSetName = 'List')]
+  [switch] $List,
+
+  [Parameter(ParameterSetName = 'Run')]
+  [ValidateSet('Debug', 'Release')]
+  [string] $Configuration = 'Debug',
+
+  # Path to a .csproj (relative to the repository root) or a project name under tests/. Empty tests the solution.
+  [Parameter(ParameterSetName = 'Run')]
+  [string] $Project,
+
+  # Required for CleanupCode (and the Validate cleanup step) to modify files.
+  [Parameter(ParameterSetName = 'Run')]
+  [switch] $Apply
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$Solution = 'Roxy.slnx'
+$AotProject = 'tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj'
+$FullOutput = [bool]$PSBoundParameters['Verbose']
+
+$Tasks = [ordered]@{
+  Test        = 'Runs dotnet test on the solution or on the project given by -Project (-Configuration).'
+  CleanupCode = 'jb cleanupcode (Full Cleanup) on the solution; requires -Apply, otherwise only shows what it would do.'
+  InspectCode = 'jb inspectcode on the solution; shows the last 40 non-empty lines and counts the findings.'
+  Restore     = 'dotnet restore of the solution.'
+  Build       = 'dotnet build of the solution (-Configuration).'
+  DiffCheck   = 'git diff --check (whitespace errors and conflict markers).'
+  AotSmoke    = 'Runs the Roxy.Entities.AotSmoke smoke test under JIT (Release).'
+  AotPublish  = 'Publishes the smoke test with NativeAOT (Release) to artifacts/aot/<rid> and runs the binary.'
+  Validate    = 'Validation cycle: cleanup (with -Apply), inspection, build, Debug and Release tests, diff check.'
+}
+
+# Runs an external command, capturing its output and exit code before any filtering.
+function Invoke-Native {
+  param(
+    [Parameter(Mandatory)] [string] $FilePath,
+    [string[]] $Arguments = @()
+  )
+
+  $quoted = foreach ($argument in $Arguments) {
+    if ($argument -match '\s') { '"' + $argument + '"' } else { $argument }
+  }
+  $display = (@($FilePath) + @($quoted)) -join ' '
+  Write-Host "> $display" -ForegroundColor DarkGray
+  $previous = $ErrorActionPreference
+  # Redirected stderr lines must not terminate the script; the exit code decides the outcome.
+  $ErrorActionPreference = 'Continue'
+  try {
+    $output = @(& $FilePath @Arguments 2>&1 | ForEach-Object { "$_" })
+    $exitCode = $LASTEXITCODE
+  }
+  finally {
+    $ErrorActionPreference = $previous
+  }
+
+  [pscustomobject]@{ Output = $output; ExitCode = $exitCode; Command = $display }
+}
+
+# Prints the complete output (-Verbose) or the filtered summary. Filters read lines through $input.
+function Write-CommandOutput {
+  param(
+    [Parameter(Mandatory)] $Result,
+    [scriptblock] $Filter = { $input }
+  )
+
+  $lines = if ($FullOutput) { $Result.Output } else { $Result.Output | & $Filter }
+  $lines | ForEach-Object { Write-Host $_ }
+}
+
+function Assert-Success {
+  param([Parameter(Mandatory)] $Result)
+
+  if ($Result.ExitCode -ne 0) {
+    if (-not $FullOutput) {
+      # The filtered summary may omit the cause; show the tail of the output for diagnosis.
+      Write-Host 'Last output lines:' -ForegroundColor Yellow
+      $Result.Output | Where-Object { $_ -notmatch '^\s*$' } | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
+    }
+
+    throw "Failed (exit code $($Result.ExitCode)): $($Result.Command)"
+  }
+}
+
+function Write-Step {
+  param([Parameter(Mandatory)] [string] $Message)
+  Write-Host ''
+  Write-Host "== $Message" -ForegroundColor Cyan
+}
+
+function Resolve-TestTarget {
+  param([string] $Name)
+
+  if (-not $Name) {
+    return @('--solution', $Solution)
+  }
+
+  if (Test-Path -LiteralPath (Join-Path $RepoRoot $Name) -PathType Leaf) {
+    return @('--project', $Name)
+  }
+
+  $candidate = "tests/$Name/$Name.csproj"
+  if (Test-Path -LiteralPath (Join-Path $RepoRoot $candidate) -PathType Leaf) {
+    return @('--project', $candidate)
+  }
+
+  throw "Test project not found: '$Name'. Pass a .csproj relative to the repository root or a project name under tests/."
+}
+
+function Invoke-Test {
+  param(
+    [string] $TargetProject,
+    [string] $TestConfiguration = $Configuration
+  )
+
+  $target = Resolve-TestTarget $TargetProject
+  Write-Step "Tests ($($target[1]), $TestConfiguration)"
+  $arguments = @('test') + $target + @('-c', $TestConfiguration, '--', '--minimum-expected-tests', '1')
+  $result = Invoke-Native dotnet $arguments
+  Write-CommandOutput $result {
+    $input | Where-Object { $_ -match 'error|failed|total:|succeeded:|skipped:|Assert|Passed!|Failed!' }
+  }
+  Assert-Success $result
+}
+
+function Invoke-CleanupCode {
+  Write-Step 'Code cleanup (jb cleanupcode)'
+  $arguments = @('cleanupcode', '--profile=Built-in: Full Cleanup', $Solution)
+  if (-not $Apply) {
+    Write-Host 'Dry run: no files were changed. Use -Apply to run:' -ForegroundColor Yellow
+    Write-Host '  jb cleanupcode "--profile=Built-in: Full Cleanup" Roxy.slnx'
+    Write-Host 'The cleanup reformats every C# file in the solution. Current working tree state:'
+    $status = Invoke-Native git @('status', '--short')
+    Assert-Success $status
+    if ($status.Output.Count -eq 0) { Write-Host '  (clean working tree)' } else { $status.Output | ForEach-Object { Write-Host "  $_" } }
+    return
+  }
+
+  $result = Invoke-Native jb $arguments
+  Write-CommandOutput $result { $input | Where-Object { $_ -match 'error|warn' } }
+  Assert-Success $result
+
+  $status = Invoke-Native git @('status', '--short')
+  Write-CommandOutput $status
+  Assert-Success $status
+  $diff = Invoke-Native git @('diff', '--stat')
+  Write-CommandOutput $diff
+  Assert-Success $diff
+}
+
+function Invoke-InspectCode {
+  Write-Step 'Code inspection (jb inspectcode)'
+  $result = Invoke-Native jb @('inspectcode', $Solution, '--stdout', '--format=Text')
+  Write-CommandOutput $result { $input | Where-Object { $_ -notmatch '^\s*$' } | Select-Object -Last 40 }
+  Assert-Success $result
+  # In the Text format each finding is an indented "path:line message" line.
+  $issues = @($result.Output | Where-Object { $_ -match '^\s+\S.*:\d+\s' }).Count
+  $color = if ($issues -eq 0) { 'Green' } else { 'Yellow' }
+  Write-Host "Findings: $issues" -ForegroundColor $color
+}
+
+function Invoke-Restore {
+  Write-Step 'Restore'
+  $result = Invoke-Native dotnet @('restore', $Solution)
+  Write-CommandOutput $result { $input | Where-Object { $_ -match 'error|warn' } | Select-Object -First 20 }
+  Assert-Success $result
+}
+
+function Invoke-Build {
+  param([string] $BuildConfiguration = $Configuration)
+
+  Write-Step "Build ($BuildConfiguration)"
+  $result = Invoke-Native dotnet @('build', $Solution, '-c', $BuildConfiguration)
+  Write-CommandOutput $result {
+    $input | Where-Object { $_ -match ': (error|warning) |Build succeeded|Build FAILED|Warning\(s\)|Error\(s\)' }
+  }
+  Assert-Success $result
+}
+
+function Invoke-DiffCheck {
+  Write-Step 'git diff --check'
+  $untracked = Invoke-Native git @('ls-files', '--others', '--exclude-standard')
+  Assert-Success $untracked
+  if ($untracked.Output.Count -gt 0) {
+    Write-Host "Warning: $($untracked.Output.Count) untracked file(s) are not covered by diff --check." -ForegroundColor Yellow
+  }
+
+  $result = Invoke-Native git @('diff', '--check')
+  Write-CommandOutput $result
+  Assert-Success $result
+  Write-Host 'No whitespace problems.' -ForegroundColor Green
+}
+
+function Invoke-AotSmoke {
+  Write-Step 'JIT smoke test (Release)'
+  $result = Invoke-Native dotnet @('run', '--project', $AotProject, '-c', 'Release')
+  Write-CommandOutput $result { $input | Select-Object -Last 20 }
+  Assert-Success $result
+}
+
+function Invoke-AotPublish {
+  $rid = if ($IsWindows) { 'win-x64' } else { 'linux-x64' }
+  $outputDirectory = "artifacts/aot/$rid"
+  Write-Step "NativeAOT publish ($rid)"
+  $publish = Invoke-Native dotnet @('publish', $AotProject, '-c', 'Release', '-r', $rid, '-o', $outputDirectory)
+  Write-CommandOutput $publish { $input | Where-Object { $_ -match ': (error|warning) |->' } }
+  Assert-Success $publish
+
+  $extension = if ($IsWindows) { '.exe' } else { '' }
+  $executable = Join-Path $RepoRoot "$outputDirectory/Roxy.Entities.AotSmoke$extension"
+  Write-Step 'Native run'
+  $run = Invoke-Native $executable
+  Write-CommandOutput $run { $input | Select-Object -Last 20 }
+  Assert-Success $run
+}
+
+function Invoke-Validate {
+  if (-not $Apply) {
+    Write-Host 'Validate without -Apply: the cleanup step is only simulated.' -ForegroundColor Yellow
+  }
+
+  Invoke-CleanupCode
+  Invoke-InspectCode
+  Invoke-Build
+  Invoke-Test -TestConfiguration Debug
+  Invoke-Test -TestConfiguration Release
+  Invoke-DiffCheck
+}
+
+function Show-TaskList {
+  Write-Host 'Available tasks (pwsh -NoProfile -File ./tools/dev.ps1 -Task <name>):'
+  foreach ($entry in $Tasks.GetEnumerator()) {
+    Write-Host ('  {0,-12} {1}' -f $entry.Key, $entry.Value)
+  }
+
+  Write-Host ''
+  Write-Host 'Options: -Configuration Debug|Release, -Project <csproj or name under tests/>, -Apply, -Verbose.'
+}
+
+if ($PSCmdlet.ParameterSetName -eq 'List') {
+  Show-TaskList
+  exit 0
+}
+
+Push-Location $RepoRoot
+try {
+  switch ($Task) {
+    'Test' { Invoke-Test -TargetProject $Project }
+    'CleanupCode' { Invoke-CleanupCode }
+    'InspectCode' { Invoke-InspectCode }
+    'Restore' { Invoke-Restore }
+    'Build' { Invoke-Build }
+    'DiffCheck' { Invoke-DiffCheck }
+    'AotSmoke' { Invoke-AotSmoke }
+    'AotPublish' { Invoke-AotPublish }
+    'Validate' { Invoke-Validate }
+  }
+
+  Write-Host ''
+  Write-Host "Task '$Task' completed." -ForegroundColor Green
+  exit 0
+}
+catch {
+  Write-Host ''
+  Write-Host "Error: $($_.Exception.Message)" -ForegroundColor Red
+  exit 1
+}
+finally {
+  Pop-Location
+}
