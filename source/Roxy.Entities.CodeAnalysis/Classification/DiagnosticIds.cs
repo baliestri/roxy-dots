@@ -11,6 +11,15 @@ internal static class DiagnosticIds {
   internal const string MANAGED_COMPONENT = "ROXY0004";
   internal const string TAG_WITH_FIELDS = "ROXY0005";
   internal const string INACCESSIBLE_COMPONENT = "ROXY0006";
+  internal const string INVALID_SYSTEM_SHAPE = "ROXY0101";
+  internal const string EXECUTE_COUNT = "ROXY0102";
+  internal const string INVALID_EXECUTE_SHAPE = "ROXY0103";
+  internal const string COMPONENT_BY_VALUE = "ROXY0104";
+  internal const string DUPLICATE_COMPONENT = "ROXY0105";
+  internal const string TAG_AS_DATA = "ROXY0106";
+  internal const string EXCLUDED_COMPONENT = "ROXY0107";
+  internal const string INVALID_INPUT = "ROXY0108";
+  internal const string UNSUPPORTED_PARAMETER = "ROXY0109";
   internal const string INVALID_MODULE_SHAPE = "ROXY0201";
   internal const string MULTIPLE_MODULES = "ROXY0202";
   internal const string REGISTERS_WITHOUT_MODULE = "ROXY0203";

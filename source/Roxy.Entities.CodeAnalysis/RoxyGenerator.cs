@@ -17,8 +17,24 @@ namespace Roxy.Entities.CodeAnalysis;
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class RoxyGenerator : IIncrementalGenerator {
-  public void Initialize(IncrementalGeneratorInitializationContext context)
-    => RegisterModule(context);
+  public void Initialize(IncrementalGeneratorInitializationContext context) {
+    RegisterModule(context);
+    RegisterSystems(context);
+  }
+
+  // One output per system: editing a system regenerates only its own runner.
+  private static void RegisterSystems(IncrementalGeneratorInitializationContext context) {
+    var systems = context.SyntaxProvider.ForAttributeWithMetadataName(KnownTypes.SYSTEM_ATTRIBUTE,
+        static (node, _) => node is StructDeclarationSyntax,
+        static (syntax, cancellationToken)
+          => SystemClassifier.Classify((INamedTypeSymbol)syntax.TargetSymbol, cancellationToken).Model)
+      .Where(static model => model is not null)
+      .Select(static (model, _) => model!);
+    context.RegisterSourceOutput(systems, static (output, system) => output.AddSource(
+      system.HintName + ".Runner.g.cs",
+      SourceText.From(TemplateRenderer.Render(TemplateRenderer.RUNNER, RunnerTemplateModel.Create(system)),
+        Encoding.UTF8)));
+  }
 
   private static void RegisterModule(IncrementalGeneratorInitializationContext context) {
     var modules = context.SyntaxProvider.ForAttributeWithMetadataName(KnownTypes.MODULE_ATTRIBUTE,

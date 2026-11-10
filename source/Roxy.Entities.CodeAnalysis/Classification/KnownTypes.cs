@@ -3,6 +3,8 @@
 
 using System.Globalization;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Roxy.Entities.CodeAnalysis.Classification;
 
@@ -12,7 +14,14 @@ internal static class KnownTypes {
   internal const string TAG_ATTRIBUTE = "Roxy.Entities.TagAttribute";
   internal const string MODULE_ATTRIBUTE = "Roxy.Entities.ModuleAttribute";
   internal const string REGISTERS_ATTRIBUTE = "Roxy.Entities.RegistersAttribute`1";
+  internal const string SYSTEM_ATTRIBUTE = "Roxy.Entities.SystemAttribute";
+  internal const string INPUT_ATTRIBUTE = "Roxy.Entities.InputAttribute";
+  internal const string WITH_ALL_ATTRIBUTE = "Roxy.Entities.WithAllAttribute`1";
+  internal const string WITH_ANY_ATTRIBUTE = "Roxy.Entities.WithAnyAttribute`1";
+  internal const string WITH_NONE_ATTRIBUTE = "Roxy.Entities.WithNoneAttribute`1";
   internal const string COMPONENT_INTERFACE = "Roxy.Entities.IComponent";
+  internal const string SYSTEM_INTERFACE = "Roxy.Entities.ISystem";
+  internal const string ENTITY = "Roxy.Entities.Entity";
 
   private readonly static SymbolDisplayFormat MetadataFormat = new(
     typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
@@ -35,6 +44,17 @@ internal static class KnownTypes {
   internal static bool HasAttribute(ISymbol symbol, string metadataName) {
     foreach (var attribute in symbol.GetAttributes())
       if (Is(attribute.AttributeClass, metadataName)) {
+        return true;
+      }
+
+    return false;
+  }
+
+  /// <summary>True when any source declaration of the type carries the <c>partial</c> modifier.</summary>
+  internal static bool IsPartial(INamedTypeSymbol type, CancellationToken cancellationToken) {
+    foreach (var reference in type.DeclaringSyntaxReferences)
+      if (reference.GetSyntax(cancellationToken) is TypeDeclarationSyntax declaration &&
+          declaration.Modifiers.Any(SyntaxKind.PartialKeyword)) {
         return true;
       }
 

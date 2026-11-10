@@ -15,9 +15,11 @@ namespace Roxy.Entities.CodeAnalysis.Templates;
 internal static class TemplateRenderer {
   internal const string MODULE = "Module";
 
+  internal const string RUNNER = "Runner";
+
   private readonly static ConcurrentDictionary<string, Template> Cache = new(StringComparer.Ordinal);
 
-  internal static ImmutableArray<string> TemplateNames { get; } = ImmutableArray.Create(MODULE);
+  internal static ImmutableArray<string> TemplateNames { get; } = ImmutableArray.Create(MODULE, RUNNER);
 
   internal static string Render(string name, ScriptObject model) {
     // Strict variables turn a misspelled template variable into a failure instead of empty output.

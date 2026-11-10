@@ -1,0 +1,236 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Roxy.Entities.CodeAnalysis.Models;
+
+namespace Roxy.Entities.CodeAnalysis.Classification;
+
+/// <summary>Pure classification shared by the generator and the analyzers.</summary>
+internal static class SystemClassifier {
+  private readonly static SystemClassification NotASystem = new(null, ImmutableArray<Violation>.Empty);
+
+  internal static SystemClassification Classify(INamedTypeSymbol type, CancellationToken cancellationToken) {
+    if (!KnownTypes.HasAttribute(type, KnownTypes.SYSTEM_ATTRIBUTE)) {
+      return NotASystem;
+    }
+
+    if (!HasSystemShape(type, cancellationToken)) {
+      return Invalid(DiagnosticIds.INVALID_SYSTEM_SHAPE, LocationOf(type), type.Name);
+    }
+
+    if (FindExecute(type) is not { } execute) {
+      return Invalid(DiagnosticIds.EXECUTE_COUNT, LocationOf(type), type.Name);
+    }
+
+    if (execute.IsStatic ||
+        execute.IsGenericMethod ||
+        execute.IsAsync ||
+        !execute.ReturnsVoid) {
+      return Invalid(DiagnosticIds.INVALID_EXECUTE_SHAPE, LocationOf(execute), execute.Name);
+    }
+
+    var filters = Filters.Read(type);
+    var state = new ParameterState(filters.Excluded);
+    var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
+    foreach (var parameter in execute.Parameters)
+      if (ClassifyParameter(parameter, state) is { } kind) {
+        parameters.Add(new ParameterModel(kind,
+          parameter.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), parameter.Name));
+      }
+
+    return state.Violations.Count != 0 || !state.Generatable
+      ? new SystemClassification(null, state.Violations.ToImmutable())
+      : new SystemClassification(CreateModel(type, parameters.ToImmutable(), filters),
+        ImmutableArray<Violation>.Empty);
+  }
+
+  private static IMethodSymbol? FindExecute(INamedTypeSymbol type) {
+    IMethodSymbol? found = null;
+    foreach (var member in type.GetMembers("Execute")) {
+      if (member is not IMethodSymbol { MethodKind: MethodKind.Ordinary } method) {
+        continue;
+      }
+
+      if (found is not null) {
+        return null;
+      }
+
+      found = method;
+    }
+
+    return found;
+  }
+
+  private static ParameterKind? ClassifyParameter(IParameterSymbol parameter, ParameterState state) {
+    if (KnownTypes.HasAttribute(parameter, KnownTypes.INPUT_ATTRIBUTE)) {
+      return parameter is { RefKind: RefKind.In, Type.IsUnmanagedType: true }
+        ? ParameterKind.Input
+        : state.Reject(DiagnosticIds.INVALID_INPUT, parameter);
+    }
+
+    if (KnownTypes.Is(parameter.Type, KnownTypes.ENTITY)) {
+      if (state.HasEntity ||
+          parameter.RefKind is not (RefKind.None or RefKind.In)) {
+        return state.Reject(DiagnosticIds.UNSUPPORTED_PARAMETER, parameter);
+      }
+
+      state.HasEntity = true;
+      return parameter.RefKind == RefKind.In ? ParameterKind.EntityByReference : ParameterKind.Entity;
+    }
+
+    return parameter.Type is INamedTypeSymbol type &&
+           (KnownTypes.HasAttribute(type, KnownTypes.COMPONENT_ATTRIBUTE) ||
+            KnownTypes.HasAttribute(type, KnownTypes.TAG_ATTRIBUTE))
+      ? ClassifyColumn(parameter, type, state)
+      : state.Reject(DiagnosticIds.UNSUPPORTED_PARAMETER, parameter);
+  }
+
+  private static ParameterKind? ClassifyColumn(IParameterSymbol parameter, INamedTypeSymbol type,
+    ParameterState state) {
+    if (ComponentClassifier.Classify(type).Violations.Length != 0) {
+      // The component declaration is itself invalid and carries its own error; do not cascade one here.
+      state.Generatable = false;
+      return null;
+    }
+
+    // Accessibility is not checked: the runner is nested in the system, which can already name the type.
+    if (KnownTypes.HasAttribute(type, KnownTypes.TAG_ATTRIBUTE)) {
+      return state.Reject(DiagnosticIds.TAG_AS_DATA, parameter);
+    }
+
+    if (parameter.RefKind == RefKind.None) {
+      return state.Reject(DiagnosticIds.COMPONENT_BY_VALUE, parameter);
+    }
+
+    if (parameter.RefKind is not (RefKind.Ref or RefKind.In)) {
+      return state.Reject(DiagnosticIds.UNSUPPORTED_PARAMETER, parameter);
+    }
+
+    if (!state.Columns.Add(type)) {
+      return state.Reject(DiagnosticIds.DUPLICATE_COMPONENT, parameter);
+    }
+
+    if (state.Excluded.Contains(type)) {
+      return state.Reject(DiagnosticIds.EXCLUDED_COMPONENT, parameter);
+    }
+
+    return parameter.RefKind == RefKind.Ref ? ParameterKind.WriteColumn : ParameterKind.ReadColumn;
+  }
+
+  private static SystemModel CreateModel(INamedTypeSymbol type, ImmutableArray<ParameterModel> parameters,
+    Filters filters) {
+    var containers = ImmutableArray.CreateBuilder<string>();
+    var hint = type.Name;
+    for (var container = type.ContainingType; container is not null; container = container.ContainingType) {
+      containers.Insert(0, "partial " + Keyword(container) + " " + container.Name);
+      hint = container.Name + "." + hint;
+    }
+
+    var containingNamespace = type.ContainingNamespace.IsGlobalNamespace
+      ? string.Empty
+      : type.ContainingNamespace.ToDisplayString();
+    if (containingNamespace.Length != 0) {
+      hint = containingNamespace + "." + hint;
+    }
+
+    return new SystemModel(containingNamespace, new EquatableArray<string>(containers.ToImmutable()), type.Name,
+      hint, new EquatableArray<ParameterModel>(parameters), filters.All, filters.Any, filters.None);
+  }
+
+  private static bool HasSystemShape(INamedTypeSymbol type, CancellationToken cancellationToken) {
+    if (type.TypeKind != TypeKind.Struct ||
+        !type.IsReadOnly ||
+        type.IsGenericType ||
+        !KnownTypes.Implements(type, KnownTypes.SYSTEM_INTERFACE) ||
+        !KnownTypes.IsPartial(type, cancellationToken)) {
+      return false;
+    }
+
+    // Generated code reopens every containing type, so each must be partial and non-generic.
+    for (var container = type.ContainingType; container is not null; container = container.ContainingType)
+      if (container.IsGenericType ||
+          !KnownTypes.IsPartial(container, cancellationToken)) {
+        return false;
+      }
+
+    return true;
+  }
+
+  private static string Keyword(INamedTypeSymbol type)
+    => type switch {
+      { IsRecord: true, TypeKind: TypeKind.Struct } => "record struct",
+      { IsRecord: true } => "record",
+      { TypeKind: TypeKind.Struct } => "struct",
+      { TypeKind: TypeKind.Interface } => "interface",
+      var _ => "class"
+    };
+
+  private static Location LocationOf(ISymbol symbol)
+    => symbol.Locations.Length == 0 ? Location.None : symbol.Locations[0];
+
+  private static SystemClassification Invalid(string id, Location location, string subject)
+    => new(null, ImmutableArray.Create(new Violation(id, location, subject)));
+
+  /// <summary>Mutable bookkeeping while the parameters of one Execute are classified.</summary>
+  private sealed class ParameterState(HashSet<ITypeSymbol> excluded) {
+    internal HashSet<ITypeSymbol> Columns { get; } = new(SymbolEqualityComparer.Default);
+
+    internal HashSet<ITypeSymbol> Excluded { get; } = excluded;
+
+    internal ImmutableArray<Violation>.Builder Violations { get; } = ImmutableArray.CreateBuilder<Violation>();
+
+    internal bool HasEntity { get; set; }
+
+    internal bool Generatable { get; set; } = true;
+
+    internal ParameterKind? Reject(string id, IParameterSymbol parameter) {
+      Violations.Add(new Violation(id, LocationOf(parameter), parameter.Name));
+      return null;
+    }
+  }
+
+  /// <summary>The declared filters of a system, sorted so emission is deterministic.</summary>
+  private sealed class Filters(EquatableArray<string> all, EquatableArray<string> any,
+    EquatableArray<string> none, HashSet<ITypeSymbol> excluded) {
+    internal EquatableArray<string> All { get; } = all;
+
+    internal EquatableArray<string> Any { get; } = any;
+
+    internal EquatableArray<string> None { get; } = none;
+
+    internal HashSet<ITypeSymbol> Excluded { get; } = excluded;
+
+    internal static Filters Read(INamedTypeSymbol type) {
+      var all = ImmutableArray.CreateBuilder<string>();
+      var any = ImmutableArray.CreateBuilder<string>();
+      var none = ImmutableArray.CreateBuilder<string>();
+      var excluded = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+      foreach (var attribute in type.GetAttributes()) {
+        if (attribute.AttributeClass is not { TypeArguments.Length: 1 } attributeClass) {
+          continue;
+        }
+
+        var argument = attributeClass.TypeArguments[0];
+        var name = argument.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+        if (KnownTypes.Is(attributeClass, KnownTypes.WITH_ALL_ATTRIBUTE)) {
+          all.Add(name);
+        }
+        else if (KnownTypes.Is(attributeClass, KnownTypes.WITH_ANY_ATTRIBUTE)) {
+          any.Add(name);
+        }
+        else if (KnownTypes.Is(attributeClass, KnownTypes.WITH_NONE_ATTRIBUTE)) {
+          none.Add(name);
+          excluded.Add(argument);
+        }
+      }
+
+      all.Sort(StringComparer.Ordinal);
+      any.Sort(StringComparer.Ordinal);
+      none.Sort(StringComparer.Ordinal);
+      return new Filters(new EquatableArray<string>(all.ToImmutable()), new EquatableArray<string>(any.ToImmutable()),
+        new EquatableArray<string>(none.ToImmutable()), excluded);
+    }
+  }
+}

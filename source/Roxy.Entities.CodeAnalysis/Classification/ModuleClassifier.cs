@@ -3,8 +3,6 @@
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Roxy.Entities.CodeAnalysis.Models;
 
 namespace Roxy.Entities.CodeAnalysis.Classification;
@@ -37,7 +35,7 @@ internal static class ModuleClassifier {
     if (type.TypeKind != TypeKind.Struct ||
         type.IsGenericType ||
         type.ContainingType is not null ||
-        !IsPartial(type, cancellationToken)) {
+        !KnownTypes.IsPartial(type, cancellationToken)) {
       return Invalid(DiagnosticIds.INVALID_MODULE_SHAPE, location, type);
     }
 
@@ -49,16 +47,6 @@ internal static class ModuleClassifier {
       new ModuleModel(containingNamespace, type.Name, hintName,
         new EquatableArray<ComponentModel>(listed.ToImmutable())),
       ImmutableArray<Violation>.Empty);
-  }
-
-  private static bool IsPartial(INamedTypeSymbol type, CancellationToken cancellationToken) {
-    foreach (var reference in type.DeclaringSyntaxReferences)
-      if (reference.GetSyntax(cancellationToken) is TypeDeclarationSyntax declaration &&
-          declaration.Modifiers.Any(SyntaxKind.PartialKeyword)) {
-        return true;
-      }
-
-    return false;
   }
 
   private static ModuleClassification Invalid(string id, Location location, INamedTypeSymbol type)
