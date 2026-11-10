@@ -11,6 +11,9 @@
   <Folder Name="/Source/">
     <Project Path="source/Roxy.Entities/Roxy.Entities.csproj" />
   </Folder>
+  <Folder Name="/Benchmarks/">
+    <Project Path="benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/Roxy.Entities.Tests/Roxy.Entities.Tests.csproj" />
     <Project Path="tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj" />
