@@ -18,6 +18,7 @@ public sealed partial class World : IDisposable {
   private readonly ComponentRegistry _components;
   private readonly Archetype _emptyArchetype;
   private readonly EntityTable _entities;
+  private readonly PreparationFaults _faults;
   private readonly QueryRegistry _queries;
   private readonly TransitionPlanner _transitions;
 
@@ -25,6 +26,7 @@ public sealed partial class World : IDisposable {
     Id = WorldIdIssuer.Shared.Next();
     _components = components;
     faults ??= new PreparationFaults();
+    _faults = faults;
     _entities = new EntityTable(faults: faults);
     _access = new AccessCoordinator();
     _queries = new QueryRegistry(_components, faults);

@@ -14,5 +14,7 @@ internal enum PreparationStage {
   SourceRemoval,
   QueryPlan,
   QueryBinding,
-  QueryPublication
+  QueryPublication,
+  CommandRecords,
+  CommandPayload
 }

@@ -8,10 +8,45 @@ using Roxy.Entities.Registration;
 namespace Roxy.Entities;
 
 public sealed partial class World {
+  /// <summary>Total commands recorded by every buffer of this World; saturates instead of overflowing.</summary>
+  internal long RecordedCommandCount { get; private set; }
+
+  /// <summary>Creates a buffer bound to this World. Capacities are absolute totals and never shrink.</summary>
+  public CommandBuffer CreateCommandBuffer(int commandCapacity = 0, int payloadByteCapacity = 0) {
+    EnsureAlive();
+    var storage = new CommandStorage(_faults);
+    storage.EnsureCapacity(commandCapacity, payloadByteCapacity);
+    return new CommandBuffer(this, storage);
+  }
+
   internal AccessToken AcquireStructural() {
     EnsureAlive();
     return _access.Acquire(AccessKind.Structural);
   }
+
+  /// <summary>
+  ///   Validates the World lifetime and the handle shape for recording. Liveness is decided at playback, so a stale
+  ///   handle of this World is accepted.
+  /// </summary>
+  internal void EnsureCommandRecording(Entity entity) {
+    EnsureAlive();
+    if (entity.WorldId == 0 ||
+        entity.Generation == 0) {
+      throw new InvalidOperationException("Entity handle is invalid.");
+    }
+
+    if (entity.WorldId != Id) {
+      throw new ArgumentException("Entity belongs to another World.", nameof(entity));
+    }
+  }
+
+  internal RegisteredComponent ResolveRecordedComponent<T>() where T : unmanaged, IComponent {
+    EnsureAlive();
+    return _components.Resolve<T>();
+  }
+
+  internal void OnCommandRecorded()
+    => RecordedCommandCount = RecordedCommandCount == long.MaxValue ? long.MaxValue : RecordedCommandCount + 1;
 
   /// <summary>
   ///   Applies one recorded operation under an already active structural token. Semantic outcomes are returned;
@@ -20,7 +55,7 @@ public sealed partial class World {
   internal PlaybackError ApplyRecorded(AccessToken token, in CommandRecord record, ReadOnlySpan<byte> payload) {
     EnsureAlive();
     _access.EnsureActive(token, AccessKind.Structural);
-    var component = ResolveRecordedComponent(in record, payload);
+    var component = ResolveAppliedComponent(in record, payload);
     var entity = record.Entity;
     if (entity.WorldId == 0 ||
         entity.Generation == 0) {
@@ -70,7 +105,7 @@ public sealed partial class World {
     return PlaybackError.None;
   }
 
-  private RegisteredComponent ResolveRecordedComponent(in CommandRecord record, ReadOnlySpan<byte> payload) {
+  private RegisteredComponent ResolveAppliedComponent(in CommandRecord record, ReadOnlySpan<byte> payload) {
     if (record.PayloadOffset < 0 ||
         record.PayloadLength != payload.Length) {
       throw new ArgumentException("Recorded payload does not match its record.", nameof(payload));
