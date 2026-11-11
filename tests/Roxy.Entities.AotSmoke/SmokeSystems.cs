@@ -86,6 +86,49 @@ internal static partial class SmokeSystems {
       => position.Value += drift.Value;
   }
 
+  internal struct Tracked {
+    public long Rows;
+  }
+
+  /// <summary>Moves the entities that have a velocity, which is what the tracking system waits for.</summary>
+  [System]
+  internal readonly partial struct PushSystem : ISystem {
+    public void Execute(ref Position position, in Velocity velocity)
+      => position.Value += velocity.Value;
+  }
+
+  /// <summary>Counts rows only in the chunks whose positions were written since its previous run.</summary>
+  [System]
+  [WithChanged<Position>]
+  internal readonly partial struct TrackSystem : ISystem {
+    public void Execute(in Position position, [Resource] ref Tracked tracked)
+      => tracked.Rows += position.Value.X >= 0 ? 1 : 0;
+  }
+
+  /// <summary>Hits every entity; a shield, when the entity has one and it is enabled, absorbs most of the hit.</summary>
+  [System]
+  internal readonly partial struct HitSystem : ISystem {
+    public void Execute(ref Health health, OptionalWrite<Shield> shield) {
+      if (!shield.HasValue) {
+        health.Value -= 10;
+        return;
+      }
+
+      shield.Value.Absorbed += 9;
+      health.Value--;
+    }
+  }
+
+  /// <summary>Breaks the shields that absorbed enough, by disabling them through the buffer of the group.</summary>
+  [System]
+  internal readonly partial struct BreakSystem : ISystem {
+    public void Execute(Entity entity, in Shield shield, CommandBuffer commands) {
+      if (shield.Absorbed >= 18) {
+        commands.SetEnabled<Shield>(entity, false);
+      }
+    }
+  }
+
   /// <summary>Counts the entities that have a position; it has no column and only writes a resource.</summary>
   [System]
   [WithAll<Position>]

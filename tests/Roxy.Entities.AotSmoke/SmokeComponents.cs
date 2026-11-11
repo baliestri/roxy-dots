@@ -34,4 +34,10 @@ internal static class SmokeComponents {
   internal struct Health(int value) : IComponent {
     public int Value = value;
   }
+
+  /// <summary>Absorbs damage while enabled; it is disabled, not removed, when it breaks.</summary>
+  [Component]
+  internal struct Shield(int absorbed) : IEnableableComponent {
+    public int Absorbed = absorbed;
+  }
 }

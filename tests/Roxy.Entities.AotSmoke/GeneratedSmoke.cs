@@ -13,8 +13,9 @@ internal static class GeneratedSmoke {
 
   internal static void Run() {
     var runtime = new RuntimeBuilder().AddModule<SmokeModule>().Build();
-    Check(runtime.Components.Count == 6 &&
+    Check(runtime.Components.Count == 7 &&
           runtime.Components.Contains<Position>() &&
+          runtime.Components.Contains<Shield>() &&
           runtime.Components.Contains<Player>() &&
           runtime.Components.Contains<Value<int>>() &&
           !runtime.Components.Contains<Value<long>>(), "Generated module registration failed.");
