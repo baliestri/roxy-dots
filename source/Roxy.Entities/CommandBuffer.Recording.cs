@@ -38,6 +38,17 @@ public sealed partial class CommandBuffer {
   public void Set<T>(DeferredEntity entity, in T value) where T : unmanaged, IComponent
     => RecordValue(CommandKind.Set, Target(entity), in value);
 
+  /// <summary>
+  ///   Records enabling or disabling <typeparamref name="T" />, applied in recorded order. It moves no entity, and
+  ///   playback fails with <see cref="PlaybackError.ComponentAbsent" /> when the entity lacks the component.
+  /// </summary>
+  public void SetEnabled<T>(Entity entity, bool enabled) where T : unmanaged, IEnableableComponent
+    => RecordWithoutValue<T>(enabled ? CommandKind.Enable : CommandKind.Disable, Target(entity));
+
+  /// <inheritdoc cref="SetEnabled{T}(Entity, bool)" />
+  public void SetEnabled<T>(DeferredEntity entity, bool enabled) where T : unmanaged, IEnableableComponent
+    => RecordWithoutValue<T>(enabled ? CommandKind.Enable : CommandKind.Disable, Target(entity));
+
   public void Destroy(Entity entity)
     => Append(Record(CommandKind.Destroy, Target(entity), default, 0), []);
 

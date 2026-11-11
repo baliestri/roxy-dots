@@ -9,5 +9,7 @@ internal enum CommandKind {
   Remove,
   Set,
   Destroy,
-  Create
+  Create,
+  Enable,
+  Disable
 }

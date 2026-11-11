@@ -5,6 +5,7 @@ using System.Numerics;
 using Roxy.Entities.Registration;
 using Roxy.Entities.Storage;
 using Roxy.Entities.Tests.Fixtures;
+using static Roxy.Entities.Tests.Fixtures.EnableableComponents;
 
 namespace Roxy.Entities.Tests.Storage;
 
@@ -180,7 +181,7 @@ public sealed class EnableableStorageTests {
 
   [Fact]
   public void Enableable_types_cost_one_bit_per_row_and_other_layouts_do_not_change() {
-    var registry = CreateRuntime().Components;
+    var registry = CreateEnableableRuntime().Components;
     var position = registry.Resolve<Position>();
     var velocity = registry.Resolve<Velocity>();
     var stunned = registry.Resolve<Stunned>();
@@ -327,24 +328,6 @@ public sealed class EnableableStorageTests {
     return cursor <= ChunkLayout.PAYLOAD_BYTES;
   }
 
-  private static Runtime CreateRuntime()
-    => new RuntimeBuilder()
-      .RegisterComponent<Position>(nameof(Position))
-      .RegisterComponent<Velocity>(nameof(Velocity))
-      .RegisterComponent<Health>(nameof(Health))
-      .RegisterTag<Player>(nameof(Player))
-      .RegisterComponent<Stunned>(nameof(Stunned))
-      .RegisterTag<Visible>(nameof(Visible))
-      .Build();
-
   private static World CreateWorld()
-    => CreateRuntime().CreateWorld();
-
-  [Component]
-  private struct Stunned(float seconds) : IEnableableComponent {
-    public float Seconds = seconds;
-  }
-
-  [Tag]
-  private readonly struct Visible : IEnableableComponent;
+    => CreateEnableableRuntime().CreateWorld();
 }

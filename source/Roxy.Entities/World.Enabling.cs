@@ -22,6 +22,20 @@ public sealed partial class World {
     chunk.Stamp(column, ChangeVersion);
   }
 
+  /// <summary>
+  ///   Applies a recorded state under an already active structural token. The caller has checked that the entity
+  ///   is alive and has the component.
+  /// </summary>
+  private void SetEnabledUnderAccess(AccessToken token, Entity entity, RegisteredComponent component,
+    bool enabled) {
+    _access.EnsureActive(token, AccessKind.Structural);
+    var location = RequireLocation(entity);
+    var chunk = _chunks.Resolve(location.ChunkId);
+    var column = RequireEnableColumn(chunk, component);
+    chunk.SetEnabled(column, checked((int)location.Row), enabled);
+    chunk.Stamp(column, ChangeVersion);
+  }
+
   private static EnableColumnLayout RequireEnableColumn(ChunkDescriptor chunk, RegisteredComponent component)
     => chunk.Archetype.Layout.TryGetEnableColumn(component.Id, out var column)
       ? column

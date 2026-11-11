@@ -108,6 +108,9 @@ public sealed partial class World {
       case CommandKind.Destroy:
         DestroyUnderAccess(token, entity);
         break;
+      case CommandKind.Enable or CommandKind.Disable:
+        SetEnabledUnderAccess(token, entity, component, record.Kind == CommandKind.Enable);
+        break;
       default:
         throw new ArgumentOutOfRangeException(nameof(record), record.Kind, "Unknown command kind.");
     }
@@ -129,7 +132,7 @@ public sealed partial class World {
         }
 
         return default;
-      case CommandKind.AddDefault or CommandKind.Remove:
+      case CommandKind.AddDefault or CommandKind.Remove or CommandKind.Enable or CommandKind.Disable:
       {
         var component = _components.Resolve(record.Component);
         if (!payload.IsEmpty) {
