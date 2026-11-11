@@ -1,0 +1,18 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+namespace Roxy.Entities;
+
+/// <summary>
+///   Implemented by a system that can be added to a <see cref="Schedule" />. The generator implements it for
+///   every declared system that takes no per-run input, because a schedule has no caller to supply one.
+/// </summary>
+/// <typeparam name="TSelf">The system type itself.</typeparam>
+public interface ISchedulable<TSelf>
+  where TSelf : struct, ISchedulable<TSelf> {
+  /// <summary>
+  ///   Prepares the system for <paramref name="world" /> with a copy of <paramref name="system" />. It fails like
+  ///   preparing a query does, for example when a component of the system is not registered.
+  /// </summary>
+  abstract static IScheduledSystem Schedule(World world, in TSelf system);
+}
