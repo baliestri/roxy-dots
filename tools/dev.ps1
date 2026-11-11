@@ -317,10 +317,21 @@ function Invoke-Pack {
     $archive.Dispose()
   }
 
-  # The single-package contract: the analyzer is inside, and nothing it needs leaks out as a dependency.
-  $analyzer = 'analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.dll'
-  if ($entries -notcontains $analyzer) {
-    throw "The package does not contain $analyzer."
+  # The single-package contract: the analyzers and the code fixes are inside, nothing else rides along with
+  # them, and nothing they need leaks out as a dependency.
+  $expected = @(
+    'analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.CodeFixes.dll',
+    'analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.dll'
+  )
+  foreach ($analyzer in $expected) {
+    if ($entries -notcontains $analyzer) {
+      throw "The package does not contain $analyzer."
+    }
+  }
+
+  $unexpected = @($entries | Where-Object { $_ -like 'analyzers/*' -and $expected -notcontains $_ })
+  if ($unexpected.Count -ne 0) {
+    throw "The package contains unexpected analyzer files: $($unexpected -join ', ')."
   }
 
   if ($entries -notcontains 'lib/net10.0/Roxy.Entities.dll') {
