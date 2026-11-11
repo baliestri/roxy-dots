@@ -82,6 +82,10 @@ internal static class SystemClassifier {
   }
 
   private static ParameterKind? ClassifyParameter(IParameterSymbol parameter, ParameterState state) {
+    if (KnownTypes.HasAttribute(parameter, KnownTypes.RESOURCE_ATTRIBUTE)) {
+      return ClassifyResource(parameter, state);
+    }
+
     if (KnownTypes.HasAttribute(parameter, KnownTypes.INPUT_ATTRIBUTE)) {
       if (parameter is not { RefKind: RefKind.In, Type.IsUnmanagedType: true }) {
         return state.Reject(DiagnosticIds.INVALID_INPUT, parameter);
@@ -110,6 +114,22 @@ internal static class SystemClassifier {
             KnownTypes.HasAttribute(type, KnownTypes.TAG_ATTRIBUTE))
       ? ClassifyColumn(parameter, type, state)
       : state.Reject(DiagnosticIds.UNSUPPORTED_PARAMETER, parameter);
+  }
+
+  // A resource is a reference into the World, never a copy, so its size is no concern and the same type may also
+  // be a column or an input. Two parameters of one resource type would alias the same memory.
+  private static ParameterKind? ClassifyResource(IParameterSymbol parameter, ParameterState state) {
+    if (parameter.RefKind is not (RefKind.In or RefKind.Ref) ||
+        !parameter.Type.IsUnmanagedType ||
+        KnownTypes.HasAttribute(parameter, KnownTypes.INPUT_ATTRIBUTE)) {
+      return state.Reject(DiagnosticIds.INVALID_RESOURCE, parameter);
+    }
+
+    if (!state.Resources.Add(parameter.Type)) {
+      return state.Reject(DiagnosticIds.DUPLICATE_RESOURCE, parameter);
+    }
+
+    return parameter.RefKind == RefKind.Ref ? ParameterKind.WriteResource : ParameterKind.ReadResource;
   }
 
   private static ParameterKind? ClassifyColumn(IParameterSymbol parameter, INamedTypeSymbol type,
@@ -201,6 +221,8 @@ internal static class SystemClassifier {
   /// <summary>Mutable bookkeeping while the parameters of one Execute are classified.</summary>
   private sealed class ParameterState(HashSet<ITypeSymbol> excluded) {
     internal HashSet<ITypeSymbol> Columns { get; } = new(SymbolEqualityComparer.Default);
+
+    internal HashSet<ITypeSymbol> Resources { get; } = new(SymbolEqualityComparer.Default);
 
     internal HashSet<ITypeSymbol> Excluded { get; } = excluded;
 

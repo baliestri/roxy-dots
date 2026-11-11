@@ -39,6 +39,8 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0110](diagnostics/ROXY0110.md) | Warning | `Execute` makes a structural change directly |
 | [ROXY0111](diagnostics/ROXY0111.md) | Warning | An `[Input]` is larger than 1,024 bytes |
 | [ROXY0112](diagnostics/ROXY0112.md) | Suggestion | A `[WithAll]` repeats a column of `Execute` |
+| [ROXY0113](diagnostics/ROXY0113.md) | Error | A `[Resource]` is not passed by `in` or `ref`, is not unmanaged, or is also an `[Input]` |
+| [ROXY0114](diagnostics/ROXY0114.md) | Error | The same resource type is used by more than one parameter |
 
 Every invalid parameter of an `Execute` is reported, not only the first. A system whose signature uses an
 invalid component reports only the component's error. Warnings and suggestions are only reported for a system

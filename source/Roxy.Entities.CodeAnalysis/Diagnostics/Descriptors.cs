@@ -59,7 +59,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.INVALID_INPUT, "Input parameter is not supported",
       "Input parameter '{0}' must be passed by in and have an unmanaged type");
     Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
-      "Parameter '{0}' is not supported; use a component by ref or in, a single Entity, or an [Input] value");
+      "Parameter '{0}' is not supported; use a component by ref or in, a single Entity, an [Input] value, or a [Resource]");
     Add(builder, DiagnosticIds.STRUCTURAL_CALL, "Structural change inside Execute",
       "'{0}' is a structural change and fails while a runner holds access to the same World; record it in a CommandBuffer and play it back after the run",
       DiagnosticSeverity.Warning);
@@ -67,6 +67,10 @@ internal static class Descriptors {
       "Input parameter '{0}' is larger than 1,024 bytes and is copied on every run", DiagnosticSeverity.Warning);
     Add(builder, DiagnosticIds.REDUNDANT_FILTER, "Filter repeats a column",
       "[WithAll<{0}>] is redundant because '{0}' is already a column of Execute", DiagnosticSeverity.Info);
+    Add(builder, DiagnosticIds.INVALID_RESOURCE, "Resource parameter is not supported",
+      "Resource parameter '{0}' must be passed by in or ref, have an unmanaged type, and not be an [Input]");
+    Add(builder, DiagnosticIds.DUPLICATE_RESOURCE, "Resource used by more than one parameter",
+      "Parameter '{0}' repeats a resource type that another parameter of this system already uses");
     Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
       "Module '{0}' must be a non-generic, top-level partial struct");
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",

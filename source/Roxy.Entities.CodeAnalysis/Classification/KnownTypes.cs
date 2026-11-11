@@ -16,6 +16,7 @@ internal static class KnownTypes {
   internal const string REGISTERS_ATTRIBUTE = "Roxy.Entities.RegistersAttribute`1";
   internal const string SYSTEM_ATTRIBUTE = "Roxy.Entities.SystemAttribute";
   internal const string INPUT_ATTRIBUTE = "Roxy.Entities.InputAttribute";
+  internal const string RESOURCE_ATTRIBUTE = "Roxy.Entities.ResourceAttribute";
   internal const string WITH_ALL_ATTRIBUTE = "Roxy.Entities.WithAllAttribute`1";
   internal const string WITH_ANY_ATTRIBUTE = "Roxy.Entities.WithAnyAttribute`1";
   internal const string WITH_NONE_ATTRIBUTE = "Roxy.Entities.WithNoneAttribute`1";

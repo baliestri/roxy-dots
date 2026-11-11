@@ -15,6 +15,7 @@ internal static class RunnerTemplateModel {
   internal static ScriptObject Create(SystemModel system) {
     var columns = new ScriptArray();
     var inputs = new ScriptArray();
+    var resources = new ScriptArray();
     var builderCalls = new ScriptArray();
     var arguments = new List<string>();
     var names = new HashSet<string>(StringComparer.Ordinal);
@@ -34,6 +35,11 @@ internal static class RunnerTemplateModel {
         case ParameterKind.Input:
           arguments.Add(AddInput(parameter, inputs));
           break;
+        case ParameterKind.ReadResource or ParameterKind.WriteResource:
+          // Writing a resource needs exclusive access, like writing a column.
+          writes |= parameter.Kind == ParameterKind.WriteResource;
+          arguments.Add(AddResource(parameter, resources));
+          break;
         default:
           throw new InvalidOperationException("Unknown parameter kind.");
       }
@@ -49,6 +55,7 @@ internal static class RunnerTemplateModel {
     model.SetValue("name", system.Name, true);
     model.SetValue("columns", columns, true);
     model.SetValue("inputs", inputs, true);
+    model.SetValue("resources", resources, true);
     model.SetValue("builder_calls", builderCalls, true);
     model.SetValue("scope_method", writes ? "Write" : "Read", true);
     model.SetValue("wants_entity", wantsEntity, true);
@@ -89,5 +96,17 @@ internal static class RunnerTemplateModel {
     input.SetValue("name", parameter.Name, true);
     inputs.Add(input);
     return "in __input" + index;
+  }
+
+  // The local is a reference into the World, resolved once per run, so every row sees the same resource.
+  private static string AddResource(ParameterModel parameter, ScriptArray resources) {
+    var write = parameter.Kind == ParameterKind.WriteResource;
+    var index = resources.Count.ToString(CultureInfo.InvariantCulture);
+    var resource = TemplateRenderer.CreateObject();
+    resource.SetValue("index", index, true);
+    resource.SetValue("type", parameter.TypeName, true);
+    resource.SetValue("declaration", write ? "ref var" : "ref readonly var", true);
+    resources.Add(resource);
+    return (write ? "ref __resource" : "in __resource") + index;
   }
 }

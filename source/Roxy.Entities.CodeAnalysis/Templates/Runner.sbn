@@ -34,7 +34,10 @@ partial struct {{ name }}
 {{~ end ~}}
     }
 
-    /// <summary>The system and every input are copied once; access is released even if Execute throws.</summary>
+    /// <summary>
+    /// The system and every input are copied once, and every resource is looked up once, before the first row.
+    /// Access is released even if Execute throws.
+    /// </summary>
     public void Run(in {{ name }} {{ system_parameter }}{{ for input in inputs }}, in {{ input.type }} @{{ input.name }}{{ end }})
     {
       var __kernel = {{ system_parameter }};
@@ -42,6 +45,9 @@ partial struct {{ name }}
       var __input{{ input.index }} = @{{ input.name }};
 {{~ end ~}}
       using var __scope = __query.{{ scope_method }}();
+{{~ for resource in resources ~}}
+      {{ resource.declaration }} __resource{{ resource.index }} = ref __scope.Resource<{{ resource.type }}>();
+{{~ end ~}}
       foreach (var __chunk in __scope)
       {
 {{~ if wants_entity ~}}

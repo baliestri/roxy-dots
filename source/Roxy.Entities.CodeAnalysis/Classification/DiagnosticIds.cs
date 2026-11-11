@@ -24,6 +24,8 @@ internal static class DiagnosticIds {
   internal const string STRUCTURAL_CALL = "ROXY0110";
   internal const string LARGE_INPUT = "ROXY0111";
   internal const string REDUNDANT_FILTER = "ROXY0112";
+  internal const string INVALID_RESOURCE = "ROXY0113";
+  internal const string DUPLICATE_RESOURCE = "ROXY0114";
   internal const string INVALID_MODULE_SHAPE = "ROXY0201";
   internal const string MULTIPLE_MODULES = "ROXY0202";
   internal const string REGISTERS_WITHOUT_MODULE = "ROXY0203";

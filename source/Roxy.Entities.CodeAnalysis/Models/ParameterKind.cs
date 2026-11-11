@@ -18,5 +18,11 @@ internal enum ParameterKind {
   ReadColumn,
 
   /// <summary>A per-run value copied once (<c>[Input] in</c>).</summary>
-  Input
+  Input,
+
+  /// <summary>A World resource borrowed for reading (<c>[Resource] in</c>).</summary>
+  ReadResource,
+
+  /// <summary>A World resource borrowed for writing (<c>[Resource] ref</c>).</summary>
+  WriteResource
 }
