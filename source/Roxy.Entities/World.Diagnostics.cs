@@ -15,7 +15,9 @@ public sealed partial class World {
       QueryBindingCount = _queries.BindingCount,
       QueryGrowthEvents = _queries.GrowthEvents,
       CommandsRecorded = RecordedCommandCount,
-      CommandsExecuted = ExecutedCommandCount
+      CommandsExecuted = ExecutedCommandCount,
+      ResourceCount = _resources.Count,
+      ResourceBytes = _resources.Bytes
     };
   }
 

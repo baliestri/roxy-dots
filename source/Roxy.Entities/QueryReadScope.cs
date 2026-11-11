@@ -24,6 +24,10 @@ public readonly ref struct QueryReadScope {
     return new Enumerator(owner, _plan!, _token);
   }
 
+  /// <summary>Borrows the World resource of type <typeparamref name="T" /> until this acquisition is disposed.</summary>
+  public ref readonly T Resource<T>() where T : unmanaged
+    => ref Owner.GetResource<T>(_token, AccessKind.Read);
+
   public void Dispose()
     => _owner?.Release(_token);
 

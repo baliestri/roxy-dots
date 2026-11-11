@@ -6,6 +6,7 @@ using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Identity;
 using Roxy.Entities.Memory;
 using Roxy.Entities.Queries;
+using Roxy.Entities.Resources;
 using Roxy.Entities.Storage;
 
 namespace Roxy.Entities;
@@ -20,6 +21,7 @@ public sealed partial class World : IDisposable {
   private readonly EntityTable _entities;
   private readonly PreparationFaults _faults;
   private readonly QueryRegistry _queries;
+  private readonly ResourceStore _resources;
   private readonly TransitionPlanner _transitions;
 
   internal World(ComponentRegistry components, INativeAllocator allocator, PreparationFaults? faults) {
@@ -33,6 +35,7 @@ public sealed partial class World : IDisposable {
     _archetypes = new ArchetypeRegistry(_components, faults: faults, queries: _queries);
     _transitions = new TransitionPlanner(_archetypes, faults);
     _chunks = new ChunkStore(allocator, faults);
+    _resources = new ResourceStore(allocator);
     _emptyArchetype = _archetypes.GetOrCreate([]);
   }
 
@@ -53,6 +56,7 @@ public sealed partial class World : IDisposable {
 
     _access.MarkDisposed();
     _chunks.Dispose();
+    _resources.Dispose();
   }
 
   public bool Exists(Entity entity) {
