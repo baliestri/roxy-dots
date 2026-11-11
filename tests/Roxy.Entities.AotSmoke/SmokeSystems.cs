@@ -33,4 +33,29 @@ internal static partial class SmokeSystems {
     public void Execute(in Value<int> value)
       => total[0] += value.Data;
   }
+
+  internal struct SpawnSettings {
+    public int Health;
+  }
+
+  internal struct SpawnStatistics {
+    public long Spawned;
+  }
+
+  /// <summary>
+  ///   Spawns one entity per selected row. A system cannot change the World while it runs, so it records the
+  ///   creation; it reads one resource and writes another.
+  /// </summary>
+  [System]
+  [WithAll<Player>]
+  [WithNone<Constructed>]
+  internal readonly partial struct SpawnSystem(CommandBuffer commands) : ISystem {
+    public void Execute(in Position position, [Resource] in SpawnSettings settings,
+      [Resource] ref SpawnStatistics statistics) {
+      var spawned = commands.Create();
+      commands.Add(spawned, new Position(position.Value));
+      commands.Add(spawned, new Health(settings.Health));
+      statistics.Spawned++;
+    }
+  }
 }
