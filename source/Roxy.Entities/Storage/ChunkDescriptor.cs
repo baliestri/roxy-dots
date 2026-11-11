@@ -7,15 +7,15 @@ using Roxy.Entities.Memory;
 namespace Roxy.Entities.Storage;
 
 internal sealed class ChunkDescriptor {
-  // One change version per data column, in layout order. A whole chunk shares them: the unit of change is the
-  // chunk and the column, never the row.
+  // One change version per data column, in layout order, followed by one per enableable tag. A whole chunk shares
+  // them: the unit of change is the chunk and the column, never the row.
   private readonly ulong[] _versions;
 
   internal ChunkDescriptor(uint id, Archetype archetype, NativeBlock payload) {
     Id = id;
     Archetype = archetype;
     Payload = payload;
-    _versions = new ulong[archetype.Layout.Columns.Length];
+    _versions = new ulong[archetype.Layout.VersionCount];
   }
 
   internal uint Id { get; }
@@ -35,6 +35,23 @@ internal sealed class ChunkDescriptor {
   /// <summary>Records that an entity arrived, which counts as a change of every component it has.</summary>
   internal void StampAll(ulong version)
     => Array.Fill(_versions, version);
+
+  internal ulong GetVersion(EnableColumnLayout column)
+    => _versions[column.VersionIndex];
+
+  /// <summary>Records that the state of an enableable type was set in this chunk under the given version.</summary>
+  internal void Stamp(EnableColumnLayout column, ulong version)
+    => _versions[column.VersionIndex] = version;
+
+  internal unsafe bool IsEnabled(EnableColumnLayout column, int row)
+    => (*EnableByte(column, row) & 1 << (row & 7)) != 0;
+
+  /// <summary>Sets the bit of a row. The row may be the one an append is about to publish.</summary>
+  internal unsafe void SetEnabled(EnableColumnLayout column, int row, bool enabled) {
+    var address = EnableByte(column, row);
+    var bit = (byte)(1 << (row & 7));
+    *address = enabled ? (byte)(*address | bit) : (byte)(*address & ~bit);
+  }
 
   internal unsafe Entity ReadEntity(int row) {
     ArgumentOutOfRangeException.ThrowIfNegative(row);
@@ -60,11 +77,19 @@ internal sealed class ChunkDescriptor {
       foreach (var column in Archetype.Layout.Columns)
         Unsafe.CopyBlockUnaligned((void*)AddressOf(column, row), (void*)AddressOf(column, last),
           (uint)column.ElementSize);
+      // The state travels with the entity that takes the freed row.
+      foreach (var column in Archetype.Layout.EnableColumns) SetEnabled(column, row, IsEnabled(column, last));
       WriteEntity(row, moved);
     }
 
     Count--;
     return moved;
+  }
+
+  private unsafe byte* EnableByte(EnableColumnLayout column, int row) {
+    ArgumentOutOfRangeException.ThrowIfNegative(row);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, Archetype.Layout.Capacity);
+    return (byte*)Payload.Address + column.Offset + (row >> 3);
   }
 
   private nint EntityAddress(int row)

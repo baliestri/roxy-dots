@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Runtime.InteropServices;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Registration;
 
@@ -96,6 +97,18 @@ internal sealed class TransitionPlanner {
       }
     }
 
-    return new TransitionPlan(destination, copies.AsSpan(0, count));
+    var enableCopies = new List<(EnableColumnLayout Source, EnableColumnLayout Destination)>();
+    var enableDefaults = new List<EnableColumnLayout>();
+    foreach (var to in destination.Layout.EnableColumns)
+      if (source.Layout.TryGetEnableColumn(to.Id, out var from)) {
+        enableCopies.Add((from, to));
+      }
+      else {
+        enableDefaults.Add(to);
+      }
+
+    return new TransitionPlan(destination, copies.AsSpan(0, count)) {
+      EnableCopies = CollectionsMarshal.AsSpan(enableCopies), EnableDefaults = CollectionsMarshal.AsSpan(enableDefaults)
+    };
   }
 }

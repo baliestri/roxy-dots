@@ -5,23 +5,38 @@ using Roxy.Entities.Registration;
 
 namespace Roxy.Entities.Storage;
 
+/// <summary>
+///   Where everything sits in a chunk payload: the entities, one aligned column per component with data, and then
+///   one bit column per enableable type. A composition without enableable types has no bit columns at all.
+/// </summary>
 internal sealed class ChunkLayout {
   internal const int PAYLOAD_BYTES = 16384;
   internal const int ALIGNMENT = 64;
   private const int ENTITY_SIZE = 16;
   private readonly ColumnLayout[] _columns;
+  private readonly EnableColumnLayout[] _enableColumns;
 
-  private ChunkLayout(int capacity, ColumnLayout[] columns) {
+  private ChunkLayout(int capacity, ColumnLayout[] columns, EnableColumnLayout[] enableColumns, int versionCount) {
     Capacity = capacity;
     _columns = columns;
+    _enableColumns = enableColumns;
+    VersionCount = versionCount;
   }
 
   internal int Capacity { get; }
   internal int EntityOffset => 0;
   internal ReadOnlySpan<ColumnLayout> Columns => _columns;
+  internal ReadOnlySpan<EnableColumnLayout> EnableColumns => _enableColumns;
+
+  /// <summary>One change version per data column, plus one per enableable tag, which has no data column.</summary>
+  internal int VersionCount { get; }
+
+  /// <summary>The bytes one bit column takes in a chunk of this layout.</summary>
+  internal int EnableColumnBytes => BitBytes(Capacity);
 
   internal static ChunkLayout Create(ReadOnlySpan<RegisteredComponent> components) {
     var columnCount = 0;
+    var enableCount = 0;
     var previousId = 0;
     foreach (var component in components) {
       if (component.Id.Value <= previousId ||
@@ -31,30 +46,13 @@ internal sealed class ChunkLayout {
       }
 
       previousId = component.Id.Value;
-      if (!component.IsTag) {
-        columnCount++;
-      }
+      columnCount += component.IsTag ? 0 : 1;
+      enableCount += component.IsEnableable ? 1 : 0;
     }
 
-    var capacity = 0;
-    var lower = 1;
-    var upper = PAYLOAD_BYTES / ENTITY_SIZE;
-    while (lower <= upper) {
-      var candidate = lower + (upper - lower) / 2;
-      if (Fits(components, candidate)) {
-        capacity = candidate;
-        lower = candidate + 1;
-      }
-      else {
-        upper = candidate - 1;
-      }
-    }
-
-    if (capacity == 0) {
-      throw new InvalidOperationException("Component composition cannot fit one entity in the chunk payload.");
-    }
-
+    var capacity = FindCapacity(components);
     var columns = new ColumnLayout[columnCount];
+    var enableColumns = new EnableColumnLayout[enableCount];
     var columnIndex = 0;
     var cursor = checked((long)capacity * ENTITY_SIZE);
     foreach (var component in components) {
@@ -70,7 +68,20 @@ internal sealed class ChunkLayout {
       cursor = checked(start + (long)capacity * component.StorageSize);
     }
 
-    return new ChunkLayout(capacity, columns);
+    // Bits need no alignment, so the bit columns follow the data back to back.
+    var enableIndex = 0;
+    var versionCount = columnCount;
+    foreach (var component in components) {
+      if (!component.IsEnableable) {
+        continue;
+      }
+
+      var versionIndex = component.IsTag ? versionCount++ : IndexOf(columns, component.Id);
+      enableColumns[enableIndex++] = new EnableColumnLayout(component.Id, checked((int)cursor), versionIndex);
+      cursor += BitBytes(capacity);
+    }
+
+    return new ChunkLayout(capacity, columns, enableColumns, versionCount);
   }
 
   internal ColumnLayout GetColumn(ComponentTypeId id)
@@ -100,9 +111,43 @@ internal sealed class ChunkLayout {
     return false;
   }
 
+  /// <summary>Finds the bit column of an enableable type. A composition has few of them, so this is a scan.</summary>
+  internal bool TryGetEnableColumn(ComponentTypeId id, out EnableColumnLayout column) {
+    foreach (var candidate in _enableColumns)
+      if (candidate.Id == id) {
+        column = candidate;
+        return true;
+      }
+
+    column = default;
+    return false;
+  }
+
+  private static int FindCapacity(ReadOnlySpan<RegisteredComponent> components) {
+    var capacity = 0;
+    var lower = 1;
+    var upper = PAYLOAD_BYTES / ENTITY_SIZE;
+    while (lower <= upper) {
+      var candidate = lower + (upper - lower) / 2;
+      if (Fits(components, candidate)) {
+        capacity = candidate;
+        lower = candidate + 1;
+      }
+      else {
+        upper = candidate - 1;
+      }
+    }
+
+    return capacity == 0
+      ? throw new InvalidOperationException("Component composition cannot fit one entity in the chunk payload.")
+      : capacity;
+  }
+
   private static bool Fits(ReadOnlySpan<RegisteredComponent> components, int count) {
     var cursor = checked((long)count * ENTITY_SIZE);
+    var enableCount = 0;
     foreach (var component in components) {
+      enableCount += component.IsEnableable ? 1 : 0;
       if (component.IsTag) {
         continue;
       }
@@ -114,8 +159,20 @@ internal sealed class ChunkLayout {
       }
     }
 
-    return cursor <= PAYLOAD_BYTES;
+    return checked(cursor + (long)enableCount * BitBytes(count)) <= PAYLOAD_BYTES;
   }
+
+  private static int IndexOf(ColumnLayout[] columns, ComponentTypeId id) {
+    foreach (var column in columns)
+      if (column.Id == id) {
+        return column.Index;
+      }
+
+    throw new InvalidOperationException("Enableable component has no data column in this chunk layout.");
+  }
+
+  private static int BitBytes(int rows)
+    => (rows + 7) / 8;
 
   private static long AlignUp(long value)
     => checked(value + ALIGNMENT - 1 & ~(long)(ALIGNMENT - 1));

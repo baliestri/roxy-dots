@@ -50,7 +50,10 @@ public sealed class RuntimeBuilder {
     }
 
     var id = new ComponentTypeId(checked(_byType.Count + 1));
-    _byType.Add(key, new RegisteredComponent(id, size, isTag, displayName));
+    // The interface is all that makes a type enableable; whoever registers it does nothing different.
+    _byType.Add(key, new RegisteredComponent(id, size, isTag, displayName) {
+      IsEnableable = default(T) is IEnableableComponent
+    });
     return this;
   }
 

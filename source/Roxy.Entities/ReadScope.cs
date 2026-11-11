@@ -22,6 +22,10 @@ public readonly ref struct ReadScope {
   public bool Has<T>(Entity entity) where T : unmanaged, IComponent
     => Owner.Has<T>(_token, entity);
 
+  /// <summary>Whether <typeparamref name="T" /> is enabled on the entity. It fails when the entity lacks it.</summary>
+  public bool IsEnabled<T>(Entity entity) where T : unmanaged, IEnableableComponent
+    => Owner.IsEnabled<T>(_token, entity);
+
   /// <summary>Borrows the World resource of type <typeparamref name="T" /> until this acquisition is disposed.</summary>
   public ref readonly T Resource<T>() where T : unmanaged
     => ref Owner.GetResource<T>(_token, AccessKind.Read);

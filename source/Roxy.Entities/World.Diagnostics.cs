@@ -86,8 +86,42 @@ public sealed partial class World {
     }
   }
 
+  // Every enableable type of an archetype has one bit column, inside the payload and after the entities and the
+  // data, with a version slot; no other type has one.
+  private void ValidateEnableColumns(Archetype archetype) {
+    var layout = archetype.Layout;
+    var expected = 0;
+    var floor = layout.Capacity * 16;
+    foreach (var column in layout.Columns)
+      floor = Math.Max(floor, column.Offset + layout.Capacity * column.ElementSize);
+    foreach (var id in archetype.Signature.Ids) {
+      var present = layout.TryGetEnableColumn(id, out var column);
+      if (present != _components.Resolve(id).IsEnableable) {
+        throw new InvalidOperationException("Enableable component and bit column do not match.");
+      }
+
+      if (!present) {
+        continue;
+      }
+
+      if (column.Offset != floor + expected * layout.EnableColumnBytes ||
+          column.Offset + layout.EnableColumnBytes > ChunkLayout.PAYLOAD_BYTES ||
+          column.VersionIndex < 0 ||
+          column.VersionIndex >= layout.VersionCount) {
+        throw new InvalidOperationException("Bit column is outside its place in the chunk payload.");
+      }
+
+      expected++;
+    }
+
+    if (expected != layout.EnableColumns.Length) {
+      throw new InvalidOperationException("Chunk layout has a bit column without an enableable component.");
+    }
+  }
+
   private void ValidateArchetypeChunks() {
     foreach (var archetype in _archetypes.Archetypes) {
+      ValidateEnableColumns(archetype);
       for (var index = 0; index < archetype.Chunks.Count; index++) {
         var chunk = archetype.Chunks[index];
         if (!ReferenceEquals(chunk.Archetype, archetype) ||

@@ -175,6 +175,12 @@ public sealed partial class World {
       var to = (byte*)append.Chunk.Payload.Address + copy.DestinationOffset + checked(append.Row * copy.Size);
       Buffer.MemoryCopy(from, to, copy.Size, copy.Size);
     }
+
+    // The payload is not cleared between uses, so every bit of the new row is written: kept or enabled.
+    foreach (var (from, to) in plan.EnableCopies)
+      append.Chunk.SetEnabled(to, append.Row, source.IsEnabled(from, sourceRow));
+
+    foreach (var column in plan.EnableDefaults) append.Chunk.SetEnabled(column, append.Row, true);
   }
 
   private void PublishMigration(Entity entity, EntityLocation location, ChunkDescriptor source,

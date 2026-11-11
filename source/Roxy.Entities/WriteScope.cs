@@ -27,6 +27,17 @@ public readonly ref struct WriteScope {
   public bool Has<T>(Entity entity) where T : unmanaged, IComponent
     => Owner.Has<T>(_token, entity);
 
+  /// <summary>Whether <typeparamref name="T" /> is enabled on the entity. It fails when the entity lacks it.</summary>
+  public bool IsEnabled<T>(Entity entity) where T : unmanaged, IEnableableComponent
+    => Owner.IsEnabled<T>(_token, entity);
+
+  /// <summary>
+  ///   Enables or disables <typeparamref name="T" /> on the entity without moving it. A disabled component keeps
+  ///   its data, and <see cref="Has{T}" /> and <see cref="Get{T}" /> do not change.
+  /// </summary>
+  public void SetEnabled<T>(Entity entity, bool enabled) where T : unmanaged, IEnableableComponent
+    => Owner.SetEnabled<T>(_token, entity, enabled);
+
   /// <summary>
   ///   Borrows the mutable World resource of type <typeparamref name="T" /> until this acquisition is disposed.
   /// </summary>

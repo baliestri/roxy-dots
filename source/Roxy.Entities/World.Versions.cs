@@ -15,11 +15,18 @@ public sealed partial class World {
     var location = RequireLocation(entity);
     var component = _components.Resolve<T>();
     var chunk = _chunks.Resolve(location.ChunkId);
-    if (component.IsTag ||
-        !chunk.Archetype.Contains(component.Id)) {
-      throw new InvalidOperationException("Component is absent or has no data storage.");
+    var layout = chunk.Archetype.Layout;
+    if (!chunk.Archetype.Contains(component.Id)) {
+      throw new InvalidOperationException("Component is absent.");
     }
 
-    return chunk.GetVersion(chunk.Archetype.Layout.GetColumn(component.Id));
+    if (!component.IsTag) {
+      return chunk.GetVersion(layout.GetColumn(component.Id));
+    }
+
+    // A tag only has a version when it can be disabled: its state is all that can change.
+    return layout.TryGetEnableColumn(component.Id, out var bits)
+      ? chunk.GetVersion(bits)
+      : throw new InvalidOperationException("Tag has no data storage and cannot be disabled.");
   }
 }

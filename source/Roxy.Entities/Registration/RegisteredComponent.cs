@@ -8,4 +8,7 @@ internal readonly record struct RegisteredComponent(
   int StorageSize,
   bool IsTag,
   string DisplayName
-);
+) {
+  /// <summary>Whether the type implements <see cref="IEnableableComponent" />, which gives it a bit per row.</summary>
+  internal bool IsEnableable { get; init; }
+}
