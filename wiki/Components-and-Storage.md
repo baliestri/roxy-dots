@@ -32,6 +32,46 @@
 - Duplicate adds and missing removes or accesses fail rather than behaving as upserts.
 - `Add`, `Remove`, `Create`, and `Destroy` are structural changes: they may move the entity to another chunk.
 
+## Enabling and disabling
+
+A component or tag that implements `IEnableableComponent` instead of `IComponent` can be disabled per entity
+without a structural change:
+
+```csharp
+[Component]
+public struct Stunned : IEnableableComponent
+{
+  public float Seconds;
+}
+
+[Tag]
+public struct Visible : IEnableableComponent;
+```
+
+```csharp
+using (var write = world.Write())
+{
+  write.SetEnabled<Stunned>(entity, false);
+}
+
+using (var read = world.Read())
+{
+  var enabled = read.IsEnabled<Stunned>(entity); // false
+  var present = read.Has<Stunned>(entity);       // true
+}
+```
+
+- Nothing changes for whoever registers the type, by hand or through a module: the interface is all it takes.
+- A component starts enabled when it is added, including when it is removed and added again.
+- `SetEnabled` is on the write scope; `IsEnabled` is on the read and write scopes. Both fail when the entity
+  lacks the component. A [command buffer](Command-Buffers.md) records the same change for later.
+- Disabling moves nothing and erases nothing: `Has` and `Get` do not change, and the data stays readable and
+  writable. The state follows the entity when it moves to another chunk.
+- What changes is how [queries](Queries.md#components-that-can-be-disabled) and
+  [systems](Systems-and-Modules.md) see the entity: for them, a disabled component is an absent one.
+- The state costs one bit per entity, stored in the chunk; see
+  [memory and observability](Memory-and-Observability.md#chunks).
+
 ## Access scopes
 
 - `World.Read()` scopes are logically shared; `World.Write()` is exclusive per World.

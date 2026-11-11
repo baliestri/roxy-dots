@@ -31,9 +31,9 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0102](diagnostics/ROXY0102.md) | Error | A system declares no `Execute`, or more than one |
 | [ROXY0103](diagnostics/ROXY0103.md) | Error | `Execute` is static, generic, asynchronous, or does not return `void` |
 | [ROXY0104](diagnostics/ROXY0104.md) | Error | A component is passed by value |
-| [ROXY0105](diagnostics/ROXY0105.md) | Error | The same component is used by more than one column |
+| [ROXY0105](diagnostics/ROXY0105.md) | Error | The same component is used by more than one column or optional parameter |
 | [ROXY0106](diagnostics/ROXY0106.md) | Error | A tag is used as a data parameter |
-| [ROXY0107](diagnostics/ROXY0107.md) | Error | A column's component is also excluded with `[WithNone]` |
+| [ROXY0107](diagnostics/ROXY0107.md) | Error | The component of a column or optional parameter is also excluded with `[WithNone]` |
 | [ROXY0108](diagnostics/ROXY0108.md) | Error | An `[Input]` is not passed by `in` or is not unmanaged |
 | [ROXY0109](diagnostics/ROXY0109.md) | Error | A parameter is not supported, such as `World`, `ref Entity`, or a second `Entity` |
 | [ROXY0110](diagnostics/ROXY0110.md) | Warning | `Execute` changes entities or resources of a World directly |

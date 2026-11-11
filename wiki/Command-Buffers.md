@@ -119,6 +119,17 @@ public readonly struct Player : IComponent
   not affect the command, and pointers inside a component keep no ownership. `Add<T>` without a value
   zero-initializes data at playback without running a constructor. `Set` never adds or migrates.
 
+## Enabling and disabling
+
+- `SetEnabled<T>(entity, enabled)` records enabling or disabling a
+  [component that can be disabled](Components-and-Storage.md#enabling-and-disabling). It accepts an `Entity`
+  or a `DeferredEntity` and is applied in recorded order with the other commands.
+- It is not a structural change: playback moves nothing. It still happens at playback, so inside a system it is
+  the way to change the state, and the change takes effect when the buffer is played back.
+- Playback fails with `ComponentAbsent` when the entity lacks the component, and with `EntityNotAlive` when it
+  is gone.
+- A component removed and added again by earlier commands of the same playback is enabled again.
+
 ## In systems and schedules
 
 - A generated system receives a buffer by declaring a `CommandBuffer` parameter in `Execute`; see
@@ -130,7 +141,8 @@ public readonly struct Player : IComponent
 ## Creating entities
 
 - `Create()` records the creation of an empty entity and returns a `DeferredEntity`. `Add`, `Set`, `Remove`,
-  and `Destroy` accept it as a target, so the commands that follow can give the new entity its components.
+  `SetEnabled`, and `Destroy` accept it as a target, so the commands that follow can give the new entity its
+  components.
 - A `DeferredEntity` is not an `Entity`. The World does not accept it, it cannot be stored in a component, and
   only the buffer that issued it accepts it. Recording a command on one that came from another buffer, from
   before a `Reset`, or that is `default` throws immediately and records nothing.

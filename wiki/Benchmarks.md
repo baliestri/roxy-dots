@@ -13,6 +13,14 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   and from a World resource. They are compared with each other, since both do one more multiplication per row
   than the four above: the difference is the cost of looking a resource up once per run and of reading it
   through a reference on every row.
+- **Change filters.** A runner with a change filter when nothing changed, which acquires access and skips
+  every chunk. It is reported with the operation count of the plain runner, so its line reads as the cost per
+  row not visited.
+- **Components that can be disabled.** The same work as the plain runner over a column that can be disabled,
+  with every row enabled. The difference is the cost of asking for every row whether it is selected. It has a
+  World of its own, because the bit column changes how many entities fit in a chunk.
+- **Change tracking** has no scenario of its own: every write in the scenarios above already stamps a version,
+  so its cost shows as the difference of those scenarios from a run made before it existed.
 - **Schedules.** The same three systems run through a schedule and by calling their runners by hand. The
   difference is what a schedule adds per system.
 - **Random lookup** through a write scope, against sequential traversal.

@@ -8,7 +8,14 @@
 - Compositions that cannot fit one entity in a payload are rejected rather than using larger payloads. A
   single component that is too large on its own is also reported at compile time
   ([ROXY0007](diagnostics/ROXY0007.md)).
+- Each type that [can be disabled](Components-and-Storage.md#enabling-and-disabling) adds one bit column to the
+  chunks of the archetypes that have it: one bit per entity, after the data columns. That lowers how many
+  entities fit in those chunks. For example, an archetype with only such a tag holds 1,016 entities per chunk
+  instead of 1,024. Archetypes without such a type keep their layout and capacity.
 - Metadata such as archetypes, query plans, and command records is managed memory.
+- Each chunk keeps one change version per data column, and one per tag that can be disabled: 8 bytes each, in
+  managed memory. [Change filters](Queries.md#change-filters) compare them. Borrowing a write span stores one
+  version per chunk and column, never one per row, and a traversal without a change filter compares nothing.
 
 ## Resources
 
@@ -25,11 +32,15 @@ has a universal zero-allocation or constant-latency guarantee.
 Tests measure zero managed allocation, after warm-up, for:
 
 - scoped access through `World.Read()` and `World.Write()`;
-- prepared query traversal over several chunks, with typed access and with column handles;
-- generated system runners, with and without resources;
+- prepared query traversal over several chunks, with typed access and with column handles, including
+  traversals with a change filter and with row checks for components that can be disabled;
+- generated system runners, with and without resources, with optional components, with a change filter, and
+  over components that can be disabled;
 - reading and writing a resource through a scope;
-- recording into reserved command buffer capacity, including creations and commands on deferred entities;
-- `Set` playback on existing entities.
+- reading and setting whether a component is enabled through a scope;
+- recording into reserved command buffer capacity, including creations, commands on deferred entities, and
+  enabling or disabling;
+- `Set` playback and enabling or disabling playback on existing entities.
 
 Query traversal and `Set` playback are also checked for no native allocation.
 

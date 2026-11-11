@@ -103,20 +103,175 @@ public readonly partial struct RegenerationSystem : ISystem
 - Parameters, in any order:
   - `ref T`: a component column, read and write;
   - `in T`: a component column, read only;
+  - `OptionalRead<T>` or `OptionalWrite<T>`, by value: a component the entity may not have, read only or read
+    and write;
   - `Entity`, by value or `in`, at most once: the entity of the current row;
   - `[Input] in T`: any unmanaged per-run value;
   - `[Resource] in T` or `[Resource] ref T`: a [resource](Resources.md) of the World, read only or read and
     write;
   - `CommandBuffer`, by value, at most once: the [command buffer](Command-Buffers.md) the run records
     structural changes into.
-- A component appears in at most one column. The same type may also be used as an input or as a resource;
-  there it is not a column and takes no part in the selection.
-- The selection is the signature's columns plus `[WithAll<T>]`, `[WithAny<T>]`, and `[WithNone<T>]`. Tags can
-  only be used in filters. A system with no columns is valid and runs once per selected entity. A `[WithAll<T>]`
-  that repeats a column is harmless and reported as a suggestion
+- A component appears in at most one column or optional parameter. The same type may also be used as an input
+  or as a resource; there it is not a column and takes no part in the selection.
+- The selection is the signature's columns plus `[WithAll<T>]`, `[WithAny<T>]`, `[WithNone<T>]`, and
+  `[WithChanged<T>]`. Tags can only be used in filters. A system with no columns is valid and runs once per
+  selected entity. A `[WithAll<T>]` that repeats a column is harmless and reported as a suggestion
   ([ROXY0112](diagnostics/ROXY0112.md)).
 - Readonly is shallow, and `in` does not prevent writes through pointers. The generator infers column access;
   it does not prove the absence of other effects.
+
+## Optional components, change filters, and disabled components
+
+This complete `Program.cs` uses the three together:
+
+```csharp
+using System;
+using Roxy.Entities;
+
+var runtime = new RuntimeBuilder().AddModule<GameModule>().Build();
+using var world = runtime.CreateWorld();
+world.SetResource(new Report());
+
+var knight = world.Create();
+world.Add(knight, new Health { Value = 100 });
+world.Add(knight, new Shield { Points = 4 });
+
+var peasant = world.Create();
+world.Add(peasant, new Health { Value = 100 });
+
+var damage = DamageSystem.Prepare(world);
+var report = ReportSystem.Prepare(world);
+
+// The first run of a change filter sees everything.
+damage.Run(default);
+report.Run(default);
+Print(); // 94 90 2
+
+// Nothing wrote Health since the report last ran, so this run visits no chunk.
+report.Run(default);
+Print(); // 94 90 2
+
+// Disabling keeps the component and its data on the entity; queries and systems treat it as absent.
+using (var write = world.Write())
+{
+  write.SetEnabled<Shield>(knight, false);
+}
+
+damage.Run(default);
+report.Run(default);
+Print(); // 84 80 4
+
+using (var read = world.Read())
+{
+  Console.WriteLine(read.Has<Shield>(knight));         // True
+  Console.WriteLine(read.IsEnabled<Shield>(knight));   // False
+  Console.WriteLine(read.Get<Shield>(knight).Points);  // 4
+}
+
+// The same rules by hand: the spans hold every row, and the selected rows are taken once per chunk.
+var unshielded = world.Query().Read<Health>().None<Shield>().Prepare();
+using (var scope = unshielded.Read())
+{
+  foreach (var chunk in scope)
+  {
+    var health = chunk.Read<Health>();
+    var rows = chunk.SelectedRows();
+    for (var row = 0; row < health.Length; row++)
+    {
+      if (rows.Contains(row))
+      {
+        Console.WriteLine(health[row].Value); // 84 and 80, in an unspecified order
+      }
+    }
+  }
+}
+
+void Print()
+{
+  using var read = world.Read();
+  Console.WriteLine(
+    $"{read.Get<Health>(knight).Value} {read.Get<Health>(peasant).Value} {read.Resource<Report>().Rows}");
+}
+
+[Module]
+public partial struct GameModule;
+
+[Component]
+public struct Health : IComponent
+{
+  public int Value;
+}
+
+// IEnableableComponent instead of IComponent: the component can be disabled per entity.
+[Component]
+public struct Shield : IEnableableComponent
+{
+  public int Points;
+}
+
+public struct Report
+{
+  public int Rows;
+}
+
+// An optional component does not take part in the selection: entities with and without a Shield are hit.
+[System]
+public readonly partial struct DamageSystem : ISystem
+{
+  public void Execute(ref Health health, OptionalRead<Shield> shield)
+    => health.Value -= shield.HasValue ? 10 - shield.Value.Points : 10;
+}
+
+// Runs only over the chunks in which Health was written since this runner last ran.
+[System]
+[WithChanged<Health>]
+public readonly partial struct ReportSystem : ISystem
+{
+  public void Execute(in Health health, [Resource] ref Report report)
+    => report.Rows += health.Value >= 0 ? 1 : 0;
+}
+```
+
+### Optional components
+
+- `OptionalRead<T>` and `OptionalWrite<T>` are passed by value: they are references to the component already
+  ([ROXY0116](diagnostics/ROXY0116.md)). `HasValue` tells whether the entity has it; `Value` reads or writes it
+  in place and throws without one.
+- An optional component takes no part in the selection, so the system also runs for entities without it. A
+  system whose only component parameters are optional runs once for every entity of the World.
+- `OptionalWrite<T>` makes the run take `Write` access, like a `ref` column.
+- The same component cannot be both a column and optional, or optional twice
+  ([ROXY0105](diagnostics/ROXY0105.md)); a tag cannot be optional ([ROXY0106](diagnostics/ROXY0106.md)); and
+  an optional component cannot be excluded with `[WithNone<T>]` ([ROXY0107](diagnostics/ROXY0107.md)).
+
+### Change filters
+
+- `[WithChanged<T>]` requires `T` and runs the system only over the chunks in which `T` was written since the
+  previous run of the same runner. `T` may be a column, an optional component, or no parameter at all. With
+  several of these, one changed component is enough.
+- What counts as a change, and how it differs from Unity DOTS, is described under
+  [change filters](Queries.md#change-filters). In short: asking for write access is the change, the unit is
+  the chunk, and the first run sees everything.
+- Each runner remembers its own last run. In a [schedule](Schedules.md), every added system has its own
+  runner, so two instances of one system are independent, and a system of one group that writes `T` makes a
+  filtered system of a later group run.
+- A system that writes the component it filters on does not feed itself: it does not see the writes of its own
+  run.
+- `[WithChanged<T>]` of a tag that cannot be disabled, or of a component the system excludes with
+  `[WithNone<T>]`, is an error ([ROXY0117](diagnostics/ROXY0117.md)).
+
+### Components that can be disabled
+
+- For a system, a [disabled component](Components-and-Storage.md#enabling-and-disabling) is an absent one: the
+  runner skips the rows in which a column, a `[WithAll<T>]`, or a `[WithChanged<T>]` component is disabled;
+  `[WithNone<T>]` selects the rows in which `T` is disabled; `[WithAny<T>]` does not count a disabled
+  alternative; and an optional parameter has `HasValue` false in those rows.
+- The runner asks for every row whether it is selected only when a column or a filter of the system uses a
+  type that can be disabled. Every other system keeps the plain loop. An optional parameter of such a type
+  asks only about its own state.
+- A system changes the state by recording `commands.SetEnabled<T>(entity, enabled)` in its
+  [command buffer](Command-Buffers.md#enabling-and-disabling); the change takes effect at playback.
+- `[WithChanged<T>]` accepts a tag that can be disabled: enabling and disabling it is its change.
 
 ## Runners
 
@@ -126,7 +281,8 @@ public readonly partial struct RegenerationSystem : ISystem
 - `Run(in system, in inputs...)`, or `Run(in system, commands, in inputs...)` when `Execute` declares a
   `CommandBuffer`:
   1. copies the system and every input once;
-  2. acquires `Write` access if any column or resource is `ref`, and `Read` access otherwise;
+  2. acquires `Write` access if any column or resource is `ref` or any parameter is an `OptionalWrite<T>`,
+     and `Read` access otherwise;
   3. looks every resource up once, and fails before the first row when one is missing;
   4. calls `Execute` directly for every row, with no delegate, boxing, or per-entity lookup;
   5. releases access when it finishes, including when `Execute` throws.
