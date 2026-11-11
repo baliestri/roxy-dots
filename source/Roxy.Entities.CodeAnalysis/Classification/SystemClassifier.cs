@@ -16,7 +16,9 @@ internal static class SystemClassifier {
 
   internal static SystemClassification Classify(INamedTypeSymbol type, CancellationToken cancellationToken) {
     if (!KnownTypes.HasAttribute(type, KnownTypes.SYSTEM_ATTRIBUTE)) {
-      return NotASystem;
+      return OrderClassifier.OutsideSystem(type, cancellationToken) is { IsEmpty: false } misplaced
+        ? new SystemClassification(null, ImmutableArray<Violation>.Empty, misplaced)
+        : NotASystem;
     }
 
     if (!HasSystemShape(type, cancellationToken)) {
@@ -50,12 +52,16 @@ internal static class SystemClassifier {
       }
 
     AddInvalidChangeFilters(type, filters, state, cancellationToken);
+    var orders = OrderClassifier.Read(type, cancellationToken);
+    state.Violations.AddRange(OrderClassifier.Errors(type, orders));
     if (state.Violations.Count != 0 ||
         !state.Generatable) {
       return new SystemClassification(null, state.Violations.ToImmutable(), ImmutableArray<Violation>.Empty);
     }
 
     AddRedundantFilters(filters, state, cancellationToken);
+    state.Advisories.AddRange(OrderClassifier.Advice(type, orders,
+      parameters.Any(static parameter => parameter.Kind == ParameterKind.Input)));
     return new SystemClassification(CreateModel(type, parameters.ToImmutable(), filters),
       ImmutableArray<Violation>.Empty, state.Advisories.ToImmutable());
   }

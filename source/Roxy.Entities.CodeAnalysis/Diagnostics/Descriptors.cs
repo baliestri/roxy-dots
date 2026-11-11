@@ -77,6 +77,7 @@ internal static class Descriptors {
       "Optional parameter '{0}' must be passed by value; OptionalRead and OptionalWrite are references already");
     Add(builder, DiagnosticIds.INVALID_CHANGE_FILTER, "Change filter is not supported",
       "[WithChanged<{0}>] cannot select anything: '{0}' is a tag that cannot be disabled, which has nothing to change, or the system also excludes it with [WithNone]");
+    AddOrderRules(builder);
     Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
       "Module '{0}' must be a non-generic, top-level partial struct");
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",
@@ -84,6 +85,18 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.REGISTERS_WITHOUT_MODULE, "Registers attribute outside a module",
       "'{0}' uses [Registers<T>] but is not marked with [Module]");
     return builder.ToImmutable();
+  }
+
+  // What can be told about [RunBefore] and [RunAfter] from one system alone.
+  private static void AddOrderRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    Add(builder, DiagnosticIds.SELF_ORDER, "System is ordered against itself",
+      "System '{0}' declares that it runs before or after itself");
+    Add(builder, DiagnosticIds.CONTRADICTORY_ORDER, "Order constraints contradict each other",
+      "This system declares that it runs both before and after '{0}'");
+    Add(builder, DiagnosticIds.DUPLICATE_ORDER, "Order constraint is repeated",
+      "This system already declares the same order constraint on '{0}'", DiagnosticSeverity.Info);
+    Add(builder, DiagnosticIds.ORDER_WITHOUT_EFFECT, "Order constraint has no effect",
+      "This order constraint never has an effect: {0}", DiagnosticSeverity.Warning);
   }
 
   private static void Add(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder, string id, string title,
