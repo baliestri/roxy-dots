@@ -16,6 +16,15 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
 
   static global::Roxy.Entities.IScheduledSystem global::Roxy.Entities.ISchedulable<{{ name }}>.Schedule(global::Roxy.Entities.World world, in {{ name }} system)
     => new __Scheduled(new Runner(world), in system);
+{{~ if declares_order ~}}
+
+  static void global::Roxy.Entities.ISchedulable<{{ name }}>.DeclareOrder(global::Roxy.Entities.ScheduleOrder order)
+  {
+{{~ for call in order_calls ~}}
+    order.{{ call }}();
+{{~ end ~}}
+  }
+{{~ end ~}}
 
   /// <summary>A runner with the system value a schedule was built with.</summary>
   private sealed class __Scheduled : global::Roxy.Entities.IScheduledSystem

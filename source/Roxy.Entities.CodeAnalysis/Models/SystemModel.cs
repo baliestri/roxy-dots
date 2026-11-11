@@ -30,4 +30,10 @@ internal sealed record SystemModel(
   ///   has to ask for every row whether it is selected.
   /// </summary>
   public bool RowFilter { get; init; }
+
+  /// <summary>Fully qualified systems this one declares that it runs before, sorted and without repetition.</summary>
+  public EquatableArray<string> RunBefore { get; init; }
+
+  /// <summary>Fully qualified systems this one declares that it runs after, sorted and without repetition.</summary>
+  public EquatableArray<string> RunAfter { get; init; }
 }

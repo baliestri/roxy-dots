@@ -30,6 +30,12 @@ internal static class RunnerTemplateModel {
     model.SetValue("name", system.Name, true);
     model.SetValue("system_parameter", systemParameter, true);
     model.SetValue("row_filter", system.RowFilter, true);
+    // What the system declares about its place in a group, as the calls its order declaration makes.
+    var orderCalls = new ScriptArray();
+    foreach (var type in system.RunAfter) orderCalls.Add("After<" + type + ">");
+    foreach (var type in system.RunBefore) orderCalls.Add("Before<" + type + ">");
+    model.SetValue("order_calls", orderCalls, true);
+    model.SetValue("declares_order", orderCalls.Count != 0, true);
     signature.WriteTo(model);
     return model;
   }

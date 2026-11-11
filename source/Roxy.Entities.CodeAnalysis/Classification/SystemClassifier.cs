@@ -256,6 +256,8 @@ internal static class SystemClassifier {
     return new SystemModel(containingNamespace, new EquatableArray<string>(containers.ToImmutable()), type.Name,
       hint, new EquatableArray<ParameterModel>(parameters), filters.All, filters.Any, filters.None) {
       Changed = filters.Changed,
+      RunBefore = filters.RunBefore,
+      RunAfter = filters.RunAfter,
       // An optional component is no term of the selection, so on its own it asks for no row check.
       RowFilter = filters.HasEnableable || parameters.Any(static parameter
         => parameter is { Enableable: true, Kind: ParameterKind.ReadColumn or ParameterKind.WriteColumn })
@@ -350,7 +352,15 @@ internal static class SystemClassifier {
     internal ImmutableArray<(ITypeSymbol Component, AttributeData Attribute)> Watched { get; private init; } =
       ImmutableArray<(ITypeSymbol Component, AttributeData Attribute)>.Empty;
 
+    /// <summary>The systems this one declares that it runs before; a constraint, not a term of the selection.</summary>
+    internal EquatableArray<string> RunBefore { get; private init; }
+
+    /// <summary>The systems this one declares that it runs after.</summary>
+    internal EquatableArray<string> RunAfter { get; private init; }
+
     internal static Filters Read(INamedTypeSymbol type) {
+      var runBefore = new SortedSet<string>(StringComparer.Ordinal);
+      var runAfter = new SortedSet<string>(StringComparer.Ordinal);
       var changed = ImmutableArray.CreateBuilder<string>();
       var watched = ImmutableArray.CreateBuilder<(ITypeSymbol Component, AttributeData Attribute)>();
       var hasEnableable = false;
@@ -382,6 +392,14 @@ internal static class SystemClassifier {
           watched.Add((argument, attribute));
         }
         else {
+          // Order constraints name systems, not components, so they stop here.
+          if (KnownTypes.Is(attributeClass, KnownTypes.RUN_BEFORE_ATTRIBUTE)) {
+            runBefore.Add(name);
+          }
+          else if (KnownTypes.Is(attributeClass, KnownTypes.RUN_AFTER_ATTRIBUTE)) {
+            runAfter.Add(name);
+          }
+
           continue;
         }
 
@@ -396,7 +414,9 @@ internal static class SystemClassifier {
         new EquatableArray<string>(none.ToImmutable()), excluded, required.ToImmutable()) {
         Changed = new EquatableArray<string>(changed.ToImmutable()),
         Watched = watched.ToImmutable(),
-        HasEnableable = hasEnableable
+        HasEnableable = hasEnableable,
+        RunBefore = new EquatableArray<string>(runBefore.ToImmutableArray()),
+        RunAfter = new EquatableArray<string>(runAfter.ToImmutableArray())
       };
     }
   }
