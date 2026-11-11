@@ -98,7 +98,8 @@ public sealed class QueryBuilder {
   /// </summary>
   public QueryBuilder Changed<T>() where T : unmanaged, IComponent {
     var component = _owner.ResolveQueryComponent<T>();
-    if (component.IsTag) {
+    // A tag that can be disabled is accepted: enabling and disabling it is its change.
+    if (component is { IsTag: true, IsEnableable: false }) {
       throw new InvalidOperationException("Tags have no data storage.");
     }
 

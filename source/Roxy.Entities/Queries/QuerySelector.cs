@@ -9,19 +9,28 @@ namespace Roxy.Entities.Queries;
 internal sealed class QuerySelector {
   private readonly ComponentTypeId[] _all;
   private readonly ComponentTypeId[] _any;
+  private readonly ComponentTypeId[] _excluding;
   private readonly ComponentTypeId[] _none;
 
-  private QuerySelector(ComponentTypeId[] all, ComponentTypeId[] any, bool hasAny, ComponentTypeId[] none) {
+  private QuerySelector(ComponentTypeId[] all, ComponentTypeId[] any, bool hasAny, ComponentTypeId[] none,
+    ComponentTypeId[] excluding) {
     _all = all;
     _any = any;
     HasAny = hasAny;
     _none = none;
+    _excluding = excluding;
   }
 
   internal ReadOnlySpan<ComponentTypeId> All => _all;
   internal ReadOnlySpan<ComponentTypeId> Any => _any;
   internal bool HasAny { get; }
   internal ReadOnlySpan<ComponentTypeId> None => _none;
+
+  /// <summary>
+  ///   The excluded types that rule out a whole archetype. An excluded type that can be disabled does not: the
+  ///   rows in which it is disabled are still selected, so its archetypes stay and each row decides.
+  /// </summary>
+  internal ReadOnlySpan<ComponentTypeId> Excluding => _excluding;
 
   internal static QuerySelector Create(ComponentRegistry registry, ReadOnlySpan<ComponentTypeId> all,
     ReadOnlySpan<ComponentTypeId> any, bool hasAny, ReadOnlySpan<ComponentTypeId> none) {
@@ -36,7 +45,8 @@ internal sealed class QuerySelector {
       throw new ArgumentException("Any must contain at least one component not excluded by None.", nameof(any));
     }
 
-    return new QuerySelector(canonicalAll, canonicalAny, hasAny, canonicalNone);
+    var excluding = Array.FindAll(canonicalNone, id => !registry.Resolve(id).IsEnableable);
+    return new QuerySelector(canonicalAll, canonicalAny, hasAny, canonicalNone, excluding);
   }
 
   private static ComponentTypeId[] Canonicalize(ComponentRegistry registry, ReadOnlySpan<ComponentTypeId> ids) {

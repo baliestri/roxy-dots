@@ -140,6 +140,31 @@ public readonly ref struct QueryWriteChunk {
     return true;
   }
 
+  /// <summary>
+  ///   Whether the query selects a row of this chunk. Spans include every row; a row is left out when a required
+  ///   component that can be disabled is disabled in it, or an excluded one is enabled. Always true for a query
+  ///   without such components.
+  /// </summary>
+  public bool Matches(int row) {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    ArgumentOutOfRangeException.ThrowIfNegative(row);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, _chunk!.Count);
+    return _binding!.Matches(_chunk, row);
+  }
+
+  /// <summary>
+  ///   Whether <typeparamref name="T" /> is enabled in a row. False when the entities of this chunk lack it, which
+  ///   is what an optional component needs to know.
+  /// </summary>
+  public bool IsEnabled<T>(int row) where T : unmanaged, IEnableableComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    ArgumentOutOfRangeException.ThrowIfNegative(row);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, _chunk!.Count);
+    return _chunk.Archetype.Layout.TryGetEnableColumn(owner.ResolveQueryComponent<T>().Id, out var column) &&
+           _chunk.IsEnabled(column, row);
+  }
+
   // Handing out a mutable span counts as a change of the column in this chunk, whether or not anything is written:
   // the runtime does not compare values. It is one store per borrowed span, never one per row.
   private unsafe Span<T> Borrow<T>(World owner, ColumnLayout column) where T : unmanaged, IComponent {

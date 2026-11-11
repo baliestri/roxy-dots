@@ -37,7 +37,8 @@ internal struct QueryCursor(QueryPlan plan, ulong since = 0) {
       while (++_chunkIndex < chunks.Count) {
         var chunk = chunks[_chunkIndex];
         if (chunk.Count == 0 ||
-            !binding.IsChanged(chunk, since)) {
+            !binding.IsChanged(chunk, since) ||
+            !binding.HasMatch(chunk)) {
           continue;
         }
 

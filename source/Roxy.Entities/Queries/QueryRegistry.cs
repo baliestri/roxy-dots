@@ -28,7 +28,7 @@ internal sealed class QueryRegistry(ComponentRegistry components, PreparationFau
       }
 
       faults.Before(PreparationStage.QueryBinding);
-      var binding = new QueryArchetypeBinding(archetype, definition.Access, definition.Changed);
+      var binding = new QueryArchetypeBinding(archetype, definition);
       plan.EnsureBindingCapacity(checked(plan.Bindings.Count + 1));
       plan.PublishBinding(binding);
     }
@@ -63,7 +63,7 @@ internal sealed class QueryRegistry(ComponentRegistry components, PreparationFau
 
       var capacity = checked(plan.Bindings.Count + 1);
       faults.Before(PreparationStage.QueryBinding);
-      var binding = new QueryArchetypeBinding(archetype, plan.Definition.Access, plan.Definition.Changed);
+      var binding = new QueryArchetypeBinding(archetype, plan.Definition);
       plan.EnsureBindingCapacity(capacity);
       updates[index++] = new QueryArchetypeUpdate(plan, binding);
     }

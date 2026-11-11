@@ -36,6 +36,10 @@ internal sealed class ChunkDescriptor {
   internal void StampAll(ulong version)
     => Array.Fill(_versions, version);
 
+  /// <summary>Reads a version by its position: a data column index or the version index of a bit column.</summary>
+  internal ulong GetVersion(int index)
+    => _versions[index];
+
   internal ulong GetVersion(EnableColumnLayout column)
     => _versions[column.VersionIndex];
 

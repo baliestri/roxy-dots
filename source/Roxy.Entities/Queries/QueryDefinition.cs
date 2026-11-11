@@ -38,7 +38,8 @@ internal sealed class QueryDefinition {
     ArgumentNullException.ThrowIfNull(registry);
     var canonicalAccess = QueryAccess.Create(registry, access);
     foreach (var id in changed)
-      if (registry.Resolve(id).IsTag) {
+      // A tag that can be disabled is the exception: its state is what changes.
+      if (registry.Resolve(id) is { IsTag: true, IsEnableable: false }) {
         throw new ArgumentException("Tags have no data whose change could be tracked.", nameof(changed));
       }
 

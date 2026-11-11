@@ -8,17 +8,35 @@ using Roxy.Entities.Storage;
 namespace Roxy.Entities.Queries;
 
 internal sealed class QueryArchetypeBinding {
-  private readonly ColumnLayout[] _changed;
+  // The bit columns a row is checked against. All three are empty for a query without enableable terms.
+  private readonly EnableColumnLayout[] _anyEnabled;
+
+  // Where each chunk keeps the version of a filtered component.
+  private readonly int[] _changed;
   private readonly QueryColumnBinding[] _columns;
+  private readonly EnableColumnLayout[] _disabled;
+  private readonly EnableColumnLayout[] _enabled;
 
-  internal QueryArchetypeBinding(Archetype archetype, QueryAccess access,
-    ReadOnlySpan<ComponentTypeId> changed = default) {
+  internal QueryArchetypeBinding(Archetype archetype, QueryDefinition definition) {
     Archetype = archetype;
-    // A change filter requires its component, so a matching archetype always has the column.
-    _changed = new ColumnLayout[changed.Length];
-    for (var index = 0; index < changed.Length; index++) _changed[index] = archetype.Layout.GetColumn(changed[index]);
+    var layout = archetype.Layout;
+    var changed = definition.Changed;
+    // A change filter requires its component, so a matching archetype always has its version.
+    _changed = new int[changed.Length];
+    for (var index = 0; index < changed.Length; index++)
+      _changed[index] = layout.TryGetColumn(changed[index], out var data)
+        ? data.Index
+        : layout.TryGetEnableColumn(changed[index], out var bits)
+          ? bits.VersionIndex
+          : throw new InvalidOperationException("Component has no change version in this chunk layout.");
 
-    var entries = access.Entries;
+    // A required component that can be disabled must be enabled in the row; an excluded one must be disabled.
+    _enabled = EnableColumnsOf(layout, definition.Selector.All);
+    _disabled = EnableColumnsOf(layout, definition.Selector.None);
+    _anyEnabled = AnyColumnsOf(archetype, definition.Selector);
+    HasRowFilter = _enabled.Length + _disabled.Length + _anyEnabled.Length != 0;
+
+    var entries = definition.Access.Entries;
     _columns = new QueryColumnBinding[entries.Length];
     for (var index = 0; index < entries.Length; index++) {
       var entry = entries[index];
@@ -36,6 +54,9 @@ internal sealed class QueryArchetypeBinding {
   internal Archetype Archetype { get; }
   internal ReadOnlySpan<QueryColumnBinding> Columns => _columns;
 
+  /// <summary>Whether rows of this archetype have to be checked one by one. False without enableable terms.</summary>
+  private bool HasRowFilter { get; }
+
   /// <summary>
   ///   Whether a traversal that last ran at <paramref name="since" /> should be handed this chunk: always when the
   ///   query has no change filter, otherwise when any filtered column was stamped later.
@@ -45,12 +66,86 @@ internal sealed class QueryArchetypeBinding {
       return true;
     }
 
-    foreach (var column in _changed)
-      if (chunk.GetVersion(column) > since) {
+    foreach (var version in _changed)
+      if (chunk.GetVersion(version) > since) {
         return true;
       }
 
     return false;
+  }
+
+  /// <summary>
+  ///   Whether the query selects a row: every required component that can be disabled is enabled, every excluded
+  ///   one is disabled, and the Any group has an enabled alternative.
+  /// </summary>
+  internal bool Matches(ChunkDescriptor chunk, int row) {
+    if (!HasRowFilter) {
+      return true;
+    }
+
+    foreach (var column in _enabled)
+      if (!chunk.IsEnabled(column, row)) {
+        return false;
+      }
+
+    foreach (var column in _disabled)
+      if (chunk.IsEnabled(column, row)) {
+        return false;
+      }
+
+    if (_anyEnabled.Length == 0) {
+      return true;
+    }
+
+    foreach (var column in _anyEnabled)
+      if (chunk.IsEnabled(column, row)) {
+        return true;
+      }
+
+    return false;
+  }
+
+  /// <summary>Whether a chunk has at least one selected row; a chunk without one is not delivered.</summary>
+  internal bool HasMatch(ChunkDescriptor chunk) {
+    if (!HasRowFilter) {
+      return true;
+    }
+
+    for (var row = 0; row < chunk.Count; row++)
+      if (Matches(chunk, row)) {
+        return true;
+      }
+
+    return false;
+  }
+
+  private static EnableColumnLayout[] EnableColumnsOf(ChunkLayout layout, ReadOnlySpan<ComponentTypeId> ids) {
+    var columns = new List<EnableColumnLayout>();
+    foreach (var id in ids)
+      if (layout.TryGetEnableColumn(id, out var column)) {
+        columns.Add(column);
+      }
+
+    return [.. columns];
+  }
+
+  // An alternative the archetype has and that cannot be disabled satisfies the group for every row, so nothing
+  // is checked. Otherwise a row needs one of the alternatives the archetype has to be enabled.
+  private static EnableColumnLayout[] AnyColumnsOf(Archetype archetype, QuerySelector selector) {
+    var columns = new List<EnableColumnLayout>();
+    foreach (var id in selector.Any) {
+      if (!archetype.Contains(id)) {
+        continue;
+      }
+
+      if (!archetype.Layout.TryGetEnableColumn(id, out var column)) {
+        return [];
+      }
+
+      columns.Add(column);
+    }
+
+    return [.. columns];
   }
 
   /// <summary>Resolves a column through a handle. An identical plan guarantees the slot is in range.</summary>

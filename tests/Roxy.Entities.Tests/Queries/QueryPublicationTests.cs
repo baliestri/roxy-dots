@@ -418,22 +418,22 @@ public sealed class QueryPublicationTests {
           break;
         case 2:
           var foreign = new ArchetypeRegistry(components).GetOrCreate([position]);
-          binding = new QueryArchetypeBinding(foreign, definition.Access);
+          binding = new QueryArchetypeBinding(foreign, definition);
           break;
         case 3:
           var empty = archetypes.GetOrCreate([]);
-          binding = new QueryArchetypeBinding(empty, Definition(components).Access);
+          binding = new QueryArchetypeBinding(empty, Definition(components));
           break;
         case 4:
           var write = QueryDefinition.Create(components, [], [], false, [],
             [new QueryAccessEntry(position, QueryAccessMode.Write)]);
-          binding = new QueryArchetypeBinding(archetype, write.Access);
+          binding = new QueryArchetypeBinding(archetype, write);
           break;
         case 5:
-          binding = new QueryArchetypeBinding(archetype, Definition(components).Access);
+          binding = new QueryArchetypeBinding(archetype, Definition(components));
           break;
         case 6:
-          binding = new QueryArchetypeBinding(archetype, definition.Access);
+          binding = new QueryArchetypeBinding(archetype, definition);
           break;
         default:
           throw new ArgumentOutOfRangeException(nameof(corruption));

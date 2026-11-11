@@ -93,5 +93,30 @@ public readonly ref struct QueryReadChunk {
     return true;
   }
 
+  /// <summary>
+  ///   Whether the query selects a row of this chunk. Spans include every row; a row is left out when a required
+  ///   component that can be disabled is disabled in it, or an excluded one is enabled. Always true for a query
+  ///   without such components.
+  /// </summary>
+  public bool Matches(int row) {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    ArgumentOutOfRangeException.ThrowIfNegative(row);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, _chunk!.Count);
+    return _binding!.Matches(_chunk, row);
+  }
+
+  /// <summary>
+  ///   Whether <typeparamref name="T" /> is enabled in a row. False when the entities of this chunk lack it, which
+  ///   is what an optional component needs to know.
+  /// </summary>
+  public bool IsEnabled<T>(int row) where T : unmanaged, IEnableableComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    ArgumentOutOfRangeException.ThrowIfNegative(row);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, _chunk!.Count);
+    return _chunk.Archetype.Layout.TryGetEnableColumn(owner.ResolveQueryComponent<T>().Id, out var column) &&
+           _chunk.IsEnabled(column, row);
+  }
+
   private World Owner => field ?? throw new InvalidOperationException("Chunk has no owning World.");
 }

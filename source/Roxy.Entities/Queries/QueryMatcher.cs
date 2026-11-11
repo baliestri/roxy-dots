@@ -7,10 +7,14 @@ using Roxy.Entities.Storage;
 namespace Roxy.Entities.Queries;
 
 internal static class QueryMatcher {
+  /// <summary>
+  ///   Whether an archetype can hold a selected row. Presence decides here; whether a component that can be
+  ///   disabled is enabled is decided row by row, by the binding of the query with the archetype.
+  /// </summary>
   internal static bool Matches(ArchetypeSignature signature, QuerySelector selector)
     => ContainsAll(signature.Ids, selector.All) &&
        (!selector.HasAny || Intersects(signature.Ids, selector.Any)) &&
-       !Intersects(signature.Ids, selector.None);
+       !Intersects(signature.Ids, selector.Excluding);
 
   internal static bool ContainsAll(ReadOnlySpan<ComponentTypeId> signature, ReadOnlySpan<ComponentTypeId> required) {
     var found = 0;
