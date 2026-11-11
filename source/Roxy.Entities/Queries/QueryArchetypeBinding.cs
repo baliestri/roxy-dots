@@ -8,10 +8,16 @@ using Roxy.Entities.Storage;
 namespace Roxy.Entities.Queries;
 
 internal sealed class QueryArchetypeBinding {
+  private readonly ColumnLayout[] _changed;
   private readonly QueryColumnBinding[] _columns;
 
-  internal QueryArchetypeBinding(Archetype archetype, QueryAccess access) {
+  internal QueryArchetypeBinding(Archetype archetype, QueryAccess access,
+    ReadOnlySpan<ComponentTypeId> changed = default) {
     Archetype = archetype;
+    // A change filter requires its component, so a matching archetype always has the column.
+    _changed = new ColumnLayout[changed.Length];
+    for (var index = 0; index < changed.Length; index++) _changed[index] = archetype.Layout.GetColumn(changed[index]);
+
     var entries = access.Entries;
     _columns = new QueryColumnBinding[entries.Length];
     for (var index = 0; index < entries.Length; index++) {
@@ -29,6 +35,23 @@ internal sealed class QueryArchetypeBinding {
 
   internal Archetype Archetype { get; }
   internal ReadOnlySpan<QueryColumnBinding> Columns => _columns;
+
+  /// <summary>
+  ///   Whether a traversal that last ran at <paramref name="since" /> should be handed this chunk: always when the
+  ///   query has no change filter, otherwise when any filtered column was stamped later.
+  /// </summary>
+  internal bool IsChanged(ChunkDescriptor chunk, ulong since) {
+    if (_changed.Length == 0) {
+      return true;
+    }
+
+    foreach (var column in _changed)
+      if (chunk.GetVersion(column) > since) {
+        return true;
+      }
+
+    return false;
+  }
 
   /// <summary>Resolves a column through a handle. An identical plan guarantees the slot is in range.</summary>
   internal ColumnLayout GetColumn(QueryPlan plan, QueryPlan? handlePlan, int slot, QueryAccessMode declared,

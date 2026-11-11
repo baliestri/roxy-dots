@@ -12,6 +12,7 @@ public sealed class QueryBuilder {
   private readonly List<QueryAccessEntry> _access = [];
   private readonly List<ComponentTypeId> _all = [];
   private readonly List<ComponentTypeId> _any = [];
+  private readonly List<ComponentTypeId> _changed = [];
   private readonly ComponentRegistry _components;
   private readonly List<ComponentTypeId> _none = [];
   private readonly World _owner;
@@ -90,10 +91,26 @@ public sealed class QueryBuilder {
     return this;
   }
 
+  /// <summary>
+  ///   Requires <typeparamref name="T" /> and delivers only the chunks in which it was written since the previous
+  ///   traversal of the prepared query. With several filters, one changed component is enough. Asking for write
+  ///   access counts as a change, and the first traversal sees everything.
+  /// </summary>
+  public QueryBuilder Changed<T>() where T : unmanaged, IComponent {
+    var component = _owner.ResolveQueryComponent<T>();
+    if (component.IsTag) {
+      throw new InvalidOperationException("Tags have no data storage.");
+    }
+
+    _changed.Add(component.Id);
+    return this;
+  }
+
   public PreparedQuery Prepare() {
     _owner.EnsureQueryAlive();
     var definition = QueryDefinition.Create(_components, CollectionsMarshal.AsSpan(_all),
-      CollectionsMarshal.AsSpan(_any), _hasAny, CollectionsMarshal.AsSpan(_none), CollectionsMarshal.AsSpan(_access));
+      CollectionsMarshal.AsSpan(_any), _hasAny, CollectionsMarshal.AsSpan(_none), CollectionsMarshal.AsSpan(_access),
+      CollectionsMarshal.AsSpan(_changed));
     return new PreparedQuery(_owner, _owner.PrepareQuery(definition));
   }
 }

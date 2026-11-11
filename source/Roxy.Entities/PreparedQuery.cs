@@ -11,6 +11,10 @@ public sealed class PreparedQuery {
   private readonly World _owner;
   private readonly QueryPlan _plan;
 
+  // The World version at the last traversal of this prepared query. It belongs to the prepared query, not to the
+  // plan, so every runner and every query a caller prepares has a memory of its own.
+  private ulong _lastTraversal;
+
   internal PreparedQuery(World owner, QueryPlan plan) {
     _owner = owner;
     _plan = plan;
@@ -28,9 +32,22 @@ public sealed class PreparedQuery {
     throw new InvalidOperationException("Query does not declare access to the requested component.");
   }
 
-  public QueryReadScope Read()
-    => new(_owner, _plan, _owner.AcquireQuery(_plan, AccessKind.Read));
+  public QueryReadScope Read() {
+    var token = _owner.AcquireQuery(_plan, AccessKind.Read);
+    return new QueryReadScope(_owner, _plan, token, Remember());
+  }
 
-  public QueryWriteScope Write()
-    => new(_owner, _plan, _owner.AcquireQuery(_plan, AccessKind.Write));
+  public QueryWriteScope Write() {
+    var token = _owner.AcquireQuery(_plan, AccessKind.Write);
+    return new QueryWriteScope(_owner, _plan, token, Remember());
+  }
+
+  // Called once access is held. The traversal that begins now filters against the previous one, and from here on
+  // this one is the previous: what it writes itself carries the version it remembers, so it will not see it again,
+  // and a traversal cut short by an exception still counts.
+  private ulong Remember() {
+    var since = _lastTraversal;
+    _lastTraversal = _owner.ChangeVersion;
+    return since;
+  }
 }

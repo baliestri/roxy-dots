@@ -10,18 +10,20 @@ namespace Roxy.Entities;
 public readonly ref struct QueryWriteScope {
   private readonly World? _owner;
   private readonly QueryPlan? _plan;
+  private readonly ulong _since;
   private readonly AccessToken _token;
 
-  internal QueryWriteScope(World owner, QueryPlan plan, AccessToken token) {
+  internal QueryWriteScope(World owner, QueryPlan plan, AccessToken token, ulong since = 0) {
     _owner = owner;
     _plan = plan;
     _token = token;
+    _since = since;
   }
 
   public Enumerator GetEnumerator() {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
-    return new Enumerator(owner, _plan!, _token);
+    return new Enumerator(owner, _plan!, _token, _since);
   }
 
   /// <summary>
@@ -41,11 +43,11 @@ public readonly ref struct QueryWriteScope {
     private readonly QueryPlan? _plan;
     private readonly AccessToken _token;
 
-    internal Enumerator(World owner, QueryPlan plan, AccessToken token) {
+    internal Enumerator(World owner, QueryPlan plan, AccessToken token, ulong since) {
       _owner = owner;
       _plan = plan;
       _token = token;
-      _cursor = new QueryCursor(plan);
+      _cursor = new QueryCursor(plan, since);
     }
 
     public QueryWriteChunk Current {

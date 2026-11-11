@@ -493,7 +493,7 @@ public sealed class QueryWriteTests {
 
     try {
       AssertAllInvalid<InvalidOperationException>(new QueryWriteScope(world, plan, token),
-        new QueryWriteScope.Enumerator(world, plan, token), new QueryWriteChunk(world, plan, token, null!, null!));
+        new QueryWriteScope.Enumerator(world, plan, token, 0), new QueryWriteChunk(world, plan, token, null!, null!));
       if (tokenKind == 2) {
         world.Release(token);
         world.ValidateQueryAccess(plan, fresh, AccessKind.Write);
@@ -518,7 +518,7 @@ public sealed class QueryWriteTests {
     var token = world.AcquireQuery(local, AccessKind.Write);
     try {
       AssertAllInvalid<ArgumentException>(new QueryWriteScope(world, foreign, token),
-        new QueryWriteScope.Enumerator(world, foreign, token),
+        new QueryWriteScope.Enumerator(world, foreign, token, 0),
         new QueryWriteChunk(world, foreign, token, null!, null!));
       world.ValidateQueryAccess(local, token, AccessKind.Write);
     }

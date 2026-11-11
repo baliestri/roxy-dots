@@ -5,7 +5,11 @@ using Roxy.Entities.Storage;
 
 namespace Roxy.Entities.Queries;
 
-internal struct QueryCursor(QueryPlan plan) {
+/// <summary>
+///   Walks the chunks of a plan. <paramref name="since" /> is the version of the previous traversal of the same
+///   prepared query; it only matters to a plan with a change filter.
+/// </summary>
+internal struct QueryCursor(QueryPlan plan, ulong since = 0) {
   private int _bindingIndex;
   private int _chunkIndex = -1;
   private bool _finished;
@@ -28,9 +32,12 @@ internal struct QueryCursor(QueryPlan plan) {
     }
 
     while (_bindingIndex < plan.Bindings.Count) {
-      var chunks = plan.Bindings[_bindingIndex].Archetype.Chunks;
+      var binding = plan.Bindings[_bindingIndex];
+      var chunks = binding.Archetype.Chunks;
       while (++_chunkIndex < chunks.Count) {
-        if (chunks[_chunkIndex].Count == 0) {
+        var chunk = chunks[_chunkIndex];
+        if (chunk.Count == 0 ||
+            !binding.IsChanged(chunk, since)) {
           continue;
         }
 
