@@ -1,52 +1,71 @@
 # Diagnostics
 
 The analyzers ship with the generator and use the same classification, so a declaration the generator skips
-always has a diagnostic explaining why. Every rule is an error: an invalid declaration is reported and no code
-is generated for it. The identifiers are stable.
+always has a diagnostic explaining why.
+
+- An **error** marks a declaration that cannot be generated or can never work. No code is generated for it.
+- A **warning** marks a concrete risk or cost in a declaration that is still generated.
+- A **suggestion** marks something harmless that can be simplified. It never fails a build, even when warnings
+  are treated as errors.
+
+Every identifier links to a page with the rule, an example that triggers it, the corrected example, and the
+automatic fixes an IDE offers. The identifiers are stable: a rule keeps its number.
 
 ## Components and tags
 
-| ID | Meaning |
-| --- | --- |
-| ROXY0001 | `[Component]` or `[Tag]` on a type that does not implement `IComponent` |
-| ROXY0002 | A struct implements `IComponent` without `[Component]` or `[Tag]` |
-| ROXY0003 | `[Component]` and `[Tag]` on the same type |
-| ROXY0004 | A component is not unmanaged |
-| ROXY0005 | A tag declares instance fields, including auto-property backing fields |
-| ROXY0006 | A component or tag is not accessible to the assembly's module |
-
-`ROXY0006` is only reported when the assembly declares a module: without one, a private component registered
-by hand is legitimate.
+| ID | Severity | Meaning |
+| --- | --- | --- |
+| [ROXY0001](diagnostics/ROXY0001.md) | Error | `[Component]` or `[Tag]` on a type that does not implement `IComponent` |
+| [ROXY0002](diagnostics/ROXY0002.md) | Error | A struct implements `IComponent` without `[Component]` or `[Tag]` |
+| [ROXY0003](diagnostics/ROXY0003.md) | Error | `[Component]` and `[Tag]` on the same type |
+| [ROXY0004](diagnostics/ROXY0004.md) | Error | A component is not unmanaged |
+| [ROXY0005](diagnostics/ROXY0005.md) | Error | A tag declares instance fields, including auto-property backing fields |
+| [ROXY0006](diagnostics/ROXY0006.md) | Error | A component or tag is not accessible to the assembly's module |
+| [ROXY0007](diagnostics/ROXY0007.md) | Error | A component is too large to fit in a chunk |
 
 ## Systems
 
-| ID | Meaning |
-| --- | --- |
-| ROXY0101 | A system does not have the required shape |
-| ROXY0102 | A system declares no `Execute`, or more than one |
-| ROXY0103 | `Execute` is static, generic, asynchronous, or does not return `void` |
-| ROXY0104 | A component is passed by value |
-| ROXY0105 | The same component is used by more than one column |
-| ROXY0106 | A tag is used as a data parameter |
-| ROXY0107 | A column's component is also excluded with `[WithNone]` |
-| ROXY0108 | An `[Input]` is not passed by `in` or is not unmanaged |
-| ROXY0109 | A parameter is not supported, such as `World`, `ref Entity`, or a second `Entity` |
+| ID | Severity | Meaning |
+| --- | --- | --- |
+| [ROXY0101](diagnostics/ROXY0101.md) | Error | A system does not have the required shape |
+| [ROXY0102](diagnostics/ROXY0102.md) | Error | A system declares no `Execute`, or more than one |
+| [ROXY0103](diagnostics/ROXY0103.md) | Error | `Execute` is static, generic, asynchronous, or does not return `void` |
+| [ROXY0104](diagnostics/ROXY0104.md) | Error | A component is passed by value |
+| [ROXY0105](diagnostics/ROXY0105.md) | Error | The same component is used by more than one column |
+| [ROXY0106](diagnostics/ROXY0106.md) | Error | A tag is used as a data parameter |
+| [ROXY0107](diagnostics/ROXY0107.md) | Error | A column's component is also excluded with `[WithNone]` |
+| [ROXY0108](diagnostics/ROXY0108.md) | Error | An `[Input]` is not passed by `in` or is not unmanaged |
+| [ROXY0109](diagnostics/ROXY0109.md) | Error | A parameter is not supported, such as `World`, `ref Entity`, or a second `Entity` |
+| [ROXY0110](diagnostics/ROXY0110.md) | Warning | `Execute` makes a structural change directly |
+| [ROXY0111](diagnostics/ROXY0111.md) | Warning | An `[Input]` is larger than 1,024 bytes |
+| [ROXY0112](diagnostics/ROXY0112.md) | Suggestion | A `[WithAll]` repeats a column of `Execute` |
 
 Every invalid parameter of an `Execute` is reported, not only the first. A system whose signature uses an
-invalid component reports only the component's error.
+invalid component reports only the component's error. Warnings and suggestions are only reported for a system
+that has no errors.
 
 ## Modules
 
-| ID | Meaning |
-| --- | --- |
-| ROXY0201 | A module is not a non-generic, top-level partial struct |
-| ROXY0202 | An assembly declares more than one module |
-| ROXY0203 | `[Registers<T>]` on a type that is not a module |
+| ID | Severity | Meaning |
+| --- | --- | --- |
+| [ROXY0201](diagnostics/ROXY0201.md) | Error | A module is not a non-generic, top-level partial struct |
+| [ROXY0202](diagnostics/ROXY0202.md) | Error | An assembly declares more than one module |
+| [ROXY0203](diagnostics/ROXY0203.md) | Error | `[Registers<T>]` on a type that is not a module |
+
+## Automatic fixes
+
+A fix only changes a declaration: modifiers, the base list, attributes, or a parameter modifier. It never
+rewrites a method body. These rules have one:
+[ROXY0001](diagnostics/ROXY0001.md), [ROXY0002](diagnostics/ROXY0002.md), [ROXY0101](diagnostics/ROXY0101.md),
+[ROXY0104](diagnostics/ROXY0104.md), [ROXY0108](diagnostics/ROXY0108.md), [ROXY0112](diagnostics/ROXY0112.md)
+and [ROXY0201](diagnostics/ROXY0201.md). The other rules depend on a design decision, and each page says which.
 
 ## What is not diagnosed
 
 - Whatever the compiler already rejects, such as `[Component]` on a class or a non-component type argument in
   a filter.
 - What cannot be proven at compile time. A system that uses a component the runtime never registered fails in
-  `Prepare`; a structural change made inside `Execute` fails at run time because access is exclusive.
-- There are no warnings and no code fixes yet.
+  `Prepare`. A structural change that `Execute` makes through another method fails at run time because access
+  is exclusive.
+- Thread safety, aliasing, and pointer lifetimes. The analyzers check declarations, not what a method body
+  does with the memory it is given.

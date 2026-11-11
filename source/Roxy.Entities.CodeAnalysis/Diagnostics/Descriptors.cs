@@ -14,6 +14,9 @@ namespace Roxy.Entities.CodeAnalysis.Diagnostics;
 internal static class Descriptors {
   private const string CATEGORY = "Roxy.Entities";
 
+  /// <summary>Every rule has a page named after its identifier in <c>wiki/diagnostics</c>.</summary>
+  private const string HELP_LINK_BASE = "https://github.com/baliestri/roxy-dots/blob/main/wiki/diagnostics/";
+
   private readonly static ImmutableDictionary<string, DiagnosticDescriptor> ById = Create();
 
   internal static ImmutableArray<DiagnosticDescriptor> All { get; } = ById.Values
@@ -76,5 +79,6 @@ internal static class Descriptors {
   private static void Add(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder, string id, string title,
     string message, DiagnosticSeverity severity = DiagnosticSeverity.Error, bool compilationEnd = false)
     => builder.Add(id, new DiagnosticDescriptor(id, title, message, CATEGORY, severity, true,
+      helpLinkUri: HELP_LINK_BASE + id + ".md",
       customTags: compilationEnd ? [WellKnownDiagnosticTags.CompilationEnd] : []));
 }
