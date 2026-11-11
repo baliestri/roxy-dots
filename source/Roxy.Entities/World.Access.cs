@@ -45,7 +45,13 @@ public sealed partial class World {
       throw new InvalidOperationException("Component is absent or has no data storage.");
     }
 
-    return chunk.AddressOf(chunk.Archetype.Layout.GetColumn(component.Id), row);
+    var column = chunk.Archetype.Layout.GetColumn(component.Id);
+    if (requiredKind == AccessKind.Write) {
+      // Handing out a mutable reference counts as a change, whether or not anything is assigned through it.
+      chunk.Stamp(column, ChangeVersion);
+    }
+
+    return chunk.AddressOf(column, row);
   }
 
   private ChunkDescriptor ResolveComponent<T>(AccessToken token, Entity entity, AccessKind requiredKind,

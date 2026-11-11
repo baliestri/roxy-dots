@@ -63,7 +63,10 @@ internal sealed class ChunkLayout {
       }
 
       var start = AlignUp(cursor);
-      columns[columnIndex++] = new ColumnLayout(component.Id, checked((int)start), component.StorageSize);
+      columns[columnIndex] = new ColumnLayout(component.Id, checked((int)start), component.StorageSize) {
+        Index = columnIndex
+      };
+      columnIndex++;
       cursor = checked(start + (long)capacity * component.StorageSize);
     }
 

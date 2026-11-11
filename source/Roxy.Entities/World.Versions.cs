@@ -1,0 +1,25 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+namespace Roxy.Entities;
+
+public sealed partial class World {
+  /// <summary>
+  ///   The version of the most recent acquisition that could write. While such an acquisition is active, it is the
+  ///   version every write is stamped with.
+  /// </summary>
+  internal ulong ChangeVersion => _access.ChangeVersion;
+
+  /// <summary>The change version of the column of <typeparamref name="T" /> in the chunk that holds the entity.</summary>
+  internal ulong GetColumnVersion<T>(Entity entity) where T : unmanaged, IComponent {
+    var location = RequireLocation(entity);
+    var component = _components.Resolve<T>();
+    var chunk = _chunks.Resolve(location.ChunkId);
+    if (component.IsTag ||
+        !chunk.Archetype.Contains(component.Id)) {
+      throw new InvalidOperationException("Component is absent or has no data storage.");
+    }
+
+    return chunk.GetVersion(chunk.Archetype.Layout.GetColumn(component.Id));
+  }
+}

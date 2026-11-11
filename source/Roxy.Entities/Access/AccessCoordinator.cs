@@ -18,6 +18,12 @@ internal sealed class AccessCoordinator {
 
   internal bool IsDisposed { get; private set; }
 
+  /// <summary>
+  ///   Advances with every acquisition that can write. Such access is exclusive, so while it is held this value
+  ///   identifies it, and everything it writes is stamped with it.
+  /// </summary>
+  internal ulong ChangeVersion { get; private set; } = 1;
+
   internal AccessToken Acquire(AccessKind kind) {
     ObjectDisposedException.ThrowIf(IsDisposed, this);
     ValidateKind(kind);
@@ -34,6 +40,10 @@ internal sealed class AccessCoordinator {
     lease.Active = true;
     _activeCount++;
     _hasExclusiveAccess = kind != AccessKind.Read;
+    if (_hasExclusiveAccess) {
+      ChangeVersion++;
+    }
+
     return new AccessToken(index, lease.Generation);
   }
 

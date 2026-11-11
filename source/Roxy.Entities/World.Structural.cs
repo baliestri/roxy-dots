@@ -34,6 +34,7 @@ public sealed partial class World {
       var entity = new Entity(Id, slot.Index, slot.Generation);
       commitStarted = true;
       append.Publish(entity);
+      append.Chunk.StampAll(ChangeVersion);
       _entities.Publish(slot, new EntityLocation(append.Chunk.Id, checked((uint)append.Row)));
       return entity;
     }
@@ -160,8 +161,10 @@ public sealed partial class World {
     }
 
     // Set writes in place; it never migrates nor adds components.
-    var address = chunk.AddressOf(chunk.Archetype.Layout.GetColumn(component.Id), checked((int)location.Row));
+    var column = chunk.Archetype.Layout.GetColumn(component.Id);
+    var address = chunk.AddressOf(column, checked((int)location.Row));
     value.CopyTo(new Span<byte>((void*)address, component.StorageSize));
+    chunk.Stamp(column, ChangeVersion);
   }
 
   private static unsafe void CopyShared(TransitionPlan plan, ChunkDescriptor source, int sourceRow,
@@ -177,6 +180,9 @@ public sealed partial class World {
   private void PublishMigration(Entity entity, EntityLocation location, ChunkDescriptor source,
     AppendReservation append) {
     append.Publish(entity);
+    // The entity is new to the destination chunk, which counts as a change of every component it has there.
+    // The source is not stamped: the values of the entities that stay did not change.
+    append.Chunk.StampAll(ChangeVersion);
     var moved = source.RemoveAt(checked((int)location.Row));
     if (moved.WorldId != 0) {
       _entities.Move(moved.Index, moved.Generation, location with { ChunkId = source.Id });

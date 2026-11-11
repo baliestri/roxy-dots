@@ -50,12 +50,11 @@ public readonly ref struct QueryWriteChunk {
   }
 
   /// <summary>Borrows a declared RW column. The span must not be used after the acquisition ends.</summary>
-  public unsafe Span<T> Write<T>() where T : unmanaged, IComponent {
+  public Span<T> Write<T>() where T : unmanaged, IComponent {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
     var component = owner.ResolveQueryComponent<T>();
-    var column = _binding!.GetColumn(component.Id, QueryAccessMode.Write);
-    return new Span<T>((byte*)_chunk!.Payload.Address + column.Offset, _chunk.Count);
+    return Borrow<T>(owner, _binding!.GetColumn(component.Id, QueryAccessMode.Write));
   }
 
   /// <summary>Borrows a declared RO or RW column through a handle of this query.</summary>
@@ -66,10 +65,11 @@ public readonly ref struct QueryWriteChunk {
   }
 
   /// <summary>Borrows a declared RW column through a handle of this query.</summary>
-  public unsafe Span<T> Write<T>(QueryColumn<T> column) where T : unmanaged, IComponent {
-    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
-    var layout = _binding!.GetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Write);
-    return new Span<T>((byte*)_chunk!.Payload.Address + layout.Offset, _chunk.Count);
+  public Span<T> Write<T>(QueryColumn<T> column) where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    return Borrow<T>(owner,
+      _binding!.GetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Write));
   }
 
   /// <summary>Whether the entities of this chunk have <typeparamref name="T" />, declared by the query or not.</summary>
@@ -100,7 +100,7 @@ public readonly ref struct QueryWriteChunk {
   ///   Borrows a declared RW column when this chunk has it. It returns false, with an empty span, for an optional
   ///   component the chunk does not have.
   /// </summary>
-  public unsafe bool TryWrite<T>(out Span<T> values) where T : unmanaged, IComponent {
+  public bool TryWrite<T>(out Span<T> values) where T : unmanaged, IComponent {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
     var component = owner.ResolveQueryComponent<T>();
@@ -109,7 +109,7 @@ public readonly ref struct QueryWriteChunk {
       return false;
     }
 
-    values = new Span<T>((byte*)_chunk!.Payload.Address + column.Offset, _chunk.Count);
+    values = Borrow<T>(owner, column);
     return true;
   }
 
@@ -127,16 +127,24 @@ public readonly ref struct QueryWriteChunk {
   }
 
   /// <summary>Like <see cref="TryWrite{T}(out Span{T})" />, through a handle of this query.</summary>
-  public unsafe bool TryWrite<T>(QueryColumn<T> column, out Span<T> values) where T : unmanaged, IComponent {
-    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+  public bool TryWrite<T>(QueryColumn<T> column, out Span<T> values) where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
     if (!_binding!.TryGetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Write,
           out var layout)) {
       values = default;
       return false;
     }
 
-    values = new Span<T>((byte*)_chunk!.Payload.Address + layout.Offset, _chunk.Count);
+    values = Borrow<T>(owner, layout);
     return true;
+  }
+
+  // Handing out a mutable span counts as a change of the column in this chunk, whether or not anything is written:
+  // the runtime does not compare values. It is one store per borrowed span, never one per row.
+  private unsafe Span<T> Borrow<T>(World owner, ColumnLayout column) where T : unmanaged, IComponent {
+    _chunk!.Stamp(column, owner.ChangeVersion);
+    return new Span<T>((byte*)_chunk.Payload.Address + column.Offset, _chunk.Count);
   }
 
   private World Owner => field ?? throw new InvalidOperationException("Chunk has no owning World.");

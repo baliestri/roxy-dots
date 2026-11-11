@@ -7,10 +7,15 @@ using Roxy.Entities.Memory;
 namespace Roxy.Entities.Storage;
 
 internal sealed class ChunkDescriptor {
+  // One change version per data column, in layout order. A whole chunk shares them: the unit of change is the
+  // chunk and the column, never the row.
+  private readonly ulong[] _versions;
+
   internal ChunkDescriptor(uint id, Archetype archetype, NativeBlock payload) {
     Id = id;
     Archetype = archetype;
     Payload = payload;
+    _versions = new ulong[archetype.Layout.Columns.Length];
   }
 
   internal uint Id { get; }
@@ -19,6 +24,17 @@ internal sealed class ChunkDescriptor {
   internal int Count { get; set; }
   internal int ArchetypeIndex { get; set; } = -1;
   internal int NonFullIndex { get; set; } = -1;
+
+  internal ulong GetVersion(ColumnLayout column)
+    => _versions[column.Index];
+
+  /// <summary>Records that write access to one column of this chunk was handed out under the given version.</summary>
+  internal void Stamp(ColumnLayout column, ulong version)
+    => _versions[column.Index] = version;
+
+  /// <summary>Records that an entity arrived, which counts as a change of every component it has.</summary>
+  internal void StampAll(ulong version)
+    => Array.Fill(_versions, version);
 
   internal unsafe Entity ReadEntity(int row) {
     ArgumentOutOfRangeException.ThrowIfNegative(row);
