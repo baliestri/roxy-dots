@@ -24,4 +24,10 @@ internal sealed record SystemModel(
 ) {
   /// <summary>Fully qualified types whose change the system waits for; each is also required.</summary>
   public EquatableArray<string> Changed { get; init; }
+
+  /// <summary>
+  ///   True when a column or a filter of the system uses a type that can be disabled per entity, so the runner
+  ///   has to ask for every row whether it is selected.
+  /// </summary>
+  public bool RowFilter { get; init; }
 }

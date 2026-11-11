@@ -28,6 +28,16 @@ internal static class GeneratedComponents {
   [Tag]
   internal readonly struct Frozen : IComponent;
 
+  /// <summary>A component with data that can be disabled per entity.</summary>
+  [Component]
+  internal struct Stunned(float seconds) : IEnableableComponent {
+    public float Seconds = seconds;
+  }
+
+  /// <summary>A tag that can be disabled per entity.</summary>
+  [Tag]
+  internal readonly struct Visible : IEnableableComponent;
+
   [Component]
   internal struct Value<T>(T data) : IComponent
     where T : unmanaged {

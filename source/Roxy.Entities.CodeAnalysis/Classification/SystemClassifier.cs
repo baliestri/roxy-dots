@@ -44,7 +44,9 @@ internal static class SystemClassifier {
           ? ((INamedTypeSymbol)parameter.Type).TypeArguments[0]
           : parameter.Type;
         parameters.Add(new ParameterModel(kind, modeled.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-          parameter.Name));
+          parameter.Name) {
+          Enableable = IsComponentKind(kind) && KnownTypes.Implements(modeled, KnownTypes.ENABLEABLE_INTERFACE)
+        });
       }
 
     AddInvalidChangeFilters(type, filters, state, cancellationToken);
@@ -69,12 +71,17 @@ internal static class SystemClassifier {
       }
   }
 
-  // A change filter requires its component and watches its data. A tag has no data, and a component the system
-  // excludes is never there, so either filter would select nothing forever.
+  private static bool IsComponentKind(ParameterKind kind)
+    => kind is ParameterKind.ReadColumn or ParameterKind.WriteColumn or ParameterKind.OptionalRead
+      or ParameterKind.OptionalWrite;
+
+  // A change filter requires its component and watches its data. A tag has no data, unless it can be disabled,
+  // and a component the system excludes is never there, so either filter would select nothing forever.
   private static void AddInvalidChangeFilters(INamedTypeSymbol type, Filters filters, ParameterState state,
     CancellationToken cancellationToken) {
     foreach (var (component, attribute) in filters.Watched)
-      if (KnownTypes.HasAttribute(component, KnownTypes.TAG_ATTRIBUTE) ||
+      if (KnownTypes.HasAttribute(component, KnownTypes.TAG_ATTRIBUTE) &&
+          !KnownTypes.Implements(component, KnownTypes.ENABLEABLE_INTERFACE) ||
           filters.Excluded.Contains(component)) {
         var location = attribute.ApplicationSyntaxReference is { } reference
           ? reference.GetSyntax(cancellationToken).GetLocation()
@@ -248,7 +255,10 @@ internal static class SystemClassifier {
 
     return new SystemModel(containingNamespace, new EquatableArray<string>(containers.ToImmutable()), type.Name,
       hint, new EquatableArray<ParameterModel>(parameters), filters.All, filters.Any, filters.None) {
-      Changed = filters.Changed
+      Changed = filters.Changed,
+      // An optional component is no term of the selection, so on its own it asks for no row check.
+      RowFilter = filters.HasEnableable || parameters.Any(static parameter
+        => parameter is { Enableable: true, Kind: ParameterKind.ReadColumn or ParameterKind.WriteColumn })
     };
   }
 
@@ -333,6 +343,9 @@ internal static class SystemClassifier {
 
     internal EquatableArray<string> Changed { get; private init; }
 
+    /// <summary>Whether any filter names a type that can be disabled per entity.</summary>
+    internal bool HasEnableable { get; private init; }
+
     /// <summary>Every [WithChanged] application, kept with its attribute so an invalid one can be located.</summary>
     internal ImmutableArray<(ITypeSymbol Component, AttributeData Attribute)> Watched { get; private init; } =
       ImmutableArray<(ITypeSymbol Component, AttributeData Attribute)>.Empty;
@@ -340,6 +353,7 @@ internal static class SystemClassifier {
     internal static Filters Read(INamedTypeSymbol type) {
       var changed = ImmutableArray.CreateBuilder<string>();
       var watched = ImmutableArray.CreateBuilder<(ITypeSymbol Component, AttributeData Attribute)>();
+      var hasEnableable = false;
       var all = ImmutableArray.CreateBuilder<string>();
       var any = ImmutableArray.CreateBuilder<string>();
       var none = ImmutableArray.CreateBuilder<string>();
@@ -367,6 +381,11 @@ internal static class SystemClassifier {
           changed.Add(name);
           watched.Add((argument, attribute));
         }
+        else {
+          continue;
+        }
+
+        hasEnableable |= KnownTypes.Implements(argument, KnownTypes.ENABLEABLE_INTERFACE);
       }
 
       changed.Sort(StringComparer.Ordinal);
@@ -375,7 +394,9 @@ internal static class SystemClassifier {
       none.Sort(StringComparer.Ordinal);
       return new Filters(new EquatableArray<string>(all.ToImmutable()), new EquatableArray<string>(any.ToImmutable()),
         new EquatableArray<string>(none.ToImmutable()), excluded, required.ToImmutable()) {
-        Changed = new EquatableArray<string>(changed.ToImmutable()), Watched = watched.ToImmutable()
+        Changed = new EquatableArray<string>(changed.ToImmutable()),
+        Watched = watched.ToImmutable(),
+        HasEnableable = hasEnableable
       };
     }
   }

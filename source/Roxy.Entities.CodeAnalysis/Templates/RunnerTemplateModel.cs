@@ -29,6 +29,7 @@ internal static class RunnerTemplateModel {
     model.SetValue("containers", ToArray(system.Containers), true);
     model.SetValue("name", system.Name, true);
     model.SetValue("system_parameter", systemParameter, true);
+    model.SetValue("row_filter", system.RowFilter, true);
     signature.WriteTo(model);
     return model;
   }
@@ -59,11 +60,17 @@ internal static class RunnerTemplateModel {
     columns.Add(column);
     builderCalls.Add((optional ? "Optional" : string.Empty) + accessor + "<" + parameter.TypeName + ">");
     var element = (write ? "ref __span" : "in __span") + index + "[__row]";
-    // Whether the chunk has the column is decided once per chunk; the row only wraps the element or nothing.
-    return optional
-      ? "__has" + index + " ? new global::Roxy.Entities.Optional" + accessor + "<" + parameter.TypeName + ">(" +
-        element + ") : default"
-      : element;
+    if (!optional) {
+      return element;
+    }
+
+    // Whether the chunk has the column is decided once per chunk; the row only wraps the element or nothing. A
+    // component that can be disabled also has no value in the rows where it is disabled.
+    var has = "__has" + index + (parameter.Enableable
+      ? " && __chunk.IsEnabled<" + parameter.TypeName + ">(__row)"
+      : string.Empty);
+    return has + " ? new global::Roxy.Entities.Optional" + accessor + "<" + parameter.TypeName + ">(" + element +
+           ") : default";
   }
 
   private static string AddInput(ParameterModel parameter, ScriptArray inputs) {

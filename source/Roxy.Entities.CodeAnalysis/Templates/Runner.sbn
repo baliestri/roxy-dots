@@ -87,6 +87,9 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
         var __count = __chunk.Count;
         for (var __row = 0; __row < __count; __row++)
         {
+{{~ if row_filter ~}}
+          if (!__chunk.Matches(__row)) continue;
+{{~ end ~}}
           __kernel.Execute({{ arguments }});
         }
       }
