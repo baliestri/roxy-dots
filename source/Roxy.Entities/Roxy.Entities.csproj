@@ -5,12 +5,16 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
-  <!-- The generator and analyzers ship inside this package, so consumers install a single package.
-       The project reference only orders the build; nothing from it becomes a runtime dependency. -->
+  <!-- The generator, the analyzers and the code fixes ship inside this package, so consumers install a single
+       package. The project references only order the build; nothing from them becomes a runtime dependency. -->
   <ItemGroup>
     <ProjectReference Include="../Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
                       ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../Roxy.Entities.CodeAnalysis.CodeFixes/Roxy.Entities.CodeAnalysis.CodeFixes.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="../Roxy.Entities.CodeAnalysis/bin/$(Configuration)/netstandard2.0/Roxy.Entities.CodeAnalysis.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
+    <None Include="../Roxy.Entities.CodeAnalysis.CodeFixes/bin/$(Configuration)/netstandard2.0/Roxy.Entities.CodeAnalysis.CodeFixes.dll"
           Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
   </ItemGroup>
 </Project>
