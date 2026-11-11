@@ -62,9 +62,12 @@ public sealed class CatalogTests {
   }
 
   [Fact]
-  public void Pages_declare_an_automatic_fix_only_for_the_fixable_rules()
-    => Assert.Equal(["ROXY0001", "ROXY0002", "ROXY0101", "ROXY0104", "ROXY0108", "ROXY0112", "ROXY0201"],
+  public void Pages_declare_an_automatic_fix_exactly_for_the_rules_a_provider_fixes() {
+    Assert.Equal(["ROXY0001", "ROXY0002", "ROXY0101", "ROXY0104", "ROXY0108", "ROXY0112", "ROXY0201"],
+      CodeFixHarness.FixableIds, StringComparer.Ordinal);
+    Assert.Equal(CodeFixHarness.FixableIds,
       Pages.Where(static page => page.HasAutomaticFix).Select(static page => page.Id), StringComparer.Ordinal);
+  }
 
   [Fact]
   public void Index_links_to_every_page() {

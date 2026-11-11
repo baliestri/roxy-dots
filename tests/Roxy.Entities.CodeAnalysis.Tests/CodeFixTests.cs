@@ -180,6 +180,123 @@ public sealed class CodeFixTests {
   public async Task Module_fix_is_not_offered_when_partial_alone_does_not_help(string source)
     => Assert.Null(await ApplyAsync(source, "ROXY0201", new ModulePartialCodeFix(), MODULE_KEY));
 
+  [Theory]
+  [InlineData("Roxy.PassByIn", "in Position p")]
+  [InlineData("Roxy.PassByRef", "ref Position p")]
+  public async Task Component_by_value_fix_offers_in_and_ref(string key, string parameter) {
+    var source = Preamble(
+      "[System] public readonly partial struct Move : ISystem { public void Execute(Entity e, Position p) { _ = p.X; } }");
+    var expected = Preamble("[System] public readonly partial struct Move : ISystem { public void Execute(Entity e, " +
+                            parameter + ") { _ = p.X; } }");
+    var result = await ApplyAsync(source, "ROXY0104", new ParameterModifierCodeFix(), key);
+    Assert.Equal(expected, result);
+    await AssertCleanAsync(result!);
+  }
+
+  [Theory]
+  [InlineData("[Input] Delta d", "[Input] in Delta d")]
+  [InlineData("[Input]\n  Delta d", "[Input]\n  in Delta d")]
+  [InlineData("[Input] ref Delta d", "[Input] in Delta d")]
+  [InlineData("[Input] ref readonly Delta d", "[Input] in Delta d")]
+  public async Task Input_fix_passes_the_input_by_in(string parameter, string expected) {
+    const string DELTA = "public struct Delta { public float Seconds; }\n";
+    var source = Preamble(DELTA +
+                          "[System] public readonly partial struct Move : ISystem { public void Execute(ref Position p, " +
+                          parameter + ") => p.X += d.Seconds; }");
+    var result = await ApplyAsync(source, "ROXY0108", new ParameterModifierCodeFix(), "Roxy.InputByIn");
+    Assert.Equal(source.Replace(parameter, expected, StringComparison.Ordinal), result);
+    await AssertCleanAsync(result!);
+  }
+
+  [Theory]
+  [InlineData("[Input] string d")]
+  [InlineData("[Input] in string d")]
+  public async Task Input_fix_is_not_offered_for_a_managed_input(string parameter) {
+    var source = Preamble(
+      "[System] public readonly partial struct Move : ISystem { public void Execute(ref Position p, " + parameter +
+      ") { } }");
+    Assert.Null(await ApplyAsync(source, "ROXY0108", new ParameterModifierCodeFix(), "Roxy.InputByIn"));
+  }
+
+  [Theory]
+  [InlineData("[System]\n[WithAll<Position>]\npublic readonly", "[System]\npublic readonly")]
+  [InlineData("[WithAll<Position>]\n[System]\npublic readonly", "[System]\npublic readonly")]
+  [InlineData("// Moves.\n[WithAll<Position>]\n[System]\npublic readonly", "// Moves.\n[System]\npublic readonly")]
+  [InlineData("[System] [WithAll<Position>] public readonly", "[System] public readonly")]
+  [InlineData("[System][WithAll<Position>] public readonly", "[System] public readonly")]
+  [InlineData("[WithAll<Position>][System] public readonly", "[System] public readonly")]
+  [InlineData("[System, WithAll<Position>] public readonly", "[System] public readonly")]
+  [InlineData("[WithAll<Position>, System] public readonly", "[System] public readonly")]
+  [InlineData("[System, WithAll<Position>, WithNone<Player>] public readonly",
+    "[System, WithNone<Player>] public readonly")]
+  public async Task Redundant_filter_fix_removes_only_that_attribute(string header, string expected) {
+    const string REST = " partial struct Move : ISystem { public void Execute(ref Position p) { } }";
+    const string PLAYER = "[Tag] public struct Player : IComponent;\n";
+    var result = await ApplyAsync(Preamble(PLAYER + header + REST), "ROXY0112", new RedundantFilterCodeFix(),
+      "Roxy.RemoveRedundantFilter");
+    Assert.Equal(Preamble(PLAYER + expected + REST), result);
+    await AssertCleanAsync(result!);
+  }
+
+  [Fact]
+  public async Task Fix_all_applies_one_fix_to_every_occurrence_in_the_document() {
+    const string SOURCE = """
+      using Roxy.Entities;
+      [Component] public struct Position : IComponent { public float X; }
+      [Component] public struct Velocity : IComponent { public float X; }
+      [System] public readonly partial struct A : ISystem { public void Execute(Position p, Velocity v) { } }
+      [System] public readonly partial struct B : ISystem { public void Execute(Position p) { } }
+
+      """;
+    const string EXPECTED = """
+      using Roxy.Entities;
+      [Component] public struct Position : IComponent { public float X; }
+      [Component] public struct Velocity : IComponent { public float X; }
+      [System] public readonly partial struct A : ISystem { public void Execute(in Position p, in Velocity v) { } }
+      [System] public readonly partial struct B : ISystem { public void Execute(in Position p) { } }
+
+      """;
+    var result = await CodeFixHarness.FixAllAsync(SOURCE, "ROXY0104", new ParameterModifierCodeFix(),
+      "Roxy.PassByIn", TestContext.Current.CancellationToken);
+    Assert.Equal(EXPECTED, result);
+    await AssertCleanAsync(result);
+  }
+
+  [Fact]
+  public async Task Fix_all_reshapes_every_system_and_its_containers_once() {
+    const string SOURCE = """
+      using Roxy.Entities;
+      [Component] public struct Position : IComponent { public float X; }
+      public class Outer {
+        [System] public struct A { public void Execute(ref Position p) { } }
+        [System] public struct B { public void Execute(ref Position p) { } }
+      }
+
+      """;
+    const string EXPECTED = """
+      using Roxy.Entities;
+      [Component] public struct Position : IComponent { public float X; }
+      public partial class Outer {
+        [System] public readonly partial struct A : ISystem { public void Execute(ref Position p) { } }
+        [System] public readonly partial struct B : ISystem { public void Execute(ref Position p) { } }
+      }
+
+      """;
+    var result = await CodeFixHarness.FixAllAsync(SOURCE, "ROXY0101", new SystemShapeCodeFix(), SYSTEM_KEY,
+      TestContext.Current.CancellationToken);
+    Assert.Equal(EXPECTED, result);
+    await AssertCleanAsync(result);
+  }
+
+  [Fact]
+  public void Every_provider_is_exported_for_csharp_and_supports_fix_all() {
+    Assert.NotEmpty(CodeFixHarness.ProviderTypes);
+    foreach (var type in CodeFixHarness.ProviderTypes) {
+      Assert.True(CodeFixHarness.IsExported(type), $"{type.Name} must be exported for C#.");
+      Assert.NotNull(((CodeFixProvider)Activator.CreateInstance(type)!).GetFixAllProvider());
+    }
+  }
+
   private static string Preamble(string source)
     => "using Roxy.Entities;\n[Component] public struct Position : IComponent { public float X; }\n" + source +
        "\n";
