@@ -66,6 +66,30 @@ public sealed class QueryBuilder {
     return this;
   }
 
+  /// <summary>
+  ///   Authorizes reading <typeparamref name="T" /> without requiring it: entities with and without the component
+  ///   are selected, and each chunk tells whether it has the column.
+  /// </summary>
+  public QueryBuilder OptionalRead<T>() where T : unmanaged, IComponent
+    => Optional<T>(QueryAccessMode.Read);
+
+  /// <summary>
+  ///   Authorizes writing <typeparamref name="T" /> without requiring it. Like <see cref="Write{T}" />, it makes the
+  ///   query need write access.
+  /// </summary>
+  public QueryBuilder OptionalWrite<T>() where T : unmanaged, IComponent
+    => Optional<T>(QueryAccessMode.Write);
+
+  private QueryBuilder Optional<T>(QueryAccessMode mode) where T : unmanaged, IComponent {
+    var component = _owner.ResolveQueryComponent<T>();
+    if (component.IsTag) {
+      throw new InvalidOperationException("Tags have no data storage.");
+    }
+
+    _access.Add(new QueryAccessEntry(component.Id, mode) { Optional = true });
+    return this;
+  }
+
   public PreparedQuery Prepare() {
     _owner.EnsureQueryAlive();
     var definition = QueryDefinition.Create(_components, CollectionsMarshal.AsSpan(_all),

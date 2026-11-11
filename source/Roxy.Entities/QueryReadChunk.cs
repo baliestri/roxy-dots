@@ -56,5 +56,42 @@ public readonly ref struct QueryReadChunk {
     return new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + layout.Offset, _chunk.Count);
   }
 
+  /// <summary>Whether the entities of this chunk have <typeparamref name="T" />, declared by the query or not.</summary>
+  public bool Has<T>() where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    return _chunk!.Archetype.Contains(owner.ResolveQueryComponent<T>().Id);
+  }
+
+  /// <summary>
+  ///   Borrows an authorized column when this chunk has it. It returns false, with an empty span, for an optional
+  ///   component the chunk does not have.
+  /// </summary>
+  public unsafe bool TryRead<T>(out ReadOnlySpan<T> values) where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    var component = owner.ResolveQueryComponent<T>();
+    if (!_binding!.TryGetColumn(component.Id, QueryAccessMode.Read, out var column)) {
+      values = default;
+      return false;
+    }
+
+    values = new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + column.Offset, _chunk.Count);
+    return true;
+  }
+
+  /// <summary>Like <see cref="TryRead{T}(out ReadOnlySpan{T})" />, through a handle of this query.</summary>
+  public unsafe bool TryRead<T>(QueryColumn<T> column, out ReadOnlySpan<T> values) where T : unmanaged, IComponent {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    if (!_binding!.TryGetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Read,
+          out var layout)) {
+      values = default;
+      return false;
+    }
+
+    values = new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + layout.Offset, _chunk.Count);
+    return true;
+  }
+
   private World Owner => field ?? throw new InvalidOperationException("Chunk has no owning World.");
 }

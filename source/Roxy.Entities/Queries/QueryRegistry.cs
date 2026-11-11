@@ -113,12 +113,15 @@ internal sealed class QueryRegistry(ComponentRegistry components, PreparationFau
           var entry = entries[index];
           var column = columns[index];
           var component = components.Resolve(entry.Id);
+          var present = archetype.Layout.TryGetColumn(entry.Id, out var layout);
           if (component.IsTag ||
               entry.Mode is not (QueryAccessMode.Read or QueryAccessMode.Write) ||
               column.Id != entry.Id ||
               column.Mode != entry.Mode ||
-              column.Column != archetype.Layout.GetColumn(entry.Id) ||
-              column.Column.ElementSize != component.StorageSize) {
+              column.Present != present ||
+              // Only an optional entry may be bound to an archetype that lacks the component.
+              !present && !entry.Optional ||
+              present && (column.Column != layout || column.Column.ElementSize != component.StorageSize)) {
             throw new InvalidOperationException("Query binding has incorrect column authorization or layout.");
           }
         }

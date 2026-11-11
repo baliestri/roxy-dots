@@ -21,12 +21,19 @@ internal sealed class QueryDefinition {
     ReadOnlySpan<QueryAccessEntry> access) {
     ArgumentNullException.ThrowIfNull(registry);
     var canonicalAccess = QueryAccess.Create(registry, access);
+    // Only required access takes part in the selection; an optional component may be absent.
     var required = new ComponentTypeId[checked(all.Length + canonicalAccess.Entries.Length)];
     all.CopyTo(required);
-    for (var index = 0; index < canonicalAccess.Entries.Length; index++)
-      required[all.Length + index] = canonicalAccess.Entries[index].Id;
+    var count = all.Length;
+    foreach (var entry in canonicalAccess.Entries)
+      if (!entry.Optional) {
+        required[count++] = entry.Id;
+      }
+      else if (none.Contains(entry.Id)) {
+        throw new ArgumentException("An optional component cannot be excluded.", nameof(none));
+      }
 
-    var selector = QuerySelector.Create(registry, required, any, hasAny, none);
+    var selector = QuerySelector.Create(registry, required.AsSpan(0, count), any, hasAny, none);
     return new QueryDefinition(registry, selector, canonicalAccess);
   }
 }

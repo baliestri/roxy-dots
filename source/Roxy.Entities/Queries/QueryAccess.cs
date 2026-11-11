@@ -37,6 +37,11 @@ internal sealed class QueryAccess {
         if (entries[count - 1].Mode != entry.Mode) {
           throw new ArgumentException("A component cannot declare both read and write access.", nameof(access));
         }
+
+        if (entries[count - 1].Optional != entry.Optional) {
+          throw new ArgumentException("A component cannot declare both required and optional access.",
+            nameof(access));
+        }
       }
       else {
         entries[count++] = entry;

@@ -70,14 +70,19 @@ internal sealed class ChunkLayout {
     return new ChunkLayout(capacity, columns);
   }
 
-  internal ColumnLayout GetColumn(ComponentTypeId id) {
+  internal ColumnLayout GetColumn(ComponentTypeId id)
+    => TryGetColumn(id, out var column)
+      ? column
+      : throw new InvalidOperationException("Component has no data column in this chunk layout.");
+
+  internal bool TryGetColumn(ComponentTypeId id, out ColumnLayout column) {
     var lower = 0;
     var upper = _columns.Length - 1;
     while (lower <= upper) {
       var middle = lower + (upper - lower) / 2;
-      var column = _columns[middle];
+      column = _columns[middle];
       if (column.Id == id) {
-        return column;
+        return true;
       }
 
       if (column.Id.Value < id.Value) {
@@ -88,7 +93,8 @@ internal sealed class ChunkLayout {
       }
     }
 
-    throw new InvalidOperationException("Component has no data column in this chunk layout.");
+    column = default;
+    return false;
   }
 
   private static bool Fits(ReadOnlySpan<RegisteredComponent> components, int count) {
