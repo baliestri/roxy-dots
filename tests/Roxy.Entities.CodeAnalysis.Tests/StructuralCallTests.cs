@@ -1,0 +1,102 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Collections.Immutable;
+using System.Globalization;
+using Microsoft.CodeAnalysis;
+using Roxy.Entities.CodeAnalysis.Tests.Harness;
+
+namespace Roxy.Entities.CodeAnalysis.Tests;
+
+/// <summary>Exercises the warning about structural changes written directly in Execute.</summary>
+public sealed class StructuralCallTests {
+  private const string PREAMBLE = """
+    using Roxy.Entities;
+    [Component] public struct Position : IComponent { public float X; }
+    [Component] public struct Health : IComponent { public int Value; }
+    public sealed class Services { public World World = null!; public CommandBuffer Commands = null!; }
+
+    """;
+
+  [Theory]
+  [InlineData("services.World.Create();", "services.World.Create()")]
+  [InlineData("services.World.Destroy(entity);", "services.World.Destroy(entity)")]
+  [InlineData("services.World.Add<Health>(entity);", "services.World.Add<Health>(entity)")]
+  [InlineData("services.World.Add(entity, new Health());", "services.World.Add(entity, new Health())")]
+  [InlineData("services.World.Remove<Health>(entity);", "services.World.Remove<Health>(entity)")]
+  [InlineData("services.Commands.Playback();", "services.Commands.Playback()")]
+  [InlineData("var world = services.World; System.Action a = () => world.Create(); a();", "world.Create()")]
+  [InlineData("var world = services.World; void Local() { world.Destroy(entity); } Local();",
+    "world.Destroy(entity)")]
+  public async Task Direct_structural_call_in_execute_is_a_warning_at_the_invocation(string body, string text) {
+    var source = System(body);
+    var diagnostic = Assert.Single(await AnalyzeAsync(source));
+    Assert.Equal("ROXY0110", diagnostic.Id);
+    Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+    Assert.Equal(text, Text(diagnostic));
+    var message = diagnostic.GetMessage(CultureInfo.InvariantCulture);
+    Assert.DoesNotContain("{0}", message, StringComparison.Ordinal);
+    Assert.Matches("'(World|CommandBuffer)\\.[A-Za-z]+'", message);
+    AssertGeneratesARunnerThatCompiles(source);
+  }
+
+  [Theory]
+  [InlineData("services.Commands.Add(entity, new Health());")]
+  [InlineData("services.Commands.Add<Health>(entity);")]
+  [InlineData("services.Commands.Remove<Health>(entity);")]
+  [InlineData("services.Commands.Set(entity, new Health());")]
+  [InlineData("services.Commands.Destroy(entity);")]
+  [InlineData("services.Commands.Reset();")]
+  [InlineData("using var read = services.World.Read();")]
+  [InlineData("_ = services.World.Exists(entity);")]
+  [InlineData("_ = services.World.CreateCommandBuffer();")]
+  [InlineData("Helper(services, entity);")]
+  public async Task Recording_reading_and_indirect_calls_are_not_reported(string body) {
+    var source = System(body);
+    Assert.Empty(await AnalyzeAsync(source));
+    AssertGeneratesARunnerThatCompiles(source);
+  }
+
+  [Fact]
+  public async Task Every_direct_call_is_reported() {
+    var diagnostics = await AnalyzeAsync(System("services.World.Destroy(entity); services.Commands.Playback();"));
+    Assert.Equal(["services.Commands.Playback()", "services.World.Destroy(entity)"],
+      diagnostics.Select(Text).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    Assert.All(diagnostics, static diagnostic => Assert.Equal("ROXY0110", diagnostic.Id));
+  }
+
+  [Theory]
+  [InlineData(
+    "[System] public readonly partial struct S(Services services) : ISystem { public void Execute(ref Position p) { } public void Other() => services.World.Create(); }")]
+  [InlineData(
+    "public readonly struct NotASystem(Services services) { public void Execute() => services.World.Create(); }")]
+  [InlineData("public static class Setup { public static void Execute(World world) => world.Create(); }")]
+  public async Task Structural_call_outside_the_execute_of_a_system_is_not_reported(string source)
+    => Assert.Empty(await AnalyzeAsync(source));
+
+  [Fact]
+  public async Task Invalid_system_reports_only_its_error() {
+    const string SOURCE =
+      "[System] public partial struct S(Services services) : ISystem { public void Execute(ref Position p) => services.World.Create(); }";
+    Assert.Equal("ROXY0101", Assert.Single(await AnalyzeAsync(SOURCE)).Id);
+  }
+
+  private static string System(string body)
+    => "[System] public readonly partial struct S(Services services) : ISystem { " +
+       "public void Execute(Entity entity, ref Position p) { " + body + " } " +
+       "private static void Helper(Services services, Entity entity) => services.World.Destroy(entity); }";
+
+  private static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source)
+    => GeneratorHarness.AnalyzeAsync(GeneratorHarness.Compile(PREAMBLE + source),
+      TestContext.Current.CancellationToken);
+
+  private static void AssertGeneratesARunnerThatCompiles(string source) {
+    var (output, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(PREAMBLE + source));
+    Assert.Single(result.GeneratedTrees);
+    Assert.Empty(GeneratorHarness.Errors(output));
+  }
+
+  private static string Text(Diagnostic diagnostic)
+    => diagnostic.Location.SourceTree!.GetText(TestContext.Current.CancellationToken)
+      .ToString(diagnostic.Location.SourceSpan);
+}

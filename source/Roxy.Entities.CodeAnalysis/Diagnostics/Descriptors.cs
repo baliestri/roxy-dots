@@ -57,6 +57,9 @@ internal static class Descriptors {
       "Input parameter '{0}' must be passed by in and have an unmanaged type");
     Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
       "Parameter '{0}' is not supported; use a component by ref or in, a single Entity, or an [Input] value");
+    Add(builder, DiagnosticIds.STRUCTURAL_CALL, "Structural change inside Execute",
+      "'{0}' is a structural change and fails while a runner holds access to the same World; record it in a CommandBuffer and play it back after the run",
+      DiagnosticSeverity.Warning);
     Add(builder, DiagnosticIds.LARGE_INPUT, "Input is large",
       "Input parameter '{0}' is larger than 1,024 bytes and is copied on every run", DiagnosticSeverity.Warning);
     Add(builder, DiagnosticIds.REDUNDANT_FILTER, "Filter repeats a column",

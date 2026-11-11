@@ -17,7 +17,11 @@ namespace Roxy.Entities.CodeAnalysis.Diagnostics;
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ContractAnalyzer : DiagnosticAnalyzer {
-  public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => Descriptors.All;
+  // The structural call rule needs operation analysis and is reported by its own analyzer.
+  public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [
+    .. Descriptors.All.Where(static descriptor
+      => !string.Equals(descriptor.Id, DiagnosticIds.STRUCTURAL_CALL, StringComparison.Ordinal))
+  ];
 
   public override void Initialize(AnalysisContext context) {
     context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

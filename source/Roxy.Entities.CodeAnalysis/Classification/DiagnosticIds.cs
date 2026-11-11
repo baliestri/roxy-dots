@@ -21,6 +21,7 @@ internal static class DiagnosticIds {
   internal const string EXCLUDED_COMPONENT = "ROXY0107";
   internal const string INVALID_INPUT = "ROXY0108";
   internal const string UNSUPPORTED_PARAMETER = "ROXY0109";
+  internal const string STRUCTURAL_CALL = "ROXY0110";
   internal const string LARGE_INPUT = "ROXY0111";
   internal const string REDUNDANT_FILTER = "ROXY0112";
   internal const string INVALID_MODULE_SHAPE = "ROXY0201";

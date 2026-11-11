@@ -22,6 +22,8 @@ internal static class KnownTypes {
   internal const string COMPONENT_INTERFACE = "Roxy.Entities.IComponent";
   internal const string SYSTEM_INTERFACE = "Roxy.Entities.ISystem";
   internal const string ENTITY = "Roxy.Entities.Entity";
+  internal const string WORLD = "Roxy.Entities.World";
+  internal const string COMMAND_BUFFER = "Roxy.Entities.CommandBuffer";
 
   private readonly static SymbolDisplayFormat MetadataFormat = new(
     typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);

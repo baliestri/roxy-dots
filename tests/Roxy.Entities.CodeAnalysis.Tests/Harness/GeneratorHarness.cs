@@ -32,7 +32,7 @@ internal static class GeneratorHarness {
 
   internal static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(CSharpCompilation compilation,
     CancellationToken cancellationToken)
-    => compilation.WithAnalyzers([new ContractAnalyzer()])
+    => compilation.WithAnalyzers([new ContractAnalyzer(), new StructuralCallAnalyzer()])
       .GetAnalyzerDiagnosticsAsync(cancellationToken);
 
   internal static ImmutableArray<Diagnostic> Errors(Compilation compilation)
