@@ -18,7 +18,7 @@ internal static class GeneratorHarness {
       sources.Select(static (source, index) => CSharpSyntaxTree.ParseText(source, path: $"Source{index}.cs")),
       References,
       new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
-        nullableContextOptions: NullableContextOptions.Enable));
+        nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true));
 
   internal static (Compilation Output, GeneratorDriverRunResult Result) RunGenerator(CSharpCompilation compilation) {
     var driver = CreateDriver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var _);
