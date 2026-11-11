@@ -9,8 +9,10 @@ using static Roxy.Entities.Benchmarks.BenchmarkSystems;
 namespace Roxy.Entities.Benchmarks;
 
 /// <summary>
-///   Compares four ways of doing the same per-row work over the same data: a plain array baseline, a prepared query
-///   with typed column access, the same query with column handles, and a generated system runner.
+///   Compares ways of doing the same per-row work over the same data: a plain array baseline, a prepared query with
+///   typed column access, the same query with column handles, and a generated system runner. Two more runners
+///   scale the work by one, taking the scale from a per-run input and from a World resource; they are compared
+///   with each other, since both do one more multiplication per row than the rest.
 /// </summary>
 internal static class QueryBenchmarks {
   private const int LOOKUP_SEED = 1234;
@@ -45,6 +47,9 @@ internal static class QueryBenchmarks {
     var velocityColumn = update.Column<Velocity>();
     var read = world.Query().Read<Position>().Prepare();
     var runner = MoveSystem.Prepare(world);
+    world.SetResource(new Scale { Value = 1 });
+    var inputRunner = MoveByInputSystem.Prepare(world);
+    var resourceRunner = MoveByResourceSystem.Prepare(world);
     var expected = passes * SumVelocityX(size);
     var resetWorld = () => ResetPositions(update);
     var worldChecksum = () => ChecksumQuery(read);
@@ -54,7 +59,9 @@ internal static class QueryBenchmarks {
       ("query", resetWorld, () => QueryPasses(update, passes), worldChecksum),
       ("query-handles", resetWorld, () => HandlePasses(update, positionColumn, velocityColumn, passes),
         worldChecksum),
-      ("runner", resetWorld, () => RunnerPasses(runner, passes), worldChecksum)
+      ("runner", resetWorld, () => RunnerPasses(runner, passes), worldChecksum),
+      ("runner-input", resetWorld, () => InputRunnerPasses(inputRunner, passes), worldChecksum),
+      ("runner-resource", resetWorld, () => ResourceRunnerPasses(resourceRunner, passes), worldChecksum)
     ];
     // Equivalence gate: identical data and passes must produce identical results before any timing is trusted.
     foreach (var variant in variants) {
@@ -144,6 +151,15 @@ internal static class QueryBenchmarks {
   }
 
   private static void RunnerPasses(MoveSystem.Runner runner, int passes) {
+    for (var pass = 0; pass < passes; pass++) runner.Run(default);
+  }
+
+  private static void InputRunnerPasses(MoveByInputSystem.Runner runner, int passes) {
+    var scale = new Scale { Value = 1 };
+    for (var pass = 0; pass < passes; pass++) runner.Run(default, in scale);
+  }
+
+  private static void ResourceRunnerPasses(MoveByResourceSystem.Runner runner, int passes) {
     for (var pass = 0; pass < passes; pass++) runner.Run(default);
   }
 

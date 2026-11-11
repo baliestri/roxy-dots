@@ -16,4 +16,28 @@ internal static partial class BenchmarkSystems {
     public void Execute(ref Position position, in Velocity velocity)
       => position.Value += velocity.Value;
   }
+
+  internal struct Scale {
+    public float Value;
+  }
+
+  /// <summary>
+  ///   The same work scaled by a per-run input. With a scale of one the results are identical to
+  ///   <see cref="MoveSystem" />; the extra multiplication makes this the baseline for the resource variant.
+  /// </summary>
+  [System]
+  internal readonly partial struct MoveByInputSystem : ISystem {
+    public void Execute(ref Position position, in Velocity velocity, [Input] in Scale scale)
+      => position.Value += velocity.Value * scale.Value;
+  }
+
+  /// <summary>
+  ///   The same kernel as <see cref="MoveByInputSystem" /> with the scale taken from a World resource, so the
+  ///   difference between the two is the cost of looking the resource up once per run and reading through it.
+  /// </summary>
+  [System]
+  internal readonly partial struct MoveByResourceSystem : ISystem {
+    public void Execute(ref Position position, in Velocity velocity, [Resource] in Scale scale)
+      => position.Value += velocity.Value * scale.Value;
+  }
 }

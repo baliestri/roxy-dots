@@ -15,6 +15,37 @@ internal static class StorageBenchmarks {
     foreach (var size in sizes) {
       RunCreateDestroy(size, samples);
       RunAddRemove(size, samples);
+      RunCreateAdd(size, samples);
+    }
+  }
+
+  /// <summary>The immediate counterpart of recording and playing back a creation with one component.</summary>
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before the World is disposed.")]
+  private static void RunCreateAdd(int size, int samples) {
+    using var world = CreateRuntime().CreateWorld();
+    var entities = new Entity[size];
+    var observer = new BenchmarkMeasurement.WorldObserver(world, samples);
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"storage/create-add n={size} (may grow payload)"), size * 2,
+      samples, () =>
+      {
+        // The entities of the previous interval are destroyed outside the measurement.
+        foreach (var entity in entities)
+          if (world.Exists(entity)) {
+            world.Destroy(entity);
+          }
+
+        observer.Before();
+      }, () => CreateAdd(world, entities), () => world.EntityCount, size, observer.After);
+    observer.Report();
+  }
+
+  private static void CreateAdd(World world, Entity[] entities) {
+    var value = new Health(7);
+    for (var index = 0; index < entities.Length; index++) {
+      entities[index] = world.Create();
+      world.Add(entities[index], in value);
     }
   }
 

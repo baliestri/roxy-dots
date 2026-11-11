@@ -20,7 +20,58 @@ internal static class CommandBenchmarks {
       RunRecording(size, samples);
       RunSetPlayback(size, samples);
       RunStructuralPlayback(size, samples);
+      RunCreation(size, samples);
     }
+  }
+
+  /// <summary>
+  ///   Recording and playing back the creation of entities with one component, to compare with
+  ///   <c>storage/create-add</c>.
+  /// </summary>
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before the buffer is disposed.")]
+  private static void RunCreation(int size, int samples) {
+    using var world = CreateRuntime().CreateWorld();
+    using var commands = world.CreateCommandBuffer(size * 2, size * Unsafe.SizeOf<Health>());
+    var deferred = new DeferredEntity[size];
+    var value = new Health(7);
+    var growth = commands.GetStatistics().GrowthEvents;
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"commands/record-create-add reserved n={size}"), size * 2,
+      samples, commands.Reset, () => RecordSpawns(commands, deferred, in value), () => commands.GetStatistics().Count,
+      size * 2L, static () => { });
+    ReportBuffer(commands, commands.GetStatistics().GrowthEvents - growth);
+
+    var health = world.Query().Read<Health>().Prepare();
+    var observer = new BenchmarkMeasurement.WorldObserver(world, samples);
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"commands/playback-create-add n={size} (may grow payload)"),
+      size * 2, samples, () =>
+      {
+        // The entities of the previous playback are destroyed and the commands recorded outside the interval.
+        DestroySpawned(world, commands, deferred);
+        commands.Reset();
+        RecordSpawns(commands, deferred, in value);
+        observer.Before();
+      }, () => commands.Playback(), () => Applied(commands), size * 2L, observer.After);
+    observer.Report();
+    if (SumHealth(health) != (long)size * value.Value ||
+        world.EntityCount != size) {
+      throw new InvalidOperationException("Creation playback did not leave one entity per recorded creation.");
+    }
+  }
+
+  private static void RecordSpawns(CommandBuffer commands, DeferredEntity[] deferred, in Health value) {
+    for (var index = 0; index < deferred.Length; index++) {
+      deferred[index] = commands.Create();
+      commands.Add(deferred[index], in value);
+    }
+  }
+
+  private static void DestroySpawned(World world, CommandBuffer commands, DeferredEntity[] deferred) {
+    foreach (var spawned in deferred)
+      if (commands.TryResolve(spawned, out var entity)) {
+        world.Destroy(entity);
+      }
   }
 
   [SuppressMessage("ReSharper", "AccessToDisposedClosure",
