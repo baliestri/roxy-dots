@@ -153,10 +153,14 @@ public readonly partial struct RegenerationSystem : ISystem
 ## Compiler and IDE support
 
 The generator targets the compiler that ships with SDK 10.0.403; older compilers are not validated. It has been
-validated with the SDK command line on Windows and Linux. Loading it inside an IDE host has not been validated;
-in particular, Visual Studio runs analyzers on .NET Framework, where the generator's embedded template engine
-depends on assemblies the host must provide.
+validated with the SDK command line on Windows and Linux.
 
-The [automatic fixes](Diagnostics.md#automatic-fixes) only exist inside an IDE. They are tested through the
-compiler's own API, which applies each fix and checks the resulting source; how a particular IDE lists and
-applies them has not been validated.
+Inside an IDE, the generator, the analyzers, and the [automatic fixes](Diagnostics.md#automatic-fixes) were
+checked by hand in JetBrains Rider on Windows, with the projects referenced from source: diagnostics and their
+help links, each kind of fix, fixing every occurrence in a file, and completion of the generated members. Other
+IDEs, and Rider with the package instead of project references, have not been validated. In particular, Visual
+Studio runs analyzers on .NET Framework, where the generator's embedded template engine depends on assemblies
+the host must provide.
+
+The automatic fixes only exist inside an IDE. Beyond that manual check, they are tested through the compiler's
+own API, which applies each fix and compares the resulting source.
