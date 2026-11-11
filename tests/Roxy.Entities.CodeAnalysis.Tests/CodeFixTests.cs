@@ -297,6 +297,48 @@ public sealed class CodeFixTests {
     }
   }
 
+  [Theory]
+  [InlineData("[Resource] Gravity g", "Roxy.ResourceByIn", "[Resource] in Gravity g")]
+  [InlineData("[Resource] Gravity g", "Roxy.ResourceByRef", "[Resource] ref Gravity g")]
+  [InlineData("[Resource] ref readonly Gravity g", "Roxy.ResourceByIn", "[Resource] in Gravity g")]
+  [InlineData("[Resource] ref readonly Gravity g", "Roxy.ResourceByRef", "[Resource] ref Gravity g")]
+  [InlineData("[Resource]\n  Gravity g", "Roxy.ResourceByIn", "[Resource]\n  in Gravity g")]
+  public async Task Resource_fix_passes_the_resource_by_in_or_by_ref(string parameter, string key,
+    string expected) {
+    var source = ResourceSystem(parameter);
+    var result = await ApplyAsync(source, "ROXY0113", new ParameterModifierCodeFix(), key);
+    Assert.Equal(source.Replace(parameter, expected, StringComparison.Ordinal), result);
+    await AssertCleanAsync(result!);
+  }
+
+  [Theory]
+  [InlineData("[Resource] in string g")]
+  [InlineData("[Resource] string g")]
+  [InlineData("[Resource][Input] in Gravity g")]
+  [InlineData("[Resource][Input] Gravity g")]
+  public async Task Resource_fix_is_not_offered_when_the_modifier_alone_does_not_help(string parameter) {
+    var source = ResourceSystem(parameter).Replace("p.X += g.Y", "p.X += 1", StringComparison.Ordinal);
+    Assert.Null(await ApplyAsync(source, "ROXY0113", new ParameterModifierCodeFix(), "Roxy.ResourceByIn"));
+    Assert.Null(await ApplyAsync(source, "ROXY0113", new ParameterModifierCodeFix(), "Roxy.ResourceByRef"));
+  }
+
+  [Fact]
+  public async Task Fix_all_passes_every_resource_by_in() {
+    const string GRAVITY = "public struct Gravity { public float Y; }\n";
+    var source = Preamble(GRAVITY +
+                          "[System] public readonly partial struct A : ISystem { public void Execute(ref Position p, [Resource] Gravity g) { } }\n" +
+                          "[System] public readonly partial struct B : ISystem { public void Execute(ref Position p, [Resource] Gravity g) { } }");
+    var result = await CodeFixHarness.FixAllAsync(source, "ROXY0113", new ParameterModifierCodeFix(),
+      "Roxy.ResourceByIn", TestContext.Current.CancellationToken);
+    Assert.Equal(source.Replace("[Resource] Gravity", "[Resource] in Gravity", StringComparison.Ordinal), result);
+    await AssertCleanAsync(result);
+  }
+
+  private static string ResourceSystem(string parameter)
+    => Preamble("public struct Gravity { public float Y; }\n" +
+                "[System] public readonly partial struct Fall : ISystem { public void Execute(ref Position p, " +
+                parameter + ") => p.X += g.Y; }");
+
   private static string Preamble(string source)
     => "using Roxy.Entities;\n[Component] public struct Position : IComponent { public float X; }\n" + source +
        "\n";
