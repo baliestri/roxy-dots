@@ -139,8 +139,16 @@ public sealed class EnableableSystemTests {
     var (output, result) = GeneratorHarness.RunGenerator(compilation);
     Assert.Empty(GeneratorHarness.Errors(output));
     var text = Assert.Single(result.GeneratedTrees).ToString();
-    Assert.Equal(expected, text.Contains("if (!__chunk.Matches(__row)) continue;", StringComparison.Ordinal));
-    Assert.Equal(expected, text.Contains("Matches(", StringComparison.Ordinal));
+    Assert.Equal(expected, text.Contains("if (!__rows.Contains(__row)) continue;", StringComparison.Ordinal));
+    Assert.Equal(expected, text.Contains("SelectedRows(", StringComparison.Ordinal));
+    if (expected) {
+      // The selected rows are taken once per chunk, outside the row loop.
+      Assert.True(text.IndexOf("var __rows = __chunk.SelectedRows();", StringComparison.Ordinal) <
+                  text.IndexOf("for (var __row", StringComparison.Ordinal), text);
+    }
+
+    // Nothing validates access row by row.
+    Assert.DoesNotContain("Matches(", text, StringComparison.Ordinal);
     var model = SystemClassifier.Classify(compilation.GetTypeByMetadataName("S")!,
       TestContext.Current.CancellationToken).Model!;
     Assert.Equal(expected, model.RowFilter);
@@ -153,9 +161,12 @@ public sealed class EnableableSystemTests {
     var (output, result) = GeneratorHarness.RunGenerator(compilation);
     Assert.Empty(GeneratorHarness.Errors(output));
     var text = Assert.Single(result.GeneratedTrees).ToString();
-    Assert.Contains("__has0 && __chunk.IsEnabled<global::Stunned>(__row) ? new", text, StringComparison.Ordinal);
+    Assert.Contains("__has0 && __enabled0.Contains(__row) ? new", text, StringComparison.Ordinal);
     Assert.Contains("__has1 ? new", text, StringComparison.Ordinal);
-    Assert.DoesNotContain("IsEnabled<global::Position>", text, StringComparison.Ordinal);
+    var taken = text.IndexOf("var __enabled0 = __chunk.EnabledRows<global::Stunned>();", StringComparison.Ordinal);
+    Assert.True(taken >= 0 && taken < text.IndexOf("for (var __row", StringComparison.Ordinal), text);
+    Assert.DoesNotContain("EnabledRows<global::Position>", text, StringComparison.Ordinal);
+    Assert.DoesNotContain("IsEnabled<", text, StringComparison.Ordinal);
     var model = SystemClassifier.Classify(compilation.GetTypeByMetadataName("S")!,
       TestContext.Current.CancellationToken).Model!;
     Assert.Equal([true, false], model.Parameters.Select(static parameter => parameter.Enableable));

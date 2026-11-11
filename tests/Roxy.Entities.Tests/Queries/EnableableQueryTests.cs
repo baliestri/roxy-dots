@@ -176,6 +176,53 @@ public sealed class EnableableQueryTests {
   }
 
   [Fact]
+  public void Rows_taken_once_per_chunk_agree_with_the_answers_given_row_by_row() {
+    using var world = CreateEnableableRuntime().CreateWorld();
+    Populate(world, MANY);
+    world.Add(world.Create(), new Health(-1));
+    PreparedQuery[] queries = [
+      // Every row, the bits of one column, and several terms evaluated together.
+      world.Query().Read<Health>().Prepare(),
+      world.Query().Read<Health>().All<Stunned>().Prepare(),
+      world.Query().Read<Health>().None<Visible>().Prepare(),
+      world.Query().Read<Health>().All<Stunned>().None<Visible>().Prepare(),
+      world.Query().Read<Health>().Any<Stunned>().Any<Visible>().Prepare()
+    ];
+    var rows = 0;
+    foreach (var query in queries) {
+      using var scope = query.Read();
+      foreach (var chunk in scope) {
+        var selected = chunk.SelectedRows();
+        var stunned = chunk.EnabledRows<Stunned>();
+        for (var row = 0; row < chunk.Count; row++) {
+          Assert.Equal(chunk.Matches(row), selected.Contains(row));
+          Assert.Equal(chunk.IsEnabled<Stunned>(row), stunned.Contains(row));
+          rows++;
+        }
+
+        Assert.True(Rejects(selected, chunk.Count));
+        Assert.True(Rejects(selected, -1));
+        Assert.True(Rejects(stunned, chunk.Count));
+      }
+    }
+
+    Assert.True(rows > MANY);
+    // The default value belongs to no chunk.
+    Assert.True(Rejects(default, 0));
+
+    var writing = world.Query().Write<Health>().All<Stunned>().None<Visible>().Prepare();
+    using var write = writing.Write();
+    foreach (var chunk in write) {
+      var selected = chunk.SelectedRows();
+      var visible = chunk.EnabledRows<Visible>();
+      for (var row = 0; row < chunk.Count; row++) {
+        Assert.Equal(chunk.Matches(row), selected.Contains(row));
+        Assert.Equal(chunk.IsEnabled<Visible>(row), visible.Contains(row));
+      }
+    }
+  }
+
+  [Fact]
   public void Traversal_with_row_checks_allocates_nothing() {
     using var world = CreateEnableableRuntime().CreateWorld();
     Populate(world, MANY);
@@ -213,8 +260,10 @@ public sealed class EnableableQueryTests {
     using var scope = query.Read();
     foreach (var chunk in scope) {
       var health = chunk.Read<Health>();
+      var selected = chunk.SelectedRows();
       for (var row = 0; row < health.Length; row++)
-        if (chunk.Matches(row)) {
+        if (selected.Contains(row) &&
+            chunk.Matches(row)) {
           sum += health[row].Value;
         }
     }
@@ -262,6 +311,16 @@ public sealed class EnableableQueryTests {
     using var scope = query.Read();
     foreach (var chunk in scope) chunks += chunk.Count > 0 ? 1 : 0;
     return chunks;
+  }
+
+  private static bool Rejects(QueryRows rows, int row) {
+    try {
+      _ = rows.Contains(row);
+      return false;
+    }
+    catch (ArgumentOutOfRangeException) {
+      return true;
+    }
   }
 
   // A chunk is a ref struct, so it cannot be captured by the delegate Assert.Throws takes.

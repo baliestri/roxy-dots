@@ -78,18 +78,21 @@ internal sealed class QueryArchetypeBinding {
   ///   Whether the query selects a row: every required component that can be disabled is enabled, every excluded
   ///   one is disabled, and the Any group has an enabled alternative.
   /// </summary>
-  internal bool Matches(ChunkDescriptor chunk, int row) {
-    if (!HasRowFilter) {
-      return true;
-    }
+  internal unsafe bool Matches(ChunkDescriptor chunk, int row)
+    => !HasRowFilter || Matches((byte*)chunk.Payload.Address, row);
 
+  /// <summary>
+  ///   The same decision over the payload of a chunk of this archetype, without any check: the caller has
+  ///   validated the access and the row.
+  /// </summary>
+  internal unsafe bool Matches(byte* payload, int row) {
     foreach (var column in _enabled)
-      if (!chunk.IsEnabled(column, row)) {
+      if (!IsSet(payload, column, row)) {
         return false;
       }
 
     foreach (var column in _disabled)
-      if (chunk.IsEnabled(column, row)) {
+      if (IsSet(payload, column, row)) {
         return false;
       }
 
@@ -98,26 +101,45 @@ internal sealed class QueryArchetypeBinding {
     }
 
     foreach (var column in _anyEnabled)
-      if (chunk.IsEnabled(column, row)) {
+      if (IsSet(payload, column, row)) {
         return true;
       }
 
     return false;
   }
 
+  /// <summary>
+  ///   The rows of a chunk this query selects, in the cheapest form the terms allow: every row, the bits of the
+  ///   one column that decides, or the terms evaluated row by row.
+  /// </summary>
+  internal unsafe QueryRows SelectRows(ChunkDescriptor chunk) {
+    var payload = (byte*)chunk.Payload.Address;
+    if (!HasRowFilter) {
+      return QueryRows.Every(chunk.Count);
+    }
+
+    return _enabled.Length == 1 && _disabled.Length == 0 && _anyEnabled.Length == 0
+      ? QueryRows.Bits(chunk.Count, payload + _enabled[0].Offset)
+      : QueryRows.Terms(chunk.Count, payload, this);
+  }
+
   /// <summary>Whether a chunk has at least one selected row; a chunk without one is not delivered.</summary>
-  internal bool HasMatch(ChunkDescriptor chunk) {
+  internal unsafe bool HasMatch(ChunkDescriptor chunk) {
     if (!HasRowFilter) {
       return true;
     }
 
+    var payload = (byte*)chunk.Payload.Address;
     for (var row = 0; row < chunk.Count; row++)
-      if (Matches(chunk, row)) {
+      if (Matches(payload, row)) {
         return true;
       }
 
     return false;
   }
+
+  private static unsafe bool IsSet(byte* payload, EnableColumnLayout column, int row)
+    => (payload[column.Offset + (row >> 3)] & 1 << (row & 7)) != 0;
 
   private static EnableColumnLayout[] EnableColumnsOf(ChunkLayout layout, ReadOnlySpan<ComponentTypeId> ids) {
     var columns = new List<EnableColumnLayout>();

@@ -80,15 +80,21 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
 {{~ for column in columns ~}}
 {{~ if column.optional ~}}
         var __has{{ column.index }} = __chunk.Try{{ column.accessor }}(__column{{ column.index }}, out var __span{{ column.index }});
+{{~ if column.enableable ~}}
+        var __enabled{{ column.index }} = __chunk.EnabledRows<{{ column.type }}>();
+{{~ end ~}}
 {{~ else ~}}
         var __span{{ column.index }} = __chunk.{{ column.accessor }}(__column{{ column.index }});
 {{~ end ~}}
+{{~ end ~}}
+{{~ if row_filter ~}}
+        var __rows = __chunk.SelectedRows();
 {{~ end ~}}
         var __count = __chunk.Count;
         for (var __row = 0; __row < __count; __row++)
         {
 {{~ if row_filter ~}}
-          if (!__chunk.Matches(__row)) continue;
+          if (!__rows.Contains(__row)) continue;
 {{~ end ~}}
           __kernel.Execute({{ arguments }});
         }

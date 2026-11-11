@@ -165,6 +165,27 @@ public readonly ref struct QueryWriteChunk {
            _chunk.IsEnabled(column, row);
   }
 
+  /// <summary>
+  ///   The rows of this chunk the query selects, validated once. In a loop over the rows, take this once per chunk
+  ///   instead of calling <see cref="Matches" /> for every row.
+  /// </summary>
+  public QueryRows SelectedRows() {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    return _binding!.SelectRows(_chunk!);
+  }
+
+  /// <summary>
+  ///   The rows of this chunk in which <typeparamref name="T" /> is enabled, validated once; none when the entities
+  ///   of this chunk lack it. The per-chunk form of <see cref="IsEnabled{T}" />.
+  /// </summary>
+  public unsafe QueryRows EnabledRows<T>() where T : unmanaged, IEnableableComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    return _chunk!.Archetype.Layout.TryGetEnableColumn(owner.ResolveQueryComponent<T>().Id, out var column)
+      ? QueryRows.Bits(_chunk.Count, (byte*)_chunk.Payload.Address + column.Offset)
+      : QueryRows.None(_chunk.Count);
+  }
+
   // Handing out a mutable span counts as a change of the column in this chunk, whether or not anything is written:
   // the runtime does not compare values. It is one store per borrowed span, never one per row.
   private unsafe Span<T> Borrow<T>(World owner, ColumnLayout column) where T : unmanaged, IComponent {

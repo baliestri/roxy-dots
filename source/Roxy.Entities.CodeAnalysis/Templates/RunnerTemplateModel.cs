@@ -57,6 +57,7 @@ internal static class RunnerTemplateModel {
     column.SetValue("type", parameter.TypeName, true);
     column.SetValue("accessor", accessor, true);
     column.SetValue("optional", optional, true);
+    column.SetValue("enableable", optional && parameter.Enableable, true);
     columns.Add(column);
     builderCalls.Add((optional ? "Optional" : string.Empty) + accessor + "<" + parameter.TypeName + ">");
     var element = (write ? "ref __span" : "in __span") + index + "[__row]";
@@ -65,9 +66,10 @@ internal static class RunnerTemplateModel {
     }
 
     // Whether the chunk has the column is decided once per chunk; the row only wraps the element or nothing. A
-    // component that can be disabled also has no value in the rows where it is disabled.
+    // component that can be disabled also has no value in the rows where it is disabled, and the rows in which it
+    // is enabled are taken once per chunk too.
     var has = "__has" + index + (parameter.Enableable
-      ? " && __chunk.IsEnabled<" + parameter.TypeName + ">(__row)"
+      ? " && __enabled" + index + ".Contains(__row)"
       : string.Empty);
     return has + " ? new global::Roxy.Entities.Optional" + accessor + "<" + parameter.TypeName + ">(" + element +
            ") : default";
