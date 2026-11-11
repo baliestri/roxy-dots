@@ -17,7 +17,9 @@ An ECS foundation, usable end to end:
   structure-of-arrays chunks grouped by archetype.
 - **Queries.** Prepared once, they traverse chunks through spans, with read and write permissions declared up
   front and checked.
-- **Command buffers.** Structural changes recorded as data during a traversal and applied later, in order.
+- **Command buffers.** Structural changes recorded as data during a traversal and applied later, in order,
+  including the creation of entities.
+- **Resources.** One value per type owned by a World, outside its entities: what a singleton is elsewhere.
 - **Generated systems.** A source generator turns a declared system into a typed runner, and registers an
   assembly's components through a module. It is optional; everything also works by hand.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
@@ -34,8 +36,6 @@ ownership, and predictability come before performance, and performance before co
 Not built yet, roughly in the direction of travel:
 
 - enableable components, change filters, and optional parameters in systems;
-- persistent resources (singletons) owned by a World;
-- deferred entity creation in command buffers;
 - jobs, parallel execution, and automatic scheduling of systems;
 - native collections and allocators as public libraries;
 - serialization and snapshots;
@@ -110,6 +110,7 @@ The [wiki](wiki/Home.md) is the reference:
 - [Components and storage](wiki/Components-and-Storage.md)
 - [Queries](wiki/Queries.md)
 - [Command buffers](wiki/Command-Buffers.md)
+- [Resources](wiki/Resources.md)
 - [Systems and modules](wiki/Systems-and-Modules.md)
 - [Diagnostics](wiki/Diagnostics.md)
 - [Memory and observability](wiki/Memory-and-Observability.md)

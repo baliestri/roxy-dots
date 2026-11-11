@@ -104,9 +104,11 @@ public readonly partial struct RegenerationSystem : ISystem
   - `ref T`: a component column, read and write;
   - `in T`: a component column, read only;
   - `Entity`, by value or `in`, at most once: the entity of the current row;
-  - `[Input] in T`: any unmanaged per-run value.
-- A component appears in at most one column. The same type may also be used as an input; there it is not a
-  column and takes no part in the selection.
+  - `[Input] in T`: any unmanaged per-run value;
+  - `[Resource] in T` or `[Resource] ref T`: a [resource](Resources.md) of the World, read only or read and
+    write.
+- A component appears in at most one column. The same type may also be used as an input or as a resource;
+  there it is not a column and takes no part in the selection.
 - The selection is the signature's columns plus `[WithAll<T>]`, `[WithAny<T>]`, and `[WithNone<T>]`. Tags can
   only be used in filters. A system with no columns is valid and runs once per selected entity. A `[WithAll<T>]`
   that repeats a column is harmless and reported as a suggestion
@@ -121,15 +123,18 @@ public readonly partial struct RegenerationSystem : ISystem
 - The runner does not own the World and is not disposable. Using it after the World is disposed fails.
 - `Run(in system, in inputs...)`:
   1. copies the system and every input once;
-  2. acquires `Write` access if any column is `ref`, and `Read` access otherwise;
-  3. calls `Execute` directly for every row, with no delegate, boxing, or per-entity lookup;
-  4. releases access when it finishes, including when `Execute` throws.
+  2. acquires `Write` access if any column or resource is `ref`, and `Read` access otherwise;
+  3. looks every resource up once, and fails before the first row when one is missing;
+  4. calls `Execute` directly for every row, with no delegate, boxing, or per-entity lookup;
+  5. releases access when it finishes, including when `Execute` throws.
+- Resources are not arguments of `Run`; only inputs are. A resource reaches `Execute` as a reference into the
+  World, without a copy.
 - Writes made before an exception are not rolled back.
 - Because the run holds access to the World, `Execute` cannot change its structure: creating or destroying
-  entities, adding or removing components, and playing back a command buffer all fail. Record the change in a
-  [command buffer](Command-Buffers.md) and play it back after the run. A call written directly in `Execute` is
-  reported at compile time ([ROXY0110](diagnostics/ROXY0110.md)); one made through another method is only
-  stopped at run time.
+  entities, adding or removing components, setting or removing a resource, and playing back a command buffer
+  all fail. Record entity changes in a [command buffer](Command-Buffers.md), including `Create()` to spawn
+  entities, and play it back after the run. A call written directly in `Execute` is reported at compile time
+  ([ROXY0110](diagnostics/ROXY0110.md)); one made through another method is only stopped at run time.
 - Inputs are copied per run, not per entity. An input larger than 1,024 bytes is reported
   ([ROXY0111](diagnostics/ROXY0111.md)).
 - Preparation fails like a query does: for example, when a component of the signature is not registered.

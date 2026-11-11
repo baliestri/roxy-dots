@@ -8,7 +8,8 @@ and where it is going; these pages describe how each part behaves today.
 | [Getting started](Getting-Started.md) | Requirements, referencing the runtime, and a first program |
 | [Components and storage](Components-and-Storage.md) | Components, tags, entities, Worlds, access scopes, ownership |
 | [Queries](Queries.md) | Prepared queries, permissions, chunk traversal, column handles |
-| [Command buffers](Command-Buffers.md) | Recording structural changes and playing them back |
+| [Command buffers](Command-Buffers.md) | Recording structural changes, including entity creation, and playing them back |
+| [Resources](Resources.md) | One value per type owned by a World, outside its entities |
 | [Systems and modules](Systems-and-Modules.md) | Generated system runners and generated registration |
 | [Diagnostics](Diagnostics.md) | The `ROXY` errors, warnings, and automatic fixes, with a page per rule |
 | [Memory and observability](Memory-and-Observability.md) | Chunk layout, allocation guarantees, statistics |

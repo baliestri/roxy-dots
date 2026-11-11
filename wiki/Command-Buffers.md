@@ -1,12 +1,13 @@
 # Command buffers
 
 A command buffer records structural changes as data and applies them later, in order. Recording is allowed
-while a scope is active; playback is not. That is how a traversal schedules changes it cannot make itself.
+while a scope is active; playback is not. That is how a traversal, or a system, schedules changes it cannot
+make itself, including the creation of entities.
 
 ## Example
 
 This complete `Program.cs` prepares a query, updates chunks through spans, records structural changes during
-the traversal, and plays them back afterwards:
+the traversal, plays them back afterwards, and then records the creation of an entity:
 
 ```csharp
 using System;
@@ -63,16 +64,26 @@ result = commands.Playback();
 Console.WriteLine($"{result.AppliedCount} {result.FailedCommandIndex} {result.Error}"); // 1 1 ComponentAlreadyPresent
 commands.Reset();
 
+// A buffer can also create entities. The result stands for the entity until playback creates it.
+var spawned = commands.Create();
+commands.Add(spawned, new Position { Value = new Vector3(9, 0, 0) });
+commands.Add<Player>(spawned);
+Console.WriteLine(world.EntityCount); // 3 (nothing is created yet)
+result = commands.Playback();
+var created = commands.Resolve(spawned);
+Console.WriteLine($"{result.AppliedCount} {world.EntityCount} {world.Exists(created)}"); // 3 4 True
+
 using (var read = world.Read())
 {
   Console.WriteLine(read.Get<Position>(entities[0]).Value.X); // 1
   Console.WriteLine(read.Get<Health>(entities[0]).Value);     // 50
   Console.WriteLine(read.Has<Health>(entities[2]));           // False
+  Console.WriteLine(read.Get<Position>(created).Value.X);     // 9
 }
 
 Console.WriteLine(world.Exists(entities[1])); // True
 var statistics = world.GetStatistics();
-Console.WriteLine($"{statistics.CommandsRecorded} {statistics.CommandsExecuted}"); // 5 3
+Console.WriteLine($"{statistics.CommandsRecorded} {statistics.CommandsExecuted}"); // 8 6
 
 [Component]
 public struct Position : IComponent
@@ -107,12 +118,40 @@ public readonly struct Player : IComponent
 - Values are copied as a shallow snapshot of the struct bytes when recorded; later changes to the source do
   not affect the command, and pointers inside a component keep no ownership. `Add<T>` without a value
   zero-initializes data at playback without running a constructor. `Set` never adds or migrates.
-- Only existing entities can be targeted; a buffer cannot create entities.
+
+## Creating entities
+
+- `Create()` records the creation of an empty entity and returns a `DeferredEntity`. `Add`, `Set`, `Remove`,
+  and `Destroy` accept it as a target, so the commands that follow can give the new entity its components.
+- A `DeferredEntity` is not an `Entity`. The World does not accept it, it cannot be stored in a component, and
+  only the buffer that issued it accepts it. Recording a command on one that came from another buffer, from
+  before a `Reset`, or that is `default` throws immediately and records nothing.
+- Playback creates the entity when it reaches the creation, in recorded order. Commands on the deferred entity
+  are then applied to the real one, with the same errors as for any entity: for example, a command recorded
+  after `Destroy` of the same deferred entity fails with `EntityNotAlive`.
+- After playback, `Resolve(deferred)` returns the created entity; `TryResolve` does the same without throwing.
+
+  | Situation | `Resolve` | `TryResolve` |
+  | --- | --- | --- |
+  | Before playback | throws | false |
+  | Playback completed | the entity | true |
+  | Playback failed after the creation was applied | the entity | true |
+  | Playback failed before reaching the creation | throws | false |
+  | After `Reset`, or a value of another buffer | throws | false |
+
+- There is no rollback. When playback fails, the entities created by the applied prefix stay in the World, and
+  they still resolve so the application can clean them up.
+- A created entity that was destroyed later still resolves, to a handle that is no longer alive.
+- Resolution keeps working after the buffer is disposed, like `LastResult`.
+- A reference to an entity that does not exist yet cannot be recorded inside a component value. Play the buffer
+  back, resolve the entity, and record the reference in a second pass.
+- Each recorded `Add` migrates the new entity to another archetype at playback, as the same calls on the World
+  would. There is no creation with a whole set of components at once.
 
 ## Capacity
 
 - Capacities passed to `CreateCommandBuffer` and `EnsureCapacity` are absolute totals with a minimum of eight
-  elements per array; they never shrink.
+  elements per array; they never shrink. A creation is one command and needs no payload.
 - `Reset` keeps capacity and clears the recorded commands and `LastResult`.
 
 ## Playback

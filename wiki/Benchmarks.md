@@ -9,15 +9,20 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 
 - **Sequential traversal.** The same per-row work, done four ways over the same data: an array baseline, a
   prepared query with typed column access, the same query with column handles, and a generated system runner.
+- **Resources in runners.** Two more runners do that work scaled by one, taking the scale from a per-run input
+  and from a World resource. They are compared with each other, since both do one more multiplication per row
+  than the four above: the difference is the cost of looking a resource up once per run and of reading it
+  through a reference on every row.
 - **Random lookup** through a write scope, against sequential traversal.
-- **Immediate structural changes:** create and destroy, add and remove.
-- **Command buffers:** recording with reserved capacity and with growth, and playback with and without
-  structural changes.
+- **Immediate structural changes:** create and destroy, add and remove, and create with one component.
+- **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
+  changes, and recording and playing back the creation of entities with one component, to compare with the
+  immediate equivalent.
 
 ## How it is measured
 
-- Each scenario validates a checksum or a final state and exits nonzero on divergence. The four sequential
-  variants must agree before any of them is timed.
+- Each scenario validates a checksum or a final state and exits nonzero on divergence. The sequential variants
+  must agree before any of them is timed.
 - Only the body is timed; setup, reset, checksums, and statistics snapshots stay outside the interval.
 - Quick mode uses 1,025 entities and two samples. The full mode includes chunk-capacity boundaries and one
   million entities, with seven samples after three warm-ups.
