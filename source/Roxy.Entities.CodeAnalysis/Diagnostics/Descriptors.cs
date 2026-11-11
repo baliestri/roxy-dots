@@ -7,7 +7,10 @@ using Roxy.Entities.CodeAnalysis.Classification;
 
 namespace Roxy.Entities.CodeAnalysis.Diagnostics;
 
-/// <summary>The public diagnostic catalog. Every rule is an error: it marks a declaration that cannot be generated.</summary>
+/// <summary>
+///   The public diagnostic catalog. An error marks a declaration that cannot be generated or can never work; a
+///   warning or suggestion marks a concrete cost in a declaration that is still generated.
+/// </summary>
 internal static class Descriptors {
   private const string CATEGORY = "Roxy.Entities";
 
@@ -33,7 +36,9 @@ internal static class Descriptors {
       "Tag '{0}' must not declare instance fields, including auto-property backing fields");
     Add(builder, DiagnosticIds.INACCESSIBLE_COMPONENT, "Component is not accessible to the module",
       "'{0}' cannot be registered by the assembly module because it is not accessible; make it at least internal",
-      true);
+      compilationEnd: true);
+    Add(builder, DiagnosticIds.OVERSIZED_COMPONENT, "Component does not fit in a chunk",
+      "Component '{0}' is larger than 16,368 bytes, so not even one entity with it fits in a chunk");
     Add(builder, DiagnosticIds.INVALID_SYSTEM_SHAPE, "System has an unsupported shape",
       "System '{0}' must be a non-generic readonly partial struct that implements ISystem, and every containing type must be partial and non-generic");
     Add(builder, DiagnosticIds.EXECUTE_COUNT, "System must declare exactly one Execute method",
@@ -52,17 +57,21 @@ internal static class Descriptors {
       "Input parameter '{0}' must be passed by in and have an unmanaged type");
     Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
       "Parameter '{0}' is not supported; use a component by ref or in, a single Entity, or an [Input] value");
+    Add(builder, DiagnosticIds.LARGE_INPUT, "Input is large",
+      "Input parameter '{0}' is larger than 1,024 bytes and is copied on every run", DiagnosticSeverity.Warning);
+    Add(builder, DiagnosticIds.REDUNDANT_FILTER, "Filter repeats a column",
+      "[WithAll<{0}>] is redundant because '{0}' is already a column of Execute", DiagnosticSeverity.Info);
     Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
       "Module '{0}' must be a non-generic, top-level partial struct");
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",
-      "'{0}' is an additional [Module]; an assembly declares at most one module", true);
+      "'{0}' is an additional [Module]; an assembly declares at most one module", compilationEnd: true);
     Add(builder, DiagnosticIds.REGISTERS_WITHOUT_MODULE, "Registers attribute outside a module",
       "'{0}' uses [Registers<T>] but is not marked with [Module]");
     return builder.ToImmutable();
   }
 
   private static void Add(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder, string id, string title,
-    string message, bool compilationEnd = false)
-    => builder.Add(id, new DiagnosticDescriptor(id, title, message, CATEGORY, DiagnosticSeverity.Error, true,
+    string message, DiagnosticSeverity severity = DiagnosticSeverity.Error, bool compilationEnd = false)
+    => builder.Add(id, new DiagnosticDescriptor(id, title, message, CATEGORY, severity, true,
       customTags: compilationEnd ? [WellKnownDiagnosticTags.CompilationEnd] : []));
 }

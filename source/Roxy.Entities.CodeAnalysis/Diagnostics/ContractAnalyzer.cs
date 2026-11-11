@@ -12,7 +12,8 @@ namespace Roxy.Entities.CodeAnalysis.Diagnostics;
 
 /// <summary>
 ///   Reports contract errors using the same pure classification as the generator, so a declaration the generator
-///   skips always has a diagnostic explaining why.
+///   skips always has a diagnostic explaining why. Warnings and suggestions about valid declarations come from
+///   the same classification and never affect generation.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ContractAnalyzer : DiagnosticAnalyzer {
@@ -44,7 +45,9 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
       inaccessible.Add(type);
     }
 
-    Report(context, SystemClassifier.Classify(type, context.CancellationToken).Violations);
+    var system = SystemClassifier.Classify(type, context.CancellationToken);
+    Report(context, system.Violations);
+    Report(context, system.Advisories);
     Report(context, ModuleClassifier.Classify(type, context.CancellationToken).Violations);
     if (KnownTypes.HasAttribute(type, KnownTypes.MODULE_ATTRIBUTE)) {
       modules.Add(type);

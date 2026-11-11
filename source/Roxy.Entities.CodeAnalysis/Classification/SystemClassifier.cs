@@ -9,7 +9,10 @@ namespace Roxy.Entities.CodeAnalysis.Classification;
 
 /// <summary>Pure classification shared by the generator and the analyzers.</summary>
 internal static class SystemClassifier {
-  private readonly static SystemClassification NotASystem = new(null, ImmutableArray<Violation>.Empty);
+  private const long LARGE_INPUT_BYTES = 1024;
+
+  private readonly static SystemClassification NotASystem = new(null, ImmutableArray<Violation>.Empty,
+    ImmutableArray<Violation>.Empty);
 
   internal static SystemClassification Classify(INamedTypeSymbol type, CancellationToken cancellationToken) {
     if (!KnownTypes.HasAttribute(type, KnownTypes.SYSTEM_ATTRIBUTE)) {
@@ -40,10 +43,25 @@ internal static class SystemClassifier {
           parameter.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), parameter.Name));
       }
 
-    return state.Violations.Count != 0 || !state.Generatable
-      ? new SystemClassification(null, state.Violations.ToImmutable())
-      : new SystemClassification(CreateModel(type, parameters.ToImmutable(), filters),
-        ImmutableArray<Violation>.Empty);
+    if (state.Violations.Count != 0 ||
+        !state.Generatable) {
+      return new SystemClassification(null, state.Violations.ToImmutable(), ImmutableArray<Violation>.Empty);
+    }
+
+    AddRedundantFilters(filters, state, cancellationToken);
+    return new SystemClassification(CreateModel(type, parameters.ToImmutable(), filters),
+      ImmutableArray<Violation>.Empty, state.Advisories.ToImmutable());
+  }
+
+  // Repeating a column in [WithAll] selects nothing new; it is harmless, so it is only a suggestion.
+  private static void AddRedundantFilters(Filters filters, ParameterState state,
+    CancellationToken cancellationToken) {
+    foreach (var (component, attribute) in filters.Required)
+      if (state.Columns.Contains(component) &&
+          attribute.ApplicationSyntaxReference is { } reference) {
+        state.Advisories.Add(new Violation(DiagnosticIds.REDUNDANT_FILTER,
+          reference.GetSyntax(cancellationToken).GetLocation(), component.Name));
+      }
   }
 
   private static IMethodSymbol? FindExecute(INamedTypeSymbol type) {
@@ -65,9 +83,16 @@ internal static class SystemClassifier {
 
   private static ParameterKind? ClassifyParameter(IParameterSymbol parameter, ParameterState state) {
     if (KnownTypes.HasAttribute(parameter, KnownTypes.INPUT_ATTRIBUTE)) {
-      return parameter is { RefKind: RefKind.In, Type.IsUnmanagedType: true }
-        ? ParameterKind.Input
-        : state.Reject(DiagnosticIds.INVALID_INPUT, parameter);
+      if (parameter is not { RefKind: RefKind.In, Type.IsUnmanagedType: true }) {
+        return state.Reject(DiagnosticIds.INVALID_INPUT, parameter);
+      }
+
+      // Every run copies its inputs once. The size is a lower bound, so this never fires on a small input.
+      if (MinimumSize.Of(parameter.Type) > LARGE_INPUT_BYTES) {
+        state.Advisories.Add(new Violation(DiagnosticIds.LARGE_INPUT, LocationOf(parameter), parameter.Name));
+      }
+
+      return ParameterKind.Input;
     }
 
     if (KnownTypes.Is(parameter.Type, KnownTypes.ENTITY)) {
@@ -171,7 +196,7 @@ internal static class SystemClassifier {
     => symbol.Locations.Length == 0 ? Location.None : symbol.Locations[0];
 
   private static SystemClassification Invalid(string id, Location location, string subject)
-    => new(null, ImmutableArray.Create(new Violation(id, location, subject)));
+    => new(null, ImmutableArray.Create(new Violation(id, location, subject)), ImmutableArray<Violation>.Empty);
 
   /// <summary>Mutable bookkeeping while the parameters of one Execute are classified.</summary>
   private sealed class ParameterState(HashSet<ITypeSymbol> excluded) {
@@ -180,6 +205,8 @@ internal static class SystemClassifier {
     internal HashSet<ITypeSymbol> Excluded { get; } = excluded;
 
     internal ImmutableArray<Violation>.Builder Violations { get; } = ImmutableArray.CreateBuilder<Violation>();
+
+    internal ImmutableArray<Violation>.Builder Advisories { get; } = ImmutableArray.CreateBuilder<Violation>();
 
     internal bool HasEntity { get; set; }
 
@@ -196,8 +223,12 @@ internal static class SystemClassifier {
     EquatableArray<string> all,
     EquatableArray<string> any,
     EquatableArray<string> none,
-    HashSet<ITypeSymbol> excluded
+    HashSet<ITypeSymbol> excluded,
+    ImmutableArray<(ITypeSymbol Component, AttributeData Attribute)> required
   ) {
+    /// <summary>Every [WithAll] application, kept with its attribute so a redundant one can be located.</summary>
+    internal ImmutableArray<(ITypeSymbol Component, AttributeData Attribute)> Required { get; } = required;
+
     internal EquatableArray<string> All { get; } = all;
 
     internal EquatableArray<string> Any { get; } = any;
@@ -211,6 +242,7 @@ internal static class SystemClassifier {
       var any = ImmutableArray.CreateBuilder<string>();
       var none = ImmutableArray.CreateBuilder<string>();
       var excluded = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+      var required = ImmutableArray.CreateBuilder<(ITypeSymbol Component, AttributeData Attribute)>();
       foreach (var attribute in type.GetAttributes()) {
         if (attribute.AttributeClass is not { TypeArguments.Length: 1 } attributeClass) {
           continue;
@@ -220,6 +252,7 @@ internal static class SystemClassifier {
         var name = argument.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
         if (KnownTypes.Is(attributeClass, KnownTypes.WITH_ALL_ATTRIBUTE)) {
           all.Add(name);
+          required.Add((argument, attribute));
         }
         else if (KnownTypes.Is(attributeClass, KnownTypes.WITH_ANY_ATTRIBUTE)) {
           any.Add(name);
@@ -234,7 +267,7 @@ internal static class SystemClassifier {
       any.Sort(StringComparer.Ordinal);
       none.Sort(StringComparer.Ordinal);
       return new Filters(new EquatableArray<string>(all.ToImmutable()), new EquatableArray<string>(any.ToImmutable()),
-        new EquatableArray<string>(none.ToImmutable()), excluded);
+        new EquatableArray<string>(none.ToImmutable()), excluded, required.ToImmutable());
     }
   }
 }

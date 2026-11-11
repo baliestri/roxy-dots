@@ -9,6 +9,9 @@ namespace Roxy.Entities.CodeAnalysis.Classification;
 
 /// <summary>Pure classification shared by the generator and the analyzers.</summary>
 internal static class ComponentClassifier {
+  /// <summary>The 16 KiB chunk payload minus the entity column of a single row.</summary>
+  private const long MAX_COMPONENT_BYTES = 16_384 - 16;
+
   private readonly static ComponentClassification NotAComponent = new(null, ImmutableArray<Violation>.Empty, false);
 
   internal static ComponentClassification Classify(INamedTypeSymbol type) {
@@ -40,6 +43,11 @@ internal static class ComponentClassifier {
     }
     else if (!type.IsUnmanagedType) {
       return Invalid(DiagnosticIds.MANAGED_COMPONENT, location, type);
+    }
+    else if (type.DeclaringSyntaxReferences.Length != 0 &&
+             MinimumSize.Of(type) > MAX_COMPONENT_BYTES) {
+      // The size is a lower bound, so a component reported here can never share a chunk with its entity.
+      return Invalid(DiagnosticIds.OVERSIZED_COMPONENT, location, type);
     }
 
     if (!IsAccessibleFromAssembly(type)) {
