@@ -100,7 +100,7 @@ internal static class QueryBenchmarks {
       () => ChecksumQuery(read), expected, static () => { });
   }
 
-  private static Entity[] Populate(World world, int size) {
+  internal static Entity[] Populate(World world, int size) {
     var entities = new Entity[size];
     for (var index = 0; index < size; index++) {
       var entity = world.Create();
@@ -115,7 +115,7 @@ internal static class QueryBenchmarks {
   private static Vector3 InitialVelocity(int index)
     => new(index % 5 + 1, 1, 2);
 
-  private static long SumVelocityX(int size) {
+  internal static long SumVelocityX(int size) {
     long sum = 0;
     for (var index = 0; index < size; index++) sum += index % 5 + 1;
     return sum;
@@ -170,7 +170,7 @@ internal static class QueryBenchmarks {
         scope.Get<Position>(entity).Value += scope.Get<Velocity>(entity).Value;
   }
 
-  private static void ResetPositions(PreparedQuery update) {
+  internal static void ResetPositions(PreparedQuery update) {
     using var scope = update.Write();
     foreach (var chunk in scope) chunk.Write<Position>().Clear();
   }
@@ -181,7 +181,7 @@ internal static class QueryBenchmarks {
     return sum;
   }
 
-  private static long ChecksumQuery(PreparedQuery read) {
+  internal static long ChecksumQuery(PreparedQuery read) {
     long sum = 0;
     using var scope = read.Read();
     foreach (var chunk in scope) {
