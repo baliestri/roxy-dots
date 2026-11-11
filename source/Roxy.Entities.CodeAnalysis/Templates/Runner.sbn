@@ -8,10 +8,31 @@ namespace {{ namespace }}
 {{ container }}
 {
 {{~ end ~}}
-partial struct {{ name }}
+partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulable<{{ name }}>{{ end }}
 {
   /// <summary>Prepares a runner bound to <paramref name="world" />. The runner does not own the World.</summary>
   public static Runner Prepare(global::Roxy.Entities.World world) => new(world);
+{{~ if schedulable ~}}
+
+  static global::Roxy.Entities.IScheduledSystem global::Roxy.Entities.ISchedulable<{{ name }}>.Schedule(global::Roxy.Entities.World world, in {{ name }} system)
+    => new __Scheduled(new Runner(world), in system);
+
+  /// <summary>A runner with the system value a schedule was built with.</summary>
+  private sealed class __Scheduled : global::Roxy.Entities.IScheduledSystem
+  {
+    private readonly Runner __runner;
+    private readonly {{ name }} __system;
+
+    internal __Scheduled(Runner runner, in {{ name }} system)
+    {
+      __runner = runner;
+      __system = system;
+    }
+
+    public void Run(global::Roxy.Entities.CommandBuffer commands)
+      => __runner.Run(in __system{{ if wants_commands }}, commands{{ end }});
+  }
+{{~ end ~}}
 
   /// <summary>Runs <see cref="{{ name }}" /> over the entities its signature and filters select.</summary>
   public sealed class Runner

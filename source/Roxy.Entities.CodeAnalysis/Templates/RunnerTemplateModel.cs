@@ -128,6 +128,8 @@ internal static class RunnerTemplateModel {
       model.SetValue("wants_entity", _wantsEntity, true);
       model.SetValue("wants_commands", _commandsName.Length != 0, true);
       model.SetValue("commands_name", _commandsName, true);
+      // A schedule has no caller to supply per-run inputs, so only a system without them can be scheduled.
+      model.SetValue("schedulable", _inputs.Count == 0, true);
       model.SetValue("arguments", string.Join(", ", _arguments), true);
     }
   }

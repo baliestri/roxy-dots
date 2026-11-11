@@ -40,4 +40,22 @@ internal static partial class ScheduledSystems {
       [Input] in Health bonus)
       => commands.Add(commands.Create(), new Health(settings.Health + bonus.Value + (int)position.Value.X));
   }
+
+  /// <summary>
+  ///   Adds its amount plus one to every Health, so the default value and a configured one are both observable
+  ///   in a schedule.
+  /// </summary>
+  [System]
+  internal readonly partial struct AddHealthSystem(int amount) : ISystem {
+    public void Execute(ref Health health)
+      => health.Value += amount + 1;
+  }
+
+  /// <summary>Counts the entities that have a Position into a resource, with no column of its own.</summary>
+  [System]
+  [WithAll<Position>]
+  internal readonly partial struct CountPositionsSystem : ISystem {
+    public void Execute([Resource] ref ResourceSystems.Tally tally)
+      => tally.Rows++;
+  }
 }
