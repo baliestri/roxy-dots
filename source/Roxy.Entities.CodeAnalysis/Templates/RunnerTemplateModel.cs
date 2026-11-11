@@ -37,6 +37,7 @@ internal static class RunnerTemplateModel {
     foreach (var type in system.All) builderCalls.Add("All<" + type + ">");
     foreach (var type in system.Any) builderCalls.Add("Any<" + type + ">");
     foreach (var type in system.None) builderCalls.Add("None<" + type + ">");
+    foreach (var type in system.Changed) builderCalls.Add("Changed<" + type + ">");
   }
 
   private static ScriptArray ToArray(EquatableArray<string> values) {

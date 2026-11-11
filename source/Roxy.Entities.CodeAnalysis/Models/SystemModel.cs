@@ -21,4 +21,7 @@ internal sealed record SystemModel(
   EquatableArray<string> All,
   EquatableArray<string> Any,
   EquatableArray<string> None
-);
+) {
+  /// <summary>Fully qualified types whose change the system waits for; each is also required.</summary>
+  public EquatableArray<string> Changed { get; init; }
+}

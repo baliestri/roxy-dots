@@ -47,6 +47,7 @@ internal static class SystemClassifier {
           parameter.Name));
       }
 
+    AddInvalidChangeFilters(type, filters, state, cancellationToken);
     if (state.Violations.Count != 0 ||
         !state.Generatable) {
       return new SystemClassification(null, state.Violations.ToImmutable(), ImmutableArray<Violation>.Empty);
@@ -65,6 +66,20 @@ internal static class SystemClassifier {
           attribute.ApplicationSyntaxReference is { } reference) {
         state.Advisories.Add(new Violation(DiagnosticIds.REDUNDANT_FILTER,
           reference.GetSyntax(cancellationToken).GetLocation(), component.Name));
+      }
+  }
+
+  // A change filter requires its component and watches its data. A tag has no data, and a component the system
+  // excludes is never there, so either filter would select nothing forever.
+  private static void AddInvalidChangeFilters(INamedTypeSymbol type, Filters filters, ParameterState state,
+    CancellationToken cancellationToken) {
+    foreach (var (component, attribute) in filters.Watched)
+      if (KnownTypes.HasAttribute(component, KnownTypes.TAG_ATTRIBUTE) ||
+          filters.Excluded.Contains(component)) {
+        var location = attribute.ApplicationSyntaxReference is { } reference
+          ? reference.GetSyntax(cancellationToken).GetLocation()
+          : LocationOf(type);
+        state.Violations.Add(new Violation(DiagnosticIds.INVALID_CHANGE_FILTER, location, component.Name));
       }
   }
 
@@ -232,7 +247,9 @@ internal static class SystemClassifier {
     }
 
     return new SystemModel(containingNamespace, new EquatableArray<string>(containers.ToImmutable()), type.Name,
-      hint, new EquatableArray<ParameterModel>(parameters), filters.All, filters.Any, filters.None);
+      hint, new EquatableArray<ParameterModel>(parameters), filters.All, filters.Any, filters.None) {
+      Changed = filters.Changed
+    };
   }
 
   private static bool HasSystemShape(INamedTypeSymbol type, CancellationToken cancellationToken) {
@@ -314,7 +331,15 @@ internal static class SystemClassifier {
 
     internal HashSet<ITypeSymbol> Excluded { get; } = excluded;
 
+    internal EquatableArray<string> Changed { get; private init; }
+
+    /// <summary>Every [WithChanged] application, kept with its attribute so an invalid one can be located.</summary>
+    internal ImmutableArray<(ITypeSymbol Component, AttributeData Attribute)> Watched { get; private init; } =
+      ImmutableArray<(ITypeSymbol Component, AttributeData Attribute)>.Empty;
+
     internal static Filters Read(INamedTypeSymbol type) {
+      var changed = ImmutableArray.CreateBuilder<string>();
+      var watched = ImmutableArray.CreateBuilder<(ITypeSymbol Component, AttributeData Attribute)>();
       var all = ImmutableArray.CreateBuilder<string>();
       var any = ImmutableArray.CreateBuilder<string>();
       var none = ImmutableArray.CreateBuilder<string>();
@@ -338,13 +363,20 @@ internal static class SystemClassifier {
           none.Add(name);
           excluded.Add(argument);
         }
+        else if (KnownTypes.Is(attributeClass, KnownTypes.WITH_CHANGED_ATTRIBUTE)) {
+          changed.Add(name);
+          watched.Add((argument, attribute));
+        }
       }
 
+      changed.Sort(StringComparer.Ordinal);
       all.Sort(StringComparer.Ordinal);
       any.Sort(StringComparer.Ordinal);
       none.Sort(StringComparer.Ordinal);
       return new Filters(new EquatableArray<string>(all.ToImmutable()), new EquatableArray<string>(any.ToImmutable()),
-        new EquatableArray<string>(none.ToImmutable()), excluded, required.ToImmutable());
+        new EquatableArray<string>(none.ToImmutable()), excluded, required.ToImmutable()) {
+        Changed = new EquatableArray<string>(changed.ToImmutable()), Watched = watched.ToImmutable()
+      };
     }
   }
 }

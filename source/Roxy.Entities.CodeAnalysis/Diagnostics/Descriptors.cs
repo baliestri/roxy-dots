@@ -75,6 +75,8 @@ internal static class Descriptors {
       "Command buffer parameter '{0}' must be passed by value, and Execute takes at most one");
     Add(builder, DiagnosticIds.INVALID_OPTIONAL, "Optional component parameter is not supported",
       "Optional parameter '{0}' must be passed by value; OptionalRead and OptionalWrite are references already");
+    Add(builder, DiagnosticIds.INVALID_CHANGE_FILTER, "Change filter is not supported",
+      "[WithChanged<{0}>] cannot select anything: '{0}' is a tag, which has no data to change, or the system also excludes it with [WithNone]");
     Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
       "Module '{0}' must be a non-generic, top-level partial struct");
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",
