@@ -13,6 +13,8 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   and from a World resource. They are compared with each other, since both do one more multiplication per row
   than the four above: the difference is the cost of looking a resource up once per run and of reading it
   through a reference on every row.
+- **Schedules.** The same three systems run through a schedule and by calling their runners by hand. The
+  difference is what a schedule adds per system.
 - **Random lookup** through a write scope, against sequential traversal.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural

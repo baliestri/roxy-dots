@@ -124,6 +124,8 @@ public readonly partial struct FallSystem : ISystem
   ([ROXY0114](diagnostics/ROXY0114.md)); the same type may still be a column or an input there.
 - A system changes the value of a resource through `ref`. Creating or removing the resource itself from
   `Execute` fails, because the run holds access to the World ([ROXY0110](diagnostics/ROXY0110.md)).
+- In a [schedule](Schedules.md), resources are how values that change from run to run reach the systems: the
+  application sets them before running the schedule. A system with an `[Input]` cannot be scheduled.
 
 ### Resource or input
 

@@ -106,7 +106,9 @@ public readonly partial struct RegenerationSystem : ISystem
   - `Entity`, by value or `in`, at most once: the entity of the current row;
   - `[Input] in T`: any unmanaged per-run value;
   - `[Resource] in T` or `[Resource] ref T`: a [resource](Resources.md) of the World, read only or read and
-    write.
+    write;
+  - `CommandBuffer`, by value, at most once: the [command buffer](Command-Buffers.md) the run records
+    structural changes into.
 - A component appears in at most one column. The same type may also be used as an input or as a resource;
   there it is not a column and takes no part in the selection.
 - The selection is the signature's columns plus `[WithAll<T>]`, `[WithAny<T>]`, and `[WithNone<T>]`. Tags can
@@ -121,7 +123,8 @@ public readonly partial struct RegenerationSystem : ISystem
 - `TSystem.Prepare(world)` returns a `TSystem.Runner` bound to that World. The plan depends on the system type
   and the World, not on the system's values, so one runner serves any configuration.
 - The runner does not own the World and is not disposable. Using it after the World is disposed fails.
-- `Run(in system, in inputs...)`:
+- `Run(in system, in inputs...)`, or `Run(in system, commands, in inputs...)` when `Execute` declares a
+  `CommandBuffer`:
   1. copies the system and every input once;
   2. acquires `Write` access if any column or resource is `ref`, and `Read` access otherwise;
   3. looks every resource up once, and fails before the first row when one is missing;
@@ -129,6 +132,11 @@ public readonly partial struct RegenerationSystem : ISystem
   5. releases access when it finishes, including when `Execute` throws.
 - Resources are not arguments of `Run`; only inputs are. A resource reaches `Execute` as a reference into the
   World, without a copy.
+- The runner only hands the command buffer to `Execute`: whoever called `Run` plays it back afterwards. A null
+  buffer is rejected before any access is taken. The buffer may belong to another World, which is how a system
+  records changes for one.
+- A system with no `[Input]` can also be added to a [schedule](Schedules.md), which calls the runner itself and
+  plays the commands back at the end of each group.
 - Writes made before an exception are not rolled back.
 - Because the run holds access to the World, `Execute` cannot change its structure: creating or destroying
   entities, adding or removing components, setting or removing a resource, and playing back a command buffer

@@ -119,6 +119,14 @@ public readonly struct Player : IComponent
   not affect the command, and pointers inside a component keep no ownership. `Add<T>` without a value
   zero-initializes data at playback without running a constructor. `Set` never adds or migrates.
 
+## In systems and schedules
+
+- A generated system receives a buffer by declaring a `CommandBuffer` parameter in `Execute`; see
+  [systems and modules](Systems-and-Modules.md). Called by hand, its runner takes the buffer as an argument of
+  `Run`, and the caller plays it back.
+- In a [schedule](Schedules.md), each group owns one buffer, hands it to every system of the group that asks,
+  and plays it back when the group ends. There is nothing to create, play back, or reset by hand.
+
 ## Creating entities
 
 - `Create()` records the creation of an empty entity and returns a `DeferredEntity`. `Add`, `Set`, `Remove`,
