@@ -25,6 +25,8 @@ public sealed class StructuralCallTests {
   [InlineData("services.World.Add(entity, new Health());", "services.World.Add(entity, new Health())")]
   [InlineData("services.World.Remove<Health>(entity);", "services.World.Remove<Health>(entity)")]
   [InlineData("services.Commands.Playback();", "services.Commands.Playback()")]
+  [InlineData("services.World.SetResource(new Health());", "services.World.SetResource(new Health())")]
+  [InlineData("services.World.RemoveResource<Health>();", "services.World.RemoveResource<Health>()")]
   [InlineData("var world = services.World; System.Action a = () => world.Create(); a();", "world.Create()")]
   [InlineData("var world = services.World; void Local() { world.Destroy(entity); } Local();",
     "world.Destroy(entity)")]
@@ -47,6 +49,10 @@ public sealed class StructuralCallTests {
   [InlineData("services.Commands.Set(entity, new Health());")]
   [InlineData("services.Commands.Destroy(entity);")]
   [InlineData("services.Commands.Reset();")]
+  // Recording a creation is the supported way to create an entity from a system.
+  [InlineData("services.Commands.Create();")]
+  [InlineData("services.Commands.Add(services.Commands.Create(), new Health());")]
+  [InlineData("_ = services.World.HasResource<Health>();")]
   [InlineData("using var read = services.World.Read();")]
   [InlineData("_ = services.World.Exists(entity);")]
   [InlineData("_ = services.World.CreateCommandBuffer();")]

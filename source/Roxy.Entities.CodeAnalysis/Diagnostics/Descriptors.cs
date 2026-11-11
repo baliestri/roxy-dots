@@ -61,7 +61,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
       "Parameter '{0}' is not supported; use a component by ref or in, a single Entity, an [Input] value, or a [Resource]");
     Add(builder, DiagnosticIds.STRUCTURAL_CALL, "Structural change inside Execute",
-      "'{0}' is a structural change and fails while a runner holds access to the same World; record it in a CommandBuffer and play it back after the run",
+      "'{0}' needs exclusive access and fails while a runner holds access to the same World; do it after the run, recording entity changes in a CommandBuffer",
       DiagnosticSeverity.Warning);
     Add(builder, DiagnosticIds.LARGE_INPUT, "Input is large",
       "Input parameter '{0}' is larger than 1,024 bytes and is copied on every run", DiagnosticSeverity.Warning);

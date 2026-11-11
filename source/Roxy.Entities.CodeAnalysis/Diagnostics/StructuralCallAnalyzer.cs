@@ -58,7 +58,8 @@ public sealed class StructuralCallAnalyzer : DiagnosticAnalyzer {
 
   private static bool IsStructural(IMethodSymbol method) {
     if (KnownTypes.Is(method.ContainingType, KnownTypes.WORLD)) {
-      return method.Name is "Create" or "Destroy" or "Add" or "Remove";
+      // Creating, replacing, and removing a resource need the same exclusive access as entity changes.
+      return method.Name is "Create" or "Destroy" or "Add" or "Remove" or "SetResource" or "RemoveResource";
     }
 
     return string.Equals(method.Name, PLAYBACK, StringComparison.Ordinal) &&
