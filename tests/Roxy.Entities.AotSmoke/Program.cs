@@ -16,8 +16,9 @@ internal static class Program {
       QueryCommandSmoke.Run();
       GeneratedSmoke.Run();
       SpawnSmoke.Run();
+      ScheduleSmoke.Run();
       Console.WriteLine(
-        "Native storage, query, command, generated consumer, deferred creation and resource workflows passed.");
+        "Native storage, query, command, generated consumer, deferred creation, resource and schedule workflows passed.");
       return 0;
     }
     catch (Exception exception) {
