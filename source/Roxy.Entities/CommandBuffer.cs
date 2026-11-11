@@ -15,6 +15,7 @@ public sealed partial class CommandBuffer : IDisposable {
   internal CommandBuffer(World owner, CommandStorage storage) {
     _owner = owner;
     Storage = storage;
+    ReserveCreated(0);
   }
 
   public CommandBufferState State { get; private set; }
@@ -36,6 +37,7 @@ public sealed partial class CommandBuffer : IDisposable {
   public void EnsureCapacity(int commandCapacity, int payloadByteCapacity) {
     RequireRecording(State);
     Storage.EnsureCapacity(commandCapacity, payloadByteCapacity);
+    ReserveCreated(0);
   }
 
   /// <summary>
@@ -45,6 +47,7 @@ public sealed partial class CommandBuffer : IDisposable {
     ObjectDisposedException.ThrowIf(State == CommandBufferState.Disposed, this);
     RequireNotPlaying(State);
     Storage.Reset();
+    ResetCreated();
     LastResult = null;
     State = CommandBufferState.Recording;
   }

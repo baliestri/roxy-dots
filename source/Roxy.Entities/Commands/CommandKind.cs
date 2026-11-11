@@ -8,5 +8,6 @@ internal enum CommandKind {
   AddValue,
   Remove,
   Set,
-  Destroy
+  Destroy,
+  Create
 }

@@ -1,6 +1,8 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using Roxy.Entities.Commands;
+
 namespace Roxy.Entities;
 
 public sealed partial class CommandBuffer {
@@ -25,7 +27,9 @@ public sealed partial class CommandBuffer {
         var record = Storage.GetRecord(index);
         PlaybackError error;
         try {
-          error = _owner.ApplyRecorded(token, in record, Storage.GetPayload(in record));
+          error = record.Kind == CommandKind.Create
+            ? ApplyCreate(token, in record)
+            : _owner.ApplyRecorded(token, in record, Storage.GetPayload(in record));
         }
         catch (OutOfMemoryException) {
           error = PlaybackError.ResourceExhausted;

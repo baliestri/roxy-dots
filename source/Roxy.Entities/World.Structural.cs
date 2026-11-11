@@ -12,6 +12,18 @@ public sealed partial class World {
   public Entity Create() {
     EnsureAlive();
     var token = _access.Acquire(AccessKind.Structural);
+    try {
+      return CreateUnderAccess(token);
+    }
+    finally {
+      _access.Release(token);
+    }
+  }
+
+  /// <summary>Creates an empty entity under an already active structural token.</summary>
+  internal Entity CreateUnderAccess(AccessToken token) {
+    EnsureAlive();
+    _access.EnsureActive(token, AccessKind.Structural);
     EntityReservation slot = default;
     var reserved = false;
     var commitStarted = false;
@@ -29,8 +41,6 @@ public sealed partial class World {
       if (reserved && !commitStarted) {
         _entities.Cancel(slot);
       }
-
-      _access.Release(token);
     }
   }
 

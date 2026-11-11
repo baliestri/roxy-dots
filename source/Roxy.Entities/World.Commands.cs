@@ -43,6 +43,10 @@ public sealed partial class World {
     }
   }
 
+  /// <summary>Validates the World lifetime for recording a command that targets no existing entity.</summary>
+  internal void EnsureCommandRecording()
+    => EnsureAlive();
+
   internal RegisteredComponent ResolveRecordedComponent<T>() where T : unmanaged, IComponent {
     EnsureAlive();
     return _components.Resolve<T>();
