@@ -17,6 +17,27 @@ internal static partial class BenchmarkSystems {
       => position.Value += velocity.Value;
   }
 
+  /// <summary>
+  ///   The same work as <see cref="MoveSystem" /> over a column that can be disabled, so its runner asks for every
+  ///   row whether it is selected. With every row enabled the results are identical.
+  /// </summary>
+  [System]
+  internal readonly partial struct MoveEnabledSystem : ISystem {
+    public void Execute(ref Position position, in Drive drive)
+      => position.Value += drive.Value;
+  }
+
+  /// <summary>
+  ///   The same work as <see cref="MoveSystem" />, only over the chunks whose velocities were written since the
+  ///   previous run. Nothing writes them between runs, so after the first run it visits no chunk.
+  /// </summary>
+  [System]
+  [WithChanged<Velocity>]
+  internal readonly partial struct MoveChangedSystem : ISystem {
+    public void Execute(ref Position position, in Velocity velocity)
+      => position.Value += velocity.Value;
+  }
+
   internal struct Scale {
     public float Value;
   }

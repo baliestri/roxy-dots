@@ -20,6 +20,7 @@ internal static class BenchmarkComponents {
       .RegisterComponent<Position>(nameof(Position))
       .RegisterComponent<Velocity>(nameof(Velocity))
       .RegisterComponent<Health>(nameof(Health))
+      .RegisterComponent<Drive>(nameof(Drive))
       .Build();
 
   private static int ComputeCapacity() {
@@ -47,6 +48,12 @@ internal static class BenchmarkComponents {
 
   [Component]
   internal struct Velocity(Vector3 value) : IComponent {
+    public Vector3 Value = value;
+  }
+
+  /// <summary>The same data as <see cref="Velocity" />, in a type that can be disabled per entity.</summary>
+  [Component]
+  internal struct Drive(Vector3 value) : IEnableableComponent {
     public Vector3 Value = value;
   }
 

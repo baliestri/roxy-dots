@@ -12,7 +12,8 @@ namespace Roxy.Entities.Benchmarks;
 ///   Compares ways of doing the same per-row work over the same data: a plain array baseline, a prepared query with
 ///   typed column access, the same query with column handles, and a generated system runner. Two more runners
 ///   scale the work by one, taking the scale from a per-run input and from a World resource; they are compared
-///   with each other, since both do one more multiplication per row than the rest.
+///   with each other, since both do one more multiplication per row than the rest. Two others are compared with
+///   the plain runner: one over a column that can be disabled, and one with a change filter when nothing changed.
 /// </summary>
 internal static class QueryBenchmarks {
   private const int LOOKUP_SEED = 1234;
@@ -22,7 +23,11 @@ internal static class QueryBenchmarks {
     int[] sizes = quick ? [1025] : [1, capacity - 1, capacity, capacity + 1, 1025, 1_000_000];
     int[] lookups = quick ? [1025] : [1025, 1_000_000];
     var samples = Program.Samples(quick);
-    foreach (var size in sizes) RunSequential(size, samples);
+    foreach (var size in sizes) {
+      RunSequential(size, samples);
+      RunEnableable(size, samples);
+    }
+
     foreach (var size in lookups) RunRandomLookup(size, samples);
   }
 
@@ -77,9 +82,59 @@ internal static class QueryBenchmarks {
       BenchmarkMeasurement.Run(FormattableString.Invariant($"{variant.Name}/sequential n={size} passes={passes}"),
         size * passes, samples, variant.Reset, variant.Body, variant.Checksum, expected, static () => { });
 
+    RunUnchanged(world, update, read, size, passes, samples);
     var statistics = world.GetStatistics();
     Console.WriteLine(FormattableString.Invariant(
       $"  chunks={statistics.ChunkCount}; active native={statistics.ActivePayloadBytes} B; peak native={statistics.PeakPayloadBytes} B; entities={entities.Length}"));
+  }
+
+  // A runner with a change filter when nothing changed: it acquires access, walks the chunks and skips every one.
+  // The operation count is the one of the other variants, so the line reads as the cost per row not visited.
+  private static void RunUnchanged(World world, PreparedQuery update, PreparedQuery read, int size, int passes,
+    int samples) {
+    var runner = MoveChangedSystem.Prepare(world);
+    // Equivalence gate: the first run sees every chunk and does the same work as one pass of the others.
+    ResetPositions(update);
+    runner.Run(default);
+    if (ChecksumQuery(read) != SumVelocityX(size)) {
+      throw new InvalidOperationException(FormattableString.Invariant(
+        $"n={size}: runner-changed first run checksum {ChecksumQuery(read)} differs from {SumVelocityX(size)}."));
+    }
+
+    // From here on only positions are written, so the expected result of any number of runs is no work at all.
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"runner-changed/sequential n={size} passes={passes}"),
+      size * passes, samples, () => ResetPositions(update), () => UnchangedPasses(runner, passes),
+      () => ChecksumQuery(read), 0, static () => { });
+  }
+
+  // The same work as runner/sequential over a column that can be disabled, with every row enabled. It has a World
+  // of its own because the bit column changes the capacity of the chunks.
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before the World is disposed.")]
+  private static void RunEnableable(int size, int samples) {
+    var passes = Math.Clamp(2_000_000 / size, 4, 200_000);
+    using var world = CreateRuntime().CreateWorld();
+    for (var index = 0; index < size; index++) {
+      var entity = world.Create();
+      world.Add(entity, new Position(Vector3.Zero));
+      world.Add(entity, new Drive(InitialVelocity(index)));
+    }
+
+    var update = world.Query().Write<Position>().Prepare();
+    var read = world.Query().Read<Position>().Prepare();
+    var runner = MoveEnabledSystem.Prepare(world);
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"runner-enableable/sequential n={size} passes={passes}"),
+      size * passes, samples, () => ResetPositions(update), () => EnabledPasses(runner, passes),
+      () => ChecksumQuery(read), passes * SumVelocityX(size), static () => { });
+  }
+
+  private static void UnchangedPasses(MoveChangedSystem.Runner runner, int passes) {
+    for (var pass = 0; pass < passes; pass++) runner.Run(default);
+  }
+
+  private static void EnabledPasses(MoveEnabledSystem.Runner runner, int passes) {
+    for (var pass = 0; pass < passes; pass++) runner.Run(default);
   }
 
   [SuppressMessage("ReSharper", "AccessToDisposedClosure",
