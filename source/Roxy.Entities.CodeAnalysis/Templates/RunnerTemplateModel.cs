@@ -46,15 +46,23 @@ internal static class RunnerTemplateModel {
   }
 
   private static string AddColumn(ParameterModel parameter, ScriptArray columns, ScriptArray builderCalls) {
-    var write = parameter.Kind == ParameterKind.WriteColumn;
+    var write = parameter.Kind is ParameterKind.WriteColumn or ParameterKind.OptionalWrite;
+    var optional = parameter.Kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite;
     var index = columns.Count.ToString(CultureInfo.InvariantCulture);
+    var accessor = write ? "Write" : "Read";
     var column = TemplateRenderer.CreateObject();
     column.SetValue("index", index, true);
     column.SetValue("type", parameter.TypeName, true);
-    column.SetValue("accessor", write ? "Write" : "Read", true);
+    column.SetValue("accessor", accessor, true);
+    column.SetValue("optional", optional, true);
     columns.Add(column);
-    builderCalls.Add((write ? "Write<" : "Read<") + parameter.TypeName + ">");
-    return (write ? "ref __span" : "in __span") + index + "[__row]";
+    builderCalls.Add((optional ? "Optional" : string.Empty) + accessor + "<" + parameter.TypeName + ">");
+    var element = (write ? "ref __span" : "in __span") + index + "[__row]";
+    // Whether the chunk has the column is decided once per chunk; the row only wraps the element or nothing.
+    return optional
+      ? "__has" + index + " ? new global::Roxy.Entities.Optional" + accessor + "<" + parameter.TypeName + ">(" +
+        element + ") : default"
+      : element;
   }
 
   private static string AddInput(ParameterModel parameter, ScriptArray inputs) {
@@ -97,8 +105,9 @@ internal static class RunnerTemplateModel {
           _wantsEntity = true;
           _arguments.Add(parameter.Kind == ParameterKind.Entity ? "__entities[__row]" : "in __entities[__row]");
           break;
-        case ParameterKind.WriteColumn or ParameterKind.ReadColumn:
-          _writes |= parameter.Kind == ParameterKind.WriteColumn;
+        case ParameterKind.WriteColumn or ParameterKind.ReadColumn or ParameterKind.OptionalRead
+          or ParameterKind.OptionalWrite:
+          _writes |= parameter.Kind is ParameterKind.WriteColumn or ParameterKind.OptionalWrite;
           _arguments.Add(AddColumn(parameter, _columns, BuilderCalls));
           break;
         case ParameterKind.Input:

@@ -42,6 +42,7 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0113](diagnostics/ROXY0113.md) | Error | A `[Resource]` is not passed by `in` or `ref`, is not unmanaged, or is also an `[Input]` |
 | [ROXY0114](diagnostics/ROXY0114.md) | Error | The same resource type is used by more than one parameter |
 | [ROXY0115](diagnostics/ROXY0115.md) | Error | A `CommandBuffer` parameter is not passed by value, or there is more than one |
+| [ROXY0116](diagnostics/ROXY0116.md) | Error | An `OptionalRead<T>` or `OptionalWrite<T>` parameter is not passed by value |
 
 Every invalid parameter of an `Execute` is reported, not only the first. A system whose signature uses an
 invalid component reports only the component's error. Warnings and suggestions are only reported for a system

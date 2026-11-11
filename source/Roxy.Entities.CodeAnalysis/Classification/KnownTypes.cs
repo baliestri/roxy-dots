@@ -22,6 +22,8 @@ internal static class KnownTypes {
   internal const string WITH_NONE_ATTRIBUTE = "Roxy.Entities.WithNoneAttribute`1";
   internal const string COMPONENT_INTERFACE = "Roxy.Entities.IComponent";
   internal const string SYSTEM_INTERFACE = "Roxy.Entities.ISystem";
+  internal const string OPTIONAL_READ = "Roxy.Entities.OptionalRead`1";
+  internal const string OPTIONAL_WRITE = "Roxy.Entities.OptionalWrite`1";
   internal const string ENTITY = "Roxy.Entities.Entity";
   internal const string WORLD = "Roxy.Entities.World";
   internal const string COMMAND_BUFFER = "Roxy.Entities.CommandBuffer";

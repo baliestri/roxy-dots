@@ -78,7 +78,11 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
         var __entities = __chunk.Entities;
 {{~ end ~}}
 {{~ for column in columns ~}}
+{{~ if column.optional ~}}
+        var __has{{ column.index }} = __chunk.Try{{ column.accessor }}(__column{{ column.index }}, out var __span{{ column.index }});
+{{~ else ~}}
         var __span{{ column.index }} = __chunk.{{ column.accessor }}(__column{{ column.index }});
+{{~ end ~}}
 {{~ end ~}}
         var __count = __chunk.Count;
         for (var __row = 0; __row < __count; __row++)

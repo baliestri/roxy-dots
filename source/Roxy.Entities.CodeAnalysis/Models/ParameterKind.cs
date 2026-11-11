@@ -27,5 +27,11 @@ internal enum ParameterKind {
   WriteResource,
 
   /// <summary>The command buffer the run records into, passed by value.</summary>
-  Commands
+  Commands,
+
+  /// <summary>A component the entity may not have, borrowed for reading (<c>OptionalRead&lt;T&gt;</c>).</summary>
+  OptionalRead,
+
+  /// <summary>A component the entity may not have, borrowed for writing (<c>OptionalWrite&lt;T&gt;</c>).</summary>
+  OptionalWrite
 }

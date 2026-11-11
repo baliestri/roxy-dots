@@ -39,8 +39,12 @@ internal static class SystemClassifier {
     var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
     foreach (var parameter in execute.Parameters)
       if (ClassifyParameter(parameter, state) is { } kind) {
-        parameters.Add(new ParameterModel(kind,
-          parameter.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), parameter.Name));
+        // An optional parameter is modeled by its component, not by the wrapper it is declared with.
+        var modeled = kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite
+          ? ((INamedTypeSymbol)parameter.Type).TypeArguments[0]
+          : parameter.Type;
+        parameters.Add(new ParameterModel(kind, modeled.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+          parameter.Name));
       }
 
     if (state.Violations.Count != 0 ||
@@ -110,6 +114,16 @@ internal static class SystemClassifier {
       return ParameterKind.Commands;
     }
 
+    if (parameter.Type is INamedTypeSymbol { TypeArguments: [INamedTypeSymbol optional] } wrapper) {
+      if (KnownTypes.Is(wrapper, KnownTypes.OPTIONAL_READ)) {
+        return ClassifyOptional(parameter, optional, ParameterKind.OptionalRead, state);
+      }
+
+      if (KnownTypes.Is(wrapper, KnownTypes.OPTIONAL_WRITE)) {
+        return ClassifyOptional(parameter, optional, ParameterKind.OptionalWrite, state);
+      }
+    }
+
     if (KnownTypes.Is(parameter.Type, KnownTypes.ENTITY)) {
       if (state.HasEntity ||
           parameter.RefKind is not (RefKind.None or RefKind.In)) {
@@ -143,6 +157,31 @@ internal static class SystemClassifier {
     return parameter.RefKind == RefKind.Ref ? ParameterKind.WriteResource : ParameterKind.ReadResource;
   }
 
+  // An optional component follows the rules of a column, except that the wrapper is already a reference and is
+  // passed by value. It takes no part in the selection, so a filter that requires the component is allowed.
+  private static ParameterKind? ClassifyOptional(IParameterSymbol parameter, INamedTypeSymbol component,
+    ParameterKind kind, ParameterState state) {
+    if (ComponentClassifier.Classify(component).Violations.Length != 0) {
+      state.Generatable = false;
+      return null;
+    }
+
+    if (parameter.RefKind != RefKind.None) {
+      return state.Reject(DiagnosticIds.INVALID_OPTIONAL, parameter);
+    }
+
+    if (KnownTypes.HasAttribute(component, KnownTypes.TAG_ATTRIBUTE)) {
+      return state.Reject(DiagnosticIds.TAG_AS_DATA, parameter);
+    }
+
+    if (state.Columns.Contains(component) ||
+        !state.Optionals.Add(component)) {
+      return state.Reject(DiagnosticIds.DUPLICATE_COMPONENT, parameter);
+    }
+
+    return state.Excluded.Contains(component) ? state.Reject(DiagnosticIds.EXCLUDED_COMPONENT, parameter) : kind;
+  }
+
   private static ParameterKind? ClassifyColumn(IParameterSymbol parameter, INamedTypeSymbol type,
     ParameterState state) {
     if (ComponentClassifier.Classify(type).Violations.Length != 0) {
@@ -164,7 +203,8 @@ internal static class SystemClassifier {
       return state.Reject(DiagnosticIds.UNSUPPORTED_PARAMETER, parameter);
     }
 
-    if (!state.Columns.Add(type)) {
+    if (state.Optionals.Contains(type) ||
+        !state.Columns.Add(type)) {
       return state.Reject(DiagnosticIds.DUPLICATE_COMPONENT, parameter);
     }
 
@@ -234,6 +274,8 @@ internal static class SystemClassifier {
     internal HashSet<ITypeSymbol> Columns { get; } = new(SymbolEqualityComparer.Default);
 
     internal HashSet<ITypeSymbol> Resources { get; } = new(SymbolEqualityComparer.Default);
+
+    internal HashSet<ITypeSymbol> Optionals { get; } = new(SymbolEqualityComparer.Default);
 
     internal HashSet<ITypeSymbol> Excluded { get; } = excluded;
 
