@@ -1,6 +1,8 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using Roxy.Entities.Scheduling;
+
 namespace Roxy.Entities;
 
 /// <summary>
@@ -51,15 +53,15 @@ public sealed class Schedule : IDisposable {
     Run(_groups[index]);
   }
 
-  internal static Schedule Create(World world,
-    List<(string Name, List<Func<World, IScheduledSystem>> Factories)> definitions) {
+  /// <summary>Prepares the systems of every group, which are already in the order they will run.</summary>
+  internal static Schedule Create(World world, List<(string Name, List<ScheduleEntry> Entries)> definitions) {
     var groups = new Group[definitions.Count];
     var created = 0;
     try {
-      foreach (var (name, factories) in definitions) {
-        var systems = new IScheduledSystem[factories.Count];
+      foreach (var (name, entries) in definitions) {
+        var systems = new IScheduledSystem[entries.Count];
         for (var index = 0; index < systems.Length; index++)
-          systems[index] = factories[index](world) ??
+          systems[index] = entries[index].Factory(world) ??
                            throw new InvalidOperationException("A system was scheduled as null.");
 
         groups[created] = new Group(name, systems, world.CreateCommandBuffer());
