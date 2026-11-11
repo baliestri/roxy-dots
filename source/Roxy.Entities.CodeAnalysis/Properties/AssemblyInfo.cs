@@ -3,4 +3,5 @@
 
 using System.Runtime.CompilerServices;
 
+[assembly: InternalsVisibleTo("Roxy.Entities.CodeAnalysis.CodeFixes")]
 [assembly: InternalsVisibleTo("Roxy.Entities.CodeAnalysis.Tests")]

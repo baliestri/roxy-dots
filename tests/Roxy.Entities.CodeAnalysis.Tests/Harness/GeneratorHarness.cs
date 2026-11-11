@@ -11,14 +11,15 @@ namespace Roxy.Entities.CodeAnalysis.Tests.Harness;
 
 /// <summary>Compiles sources in memory against the real runtime and drives the generator over them.</summary>
 internal static class GeneratorHarness {
-  private readonly static ImmutableArray<MetadataReference> References = CreateReferences();
+  internal static ImmutableArray<MetadataReference> References { get; } = CreateReferences();
+
+  internal static CSharpCompilationOptions Options { get; } = new(OutputKind.DynamicallyLinkedLibrary,
+    nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true);
 
   internal static CSharpCompilation Compile(params string[] sources)
     => CSharpCompilation.Create("Consumer",
       sources.Select(static (source, index) => CSharpSyntaxTree.ParseText(source, path: $"Source{index}.cs")),
-      References,
-      new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary,
-        nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true));
+      References, Options);
 
   internal static (Compilation Output, GeneratorDriverRunResult Result) RunGenerator(CSharpCompilation compilation) {
     var driver = CreateDriver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var _);
