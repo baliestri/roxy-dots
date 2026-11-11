@@ -38,8 +38,11 @@ partial struct {{ name }}
     /// The system and every input are copied once, and every resource is looked up once, before the first row.
     /// Access is released even if Execute throws.
     /// </summary>
-    public void Run(in {{ name }} {{ system_parameter }}{{ for input in inputs }}, in {{ input.type }} @{{ input.name }}{{ end }})
+    public void Run(in {{ name }} {{ system_parameter }}{{ if wants_commands }}, global::Roxy.Entities.CommandBuffer @{{ commands_name }}{{ end }}{{ for input in inputs }}, in {{ input.type }} @{{ input.name }}{{ end }})
     {
+{{~ if wants_commands ~}}
+      global::System.ArgumentNullException.ThrowIfNull(@{{ commands_name }});
+{{~ end ~}}
       var __kernel = {{ system_parameter }};
 {{~ for input in inputs ~}}
       var __input{{ input.index }} = @{{ input.name }};

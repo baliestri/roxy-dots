@@ -59,7 +59,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.INVALID_INPUT, "Input parameter is not supported",
       "Input parameter '{0}' must be passed by in and have an unmanaged type");
     Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
-      "Parameter '{0}' is not supported; use a component by ref or in, a single Entity, an [Input] value, or a [Resource]");
+      "Parameter '{0}' is not supported; use a component by ref or in, a single Entity, an [Input] value, a [Resource], or a CommandBuffer");
     Add(builder, DiagnosticIds.STRUCTURAL_CALL, "Structural change inside Execute",
       "'{0}' needs exclusive access and fails while a runner holds access to the same World; do it after the run, recording entity changes in a CommandBuffer",
       DiagnosticSeverity.Warning);
@@ -71,6 +71,8 @@ internal static class Descriptors {
       "Resource parameter '{0}' must be passed by in or ref, have an unmanaged type, and not be an [Input]");
     Add(builder, DiagnosticIds.DUPLICATE_RESOURCE, "Resource used by more than one parameter",
       "Parameter '{0}' repeats a resource type that another parameter of this system already uses");
+    Add(builder, DiagnosticIds.INVALID_COMMANDS, "Command buffer parameter is not supported",
+      "Command buffer parameter '{0}' must be passed by value, and Execute takes at most one");
     Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
       "Module '{0}' must be a non-generic, top-level partial struct");
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",

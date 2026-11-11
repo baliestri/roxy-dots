@@ -13,54 +13,23 @@ namespace Roxy.Entities.CodeAnalysis.Templates;
 /// </summary>
 internal static class RunnerTemplateModel {
   internal static ScriptObject Create(SystemModel system) {
-    var columns = new ScriptArray();
-    var inputs = new ScriptArray();
-    var resources = new ScriptArray();
-    var builderCalls = new ScriptArray();
-    var arguments = new List<string>();
+    var signature = new Signature();
     var names = new HashSet<string>(StringComparer.Ordinal);
-    var wantsEntity = false;
-    var writes = false;
     foreach (var parameter in system.Parameters) {
       names.Add(parameter.Name);
-      switch (parameter.Kind) {
-        case ParameterKind.Entity or ParameterKind.EntityByReference:
-          wantsEntity = true;
-          arguments.Add(parameter.Kind == ParameterKind.Entity ? "__entities[__row]" : "in __entities[__row]");
-          break;
-        case ParameterKind.WriteColumn or ParameterKind.ReadColumn:
-          writes |= parameter.Kind == ParameterKind.WriteColumn;
-          arguments.Add(AddColumn(parameter, columns, builderCalls));
-          break;
-        case ParameterKind.Input:
-          arguments.Add(AddInput(parameter, inputs));
-          break;
-        case ParameterKind.ReadResource or ParameterKind.WriteResource:
-          // Writing a resource needs exclusive access, like writing a column.
-          writes |= parameter.Kind == ParameterKind.WriteResource;
-          arguments.Add(AddResource(parameter, resources));
-          break;
-        default:
-          throw new InvalidOperationException("Unknown parameter kind.");
-      }
+      signature.Add(parameter);
     }
 
-    AddFilters(system, builderCalls);
-    // The system instance parameter must not collide with an input parameter name.
+    AddFilters(system, signature.BuilderCalls);
+    // The system instance parameter must not collide with a parameter of Execute that Run repeats.
     var systemParameter = "system";
     while (names.Contains(systemParameter)) systemParameter += "_";
     var model = TemplateRenderer.CreateObject();
     model.SetValue("namespace", system.Namespace, true);
     model.SetValue("containers", ToArray(system.Containers), true);
     model.SetValue("name", system.Name, true);
-    model.SetValue("columns", columns, true);
-    model.SetValue("inputs", inputs, true);
-    model.SetValue("resources", resources, true);
-    model.SetValue("builder_calls", builderCalls, true);
-    model.SetValue("scope_method", writes ? "Write" : "Read", true);
-    model.SetValue("wants_entity", wantsEntity, true);
-    model.SetValue("arguments", string.Join(", ", arguments), true);
     model.SetValue("system_parameter", systemParameter, true);
+    signature.WriteTo(model);
     return model;
   }
 
@@ -108,5 +77,58 @@ internal static class RunnerTemplateModel {
     resource.SetValue("declaration", write ? "ref var" : "ref readonly var", true);
     resources.Add(resource);
     return (write ? "ref __resource" : "in __resource") + index;
+  }
+
+  /// <summary>What the parameters of one Execute contribute to its runner, gathered in declaration order.</summary>
+  private sealed class Signature {
+    private readonly List<string> _arguments = [];
+    private readonly ScriptArray _columns = [];
+    private readonly ScriptArray _inputs = [];
+    private readonly ScriptArray _resources = [];
+    private string _commandsName = string.Empty;
+    private bool _wantsEntity;
+    private bool _writes;
+
+    internal ScriptArray BuilderCalls { get; } = [];
+
+    internal void Add(ParameterModel parameter) {
+      switch (parameter.Kind) {
+        case ParameterKind.Entity or ParameterKind.EntityByReference:
+          _wantsEntity = true;
+          _arguments.Add(parameter.Kind == ParameterKind.Entity ? "__entities[__row]" : "in __entities[__row]");
+          break;
+        case ParameterKind.WriteColumn or ParameterKind.ReadColumn:
+          _writes |= parameter.Kind == ParameterKind.WriteColumn;
+          _arguments.Add(AddColumn(parameter, _columns, BuilderCalls));
+          break;
+        case ParameterKind.Input:
+          _arguments.Add(AddInput(parameter, _inputs));
+          break;
+        case ParameterKind.Commands:
+          // Passed through as it was given to Run; it is no part of the query and changes no access.
+          _commandsName = parameter.Name;
+          _arguments.Add("@" + parameter.Name);
+          break;
+        case ParameterKind.ReadResource or ParameterKind.WriteResource:
+          // Writing a resource needs exclusive access, like writing a column.
+          _writes |= parameter.Kind == ParameterKind.WriteResource;
+          _arguments.Add(AddResource(parameter, _resources));
+          break;
+        default:
+          throw new InvalidOperationException("Unknown parameter kind.");
+      }
+    }
+
+    internal void WriteTo(ScriptObject model) {
+      model.SetValue("columns", _columns, true);
+      model.SetValue("inputs", _inputs, true);
+      model.SetValue("resources", _resources, true);
+      model.SetValue("builder_calls", BuilderCalls, true);
+      model.SetValue("scope_method", _writes ? "Write" : "Read", true);
+      model.SetValue("wants_entity", _wantsEntity, true);
+      model.SetValue("wants_commands", _commandsName.Length != 0, true);
+      model.SetValue("commands_name", _commandsName, true);
+      model.SetValue("arguments", string.Join(", ", _arguments), true);
+    }
   }
 }

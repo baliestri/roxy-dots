@@ -99,6 +99,17 @@ internal static class SystemClassifier {
       return ParameterKind.Input;
     }
 
+    if (KnownTypes.Is(parameter.Type, KnownTypes.COMMAND_BUFFER)) {
+      // The buffer is a reference the run only records into; one is enough, and it has nothing to pass back.
+      if (state.HasCommands ||
+          parameter.RefKind != RefKind.None) {
+        return state.Reject(DiagnosticIds.INVALID_COMMANDS, parameter);
+      }
+
+      state.HasCommands = true;
+      return ParameterKind.Commands;
+    }
+
     if (KnownTypes.Is(parameter.Type, KnownTypes.ENTITY)) {
       if (state.HasEntity ||
           parameter.RefKind is not (RefKind.None or RefKind.In)) {
@@ -231,6 +242,8 @@ internal static class SystemClassifier {
     internal ImmutableArray<Violation>.Builder Advisories { get; } = ImmutableArray.CreateBuilder<Violation>();
 
     internal bool HasEntity { get; set; }
+
+    internal bool HasCommands { get; set; }
 
     internal bool Generatable { get; set; } = true;
 

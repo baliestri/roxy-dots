@@ -24,5 +24,8 @@ internal enum ParameterKind {
   ReadResource,
 
   /// <summary>A World resource borrowed for writing (<c>[Resource] ref</c>).</summary>
-  WriteResource
+  WriteResource,
+
+  /// <summary>The command buffer the run records into, passed by value.</summary>
+  Commands
 }
