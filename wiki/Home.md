@@ -10,7 +10,7 @@ and where it is going; these pages describe how each part behaves today.
 | [Queries](Queries.md) | Prepared queries, permissions, chunk traversal, column handles |
 | [Command buffers](Command-Buffers.md) | Recording structural changes and playing them back |
 | [Systems and modules](Systems-and-Modules.md) | Generated system runners and generated registration |
-| [Diagnostics](Diagnostics.md) | The `ROXY` compile-time errors |
+| [Diagnostics](Diagnostics.md) | The `ROXY` errors, warnings, and automatic fixes, with a page per rule |
 | [Memory and observability](Memory-and-Observability.md) | Chunk layout, allocation guarantees, statistics |
 | [Benchmarks](Benchmarks.md) | What is measured and how to run it |
 

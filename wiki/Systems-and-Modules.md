@@ -108,7 +108,9 @@ public readonly partial struct RegenerationSystem : ISystem
 - A component appears in at most one column. The same type may also be used as an input; there it is not a
   column and takes no part in the selection.
 - The selection is the signature's columns plus `[WithAll<T>]`, `[WithAny<T>]`, and `[WithNone<T>]`. Tags can
-  only be used in filters. A system with no columns is valid and runs once per selected entity.
+  only be used in filters. A system with no columns is valid and runs once per selected entity. A `[WithAll<T>]`
+  that repeats a column is harmless and reported as a suggestion
+  ([ROXY0112](diagnostics/ROXY0112.md)).
 - Readonly is shallow, and `in` does not prevent writes through pointers. The generator infers column access;
   it does not prove the absence of other effects.
 
@@ -123,6 +125,13 @@ public readonly partial struct RegenerationSystem : ISystem
   3. calls `Execute` directly for every row, with no delegate, boxing, or per-entity lookup;
   4. releases access when it finishes, including when `Execute` throws.
 - Writes made before an exception are not rolled back.
+- Because the run holds access to the World, `Execute` cannot change its structure: creating or destroying
+  entities, adding or removing components, and playing back a command buffer all fail. Record the change in a
+  [command buffer](Command-Buffers.md) and play it back after the run. A call written directly in `Execute` is
+  reported at compile time ([ROXY0110](diagnostics/ROXY0110.md)); one made through another method is only
+  stopped at run time.
+- Inputs are copied per run, not per entity. An input larger than 1,024 bytes is reported
+  ([ROXY0111](diagnostics/ROXY0111.md)).
 - Preparation fails like a query does: for example, when a component of the signature is not registered.
 - There is no inlining promise; throughput is [measured](Benchmarks.md), not assumed.
 
@@ -147,3 +156,7 @@ The generator targets the compiler that ships with SDK 10.0.403; older compilers
 validated with the SDK command line on Windows and Linux. Loading it inside an IDE host has not been validated;
 in particular, Visual Studio runs analyzers on .NET Framework, where the generator's embedded template engine
 depends on assemblies the host must provide.
+
+The [automatic fixes](Diagnostics.md#automatic-fixes) only exist inside an IDE. They are tested through the
+compiler's own API, which applies each fix and checks the resulting source; how a particular IDE lists and
+applies them has not been validated.

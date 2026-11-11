@@ -17,9 +17,10 @@ behaves, see the [wiki](wiki/Home.md).
 source/
   Roxy.Entities                 runtime: storage, queries, command buffers, declaration contracts
   Roxy.Entities.CodeAnalysis    source generator and analyzers (netstandard2.0)
+  Roxy.Entities.CodeAnalysis.CodeFixes   automatic fixes for the diagnostics (netstandard2.0)
 tests/
   Roxy.Entities.Tests           runtime tests
-  Roxy.Entities.CodeAnalysis.Tests   generator and analyzer tests
+  Roxy.Entities.CodeAnalysis.Tests   generator, analyzer, code fix, and diagnostic catalog tests
   Roxy.Entities.AotSmoke        standalone consumer, run under the JIT and published with NativeAOT
 benchmarks/
   Roxy.Entities.Benchmarks      self-contained benchmark executable
@@ -75,7 +76,7 @@ Depending on what you touched, also run:
 | --- | --- |
 | Runtime, generator, or the smoke itself | `-Task AotSmoke`, then `-Task AotPublish` |
 | A hot path, or the benchmarks | `-Task Benchmark` (add `-Full` for the full mode) |
-| Project files or packaging | `-Task Pack`, which packs the runtime and verifies the generator is inside |
+| Project files or packaging | `-Task Pack`, which packs the runtime and verifies the generator and the code fixes are inside |
 
 `AotPublish` changes lock files for the target runtime; run `-Task Restore` afterwards to restore them.
 
@@ -89,7 +90,16 @@ Depending on what you touched, also run:
 - **The generator stays self-contained.** It targets `netstandard2.0`, its dependencies are private, and it
   ships inside the runtime package. Roslyn must never become a run-time dependency of an application.
 - **Generated code uses the public API only.** There is no generator-only path into storage.
+- **Code fixes live apart.** They need the workspace APIs, which analyzers and generators must not reference,
+  so they have their own project; it ships in the same package folder.
 - **Diagnostic IDs are stable.** Add new `ROXY` IDs; never renumber existing ones.
+- **Every diagnostic has a page.** A new rule needs `wiki/diagnostics/<ID>.md` in the layout of the existing
+  pages, a row in `wiki/Diagnostics.md`, and tests for what triggers it and for what must not. The catalog
+  tests run each page's examples through the analyzers and compare titles, severities, and fixes with the code.
+- **A warning must be certain.** Warnings are errors in this repository and in many others, so a rule that
+  fires on a guess becomes a routine suppression. If a rule fires on the repository's own code, fix the rule.
+- **A code fix only changes a declaration**: modifiers, the base list, attributes, or a parameter modifier. It
+  never rewrites a method body, and its tests compare the whole resulting file.
 - Code, comments, messages, and documentation are written in English.
 
 ## Platforms

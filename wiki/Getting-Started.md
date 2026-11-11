@@ -21,14 +21,17 @@ project:
   <ProjectReference Include="path/to/source/Roxy.Entities/Roxy.Entities.csproj" />
   <ProjectReference Include="path/to/source/Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
                     OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  <ProjectReference Include="path/to/source/Roxy.Entities.CodeAnalysis.CodeFixes/Roxy.Entities.CodeAnalysis.CodeFixes.csproj"
+                    OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
 </ItemGroup>
 ```
 
 The second reference loads the source generator and the analyzers. It is only needed for
-[generated systems and modules](Systems-and-Modules.md); everything else works without it.
+[generated systems and modules](Systems-and-Modules.md); everything else works without it. The third adds the
+[automatic fixes](Diagnostics.md#automatic-fixes) an IDE offers and has no effect on a build.
 
-The `Roxy.Entities` package itself carries the generator under `analyzers/dotnet/cs`, so a package consumer
-installs a single package and needs no second reference.
+The `Roxy.Entities` package itself carries all of it under `analyzers/dotnet/cs`, so a package consumer
+installs a single package and needs no other reference.
 
 ## A first program
 

@@ -5,7 +5,9 @@
 - Component data lives in native memory, in structure-of-arrays chunks grouped by archetype.
 - Chunks use fixed 16 KiB native payloads with 64-byte-aligned bases and column starts.
 - Empty chunks are freed immediately.
-- Compositions that cannot fit one entity in a payload are rejected rather than using larger payloads.
+- Compositions that cannot fit one entity in a payload are rejected rather than using larger payloads. A
+  single component that is too large on its own is also reported at compile time
+  ([ROXY0007](diagnostics/ROXY0007.md)).
 - Metadata such as archetypes, query plans, and command records is managed memory.
 
 ## Allocation

@@ -20,7 +20,8 @@ An ECS foundation, usable end to end:
 - **Command buffers.** Structural changes recorded as data during a traversal and applied later, in order.
 - **Generated systems.** A source generator turns a declared system into a typed runner, and registers an
   assembly's components through a module. It is optional; everything also works by hand.
-- **Compile-time errors** for declarations that break the contracts.
+- **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
+  and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
 Throughout: no reflection on hot paths, no assembly scanning, NativeAOT-compatible, and explicit access rules
 instead of hidden global state. Windows x64 and Linux x64 are supported.
@@ -38,7 +39,6 @@ Not built yet, roughly in the direction of travel:
 - jobs, parallel execution, and automatic scheduling of systems;
 - native collections and allocators as public libraries;
 - serialization and snapshots;
-- analyzer warnings and code fixes;
 - more platforms, such as ARM64.
 
 There are no dates, and the order may change. The project is early and its API is not stable.
