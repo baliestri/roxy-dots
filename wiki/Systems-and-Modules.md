@@ -1,0 +1,149 @@
+# Systems and modules
+
+A source generator turns declared systems into typed runners and registers an assembly's components through a
+module. It is optional: [manual registration](Getting-Started.md) and handwritten [queries](Queries.md) remain
+fully supported. See [Getting started](Getting-Started.md#referencing-the-runtime) for how to load the
+generator.
+
+## Example
+
+This complete `Program.cs` declares a module and two systems and runs them:
+
+```csharp
+using System;
+using System.Numerics;
+using Roxy.Entities;
+
+var runtime = new RuntimeBuilder().AddModule<GameModule>().Build();
+using var world = runtime.CreateWorld();
+
+// A runner is prepared once per World. Archetypes created later are picked up automatically.
+var movement = MovementSystem.Prepare(world);
+var regeneration = RegenerationSystem.Prepare(world);
+
+var hero = world.Create();
+world.Add(hero, new Position { Value = Vector3.Zero });
+world.Add(hero, new Velocity { Value = new Vector3(1, 0, 0) });
+world.Add(hero, new Health { Value = 10 });
+world.Add<Player>(hero);
+
+var rock = world.Create();
+world.Add(rock, new Position { Value = new Vector3(5, 0, 0) });
+world.Add(rock, new Health { Value = 10 });
+
+// The system value and the inputs are copied once per run; the same runner serves any configuration.
+movement.Run(new MovementSystem(2), new DeltaTime { Seconds = 0.5f });
+regeneration.Run(default, new Health { Value = 5 });
+
+using (var read = world.Read())
+{
+  Console.WriteLine(read.Get<Position>(hero).Value.X); // 1
+  Console.WriteLine(read.Get<Position>(rock).Value.X); // 5 (no Velocity, so MovementSystem skips it)
+  Console.WriteLine(read.Get<Health>(hero).Value);     // 15
+  Console.WriteLine(read.Get<Health>(rock).Value);     // 10 (not a Player)
+}
+
+Console.WriteLine(runtime.Components.Count); // 4
+
+// The generator completes this type with the registration of every component and tag in the assembly.
+[Module]
+public partial struct GameModule;
+
+[Component]
+public struct Position : IComponent
+{
+  public Vector3 Value;
+}
+
+[Component]
+public struct Velocity : IComponent
+{
+  public Vector3 Value;
+}
+
+[Component]
+public struct Health : IComponent
+{
+  public int Value;
+}
+
+[Tag]
+public readonly struct Player : IComponent
+{
+}
+
+public struct DeltaTime
+{
+  public float Seconds;
+}
+
+// ref grants read and write, in grants read only, [Input] marks a per-run value instead of a column.
+[System]
+public readonly partial struct MovementSystem(float speed) : ISystem
+{
+  public void Execute(ref Position position, in Velocity velocity, [Input] in DeltaTime delta)
+    => position.Value += velocity.Value * speed * delta.Seconds;
+}
+
+// Tags only appear in filters. A component type can also be used as an input.
+[System]
+[WithAll<Player>]
+public readonly partial struct RegenerationSystem : ISystem
+{
+  public void Execute(ref Health health, [Input] in Health bonus)
+    => health.Value += bonus.Value;
+}
+```
+
+## Systems
+
+- A system is a non-generic `readonly partial struct` marked with `[System]` that implements `ISystem`. Types
+  that contain it must be partial and non-generic. Its fields are immutable configuration, not per-run state.
+- It declares exactly one `Execute`: an instance, synchronous, non-generic method returning `void`.
+- Parameters, in any order:
+  - `ref T`: a component column, read and write;
+  - `in T`: a component column, read only;
+  - `Entity`, by value or `in`, at most once: the entity of the current row;
+  - `[Input] in T`: any unmanaged per-run value.
+- A component appears in at most one column. The same type may also be used as an input; there it is not a
+  column and takes no part in the selection.
+- The selection is the signature's columns plus `[WithAll<T>]`, `[WithAny<T>]`, and `[WithNone<T>]`. Tags can
+  only be used in filters. A system with no columns is valid and runs once per selected entity.
+- Readonly is shallow, and `in` does not prevent writes through pointers. The generator infers column access;
+  it does not prove the absence of other effects.
+
+## Runners
+
+- `TSystem.Prepare(world)` returns a `TSystem.Runner` bound to that World. The plan depends on the system type
+  and the World, not on the system's values, so one runner serves any configuration.
+- The runner does not own the World and is not disposable. Using it after the World is disposed fails.
+- `Run(in system, in inputs...)`:
+  1. copies the system and every input once;
+  2. acquires `Write` access if any column is `ref`, and `Read` access otherwise;
+  3. calls `Execute` directly for every row, with no delegate, boxing, or per-entity lookup;
+  4. releases access when it finishes, including when `Execute` throws.
+- Writes made before an exception are not rolled back.
+- Preparation fails like a query does: for example, when a component of the signature is not registered.
+- There is no inlining promise; throughput is [measured](Benchmarks.md), not assumed.
+
+## Modules
+
+- An assembly declares at most one module: a non-generic, top-level `partial struct` marked with `[Module]`.
+  The generator makes it implement `IModule` and register every non-generic `[Component]` and `[Tag]` declared
+  in that assembly, in a deterministic order, using the qualified type name as the display name.
+- Closed generic components are never registered automatically; list each one with `[Registers<T>]` on the
+  module, for example `[Registers<Value<int>>]`. A system that uses an unlisted closed type fails in `Prepare`
+  like any unregistered component.
+- The application chooses modules explicitly with `RuntimeBuilder.AddModule<TModule>()`. Components of another
+  assembly come from that assembly's module.
+- Modules compose with each other and with manual registration. Registering the same type again with a
+  different display name is a conflict.
+- An assembly without a module is valid: nothing is generated and manual registration is used.
+- Nothing scans assemblies and nothing registers itself at startup.
+
+## Compiler and IDE support
+
+The generator targets the compiler that ships with SDK 10.0.403; older compilers are not validated. It has been
+validated with the SDK command line on Windows and Linux. Loading it inside an IDE host has not been validated;
+in particular, Visual Studio runs analyzers on .NET Framework, where the generator's embedded template engine
+depends on assemblies the host must provide.

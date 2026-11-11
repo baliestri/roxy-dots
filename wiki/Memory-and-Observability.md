@@ -1,0 +1,43 @@
+# Memory and observability
+
+## Chunks
+
+- Component data lives in native memory, in structure-of-arrays chunks grouped by archetype.
+- Chunks use fixed 16 KiB native payloads with 64-byte-aligned bases and column starts.
+- Empty chunks are freed immediately.
+- Compositions that cannot fit one entity in a payload are rejected rather than using larger payloads.
+- Metadata such as archetypes, query plans, and command records is managed memory.
+
+## Allocation
+
+Structural preparation may grow managed metadata and allocate native payloads; neither `Create` nor migration
+has a universal zero-allocation or constant-latency guarantee.
+
+Tests measure zero managed allocation, after warm-up, for:
+
+- scoped access through `World.Read()` and `World.Write()`;
+- prepared query traversal over several chunks, with typed access and with column handles;
+- generated system runners;
+- recording into reserved command buffer capacity;
+- `Set` playback on existing entities.
+
+Query traversal and `Set` playback are also checked for no native allocation.
+
+That is not a claim about every operation: structural changes, expanding buffers, and structural playback can
+allocate.
+
+## Statistics
+
+`World.GetStatistics()` returns a snapshot by value, built from maintained counters:
+
+- live entities, allocated slots and pages;
+- archetypes and chunks;
+- active, retained, and peak native payload bytes, and payload growth events;
+- `QueryPlanCount`, `QueryBindingCount`, and `QueryGrowthEvents`;
+- `CommandsRecorded` and `CommandsExecuted`, cumulative across every buffer of the World.
+
+`CommandBuffer.GetStatistics()` reports recorded count, capacities, payload bytes, buffer growth, and
+cumulative recorded and applied totals. Buffer arrays are managed memory and never count as native payload.
+
+These are not exact managed-heap or system-allocator overhead measurements. Read World statistics before
+disposal; storage diagnostics are unavailable afterward.
