@@ -27,9 +27,13 @@ public sealed partial class CommandBuffer {
         var record = Storage.GetRecord(index);
         PlaybackError error;
         try {
-          error = record.Kind == CommandKind.Create
-            ? ApplyCreate(token, in record)
-            : _owner.ApplyRecorded(token, in record, Storage.GetPayload(in record));
+          if (record.Kind == CommandKind.Create) {
+            error = ApplyCreate(token, in record);
+          }
+          else {
+            var resolved = ResolveTarget(in record);
+            error = _owner.ApplyRecorded(token, in resolved, Storage.GetPayload(in resolved));
+          }
         }
         catch (OutOfMemoryException) {
           error = PlaybackError.ResourceExhausted;

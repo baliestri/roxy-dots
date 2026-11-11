@@ -66,6 +66,22 @@ public sealed partial class CommandBuffer {
     return PlaybackError.None;
   }
 
+  // A record that targets a deferred entity is applied to the entity its creation produced earlier in this
+  // playback. Creations always precede their uses, so a missing entity here is a defect, not a playback error.
+  private CommandRecord ResolveTarget(in CommandRecord record) {
+    if (record.Deferred == 0) {
+      return record;
+    }
+
+    if (record.Deferred < 0 ||
+        record.Deferred > _deferredCount ||
+        _created[record.Deferred - 1] == default) {
+      throw new InvalidOperationException("A recorded command targets a deferred entity that was not created.");
+    }
+
+    return record with { Entity = _created[record.Deferred - 1], Deferred = 0 };
+  }
+
   // Sized with the command capacity, so recording into reserved capacity allocates nothing.
   private void ReserveCreated(int required) {
     var capacity = Math.Max(required, Storage.CommandCapacity);
