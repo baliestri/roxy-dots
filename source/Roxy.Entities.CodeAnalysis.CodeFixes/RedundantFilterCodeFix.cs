@@ -31,29 +31,7 @@ public sealed class RedundantFilterCodeFix : CodeFixProvider {
 
     var document = context.Document;
     context.RegisterCodeFix(CodeAction.Create(TITLE,
-      _ => Task.FromResult(document.WithSyntaxRoot(Remove(root, list, attribute))), KEY), context.Diagnostics);
-  }
-
-  private static SyntaxNode Remove(SyntaxNode root, AttributeListSyntax list, AttributeSyntax attribute) {
-    if (list.Attributes.Count > 1) {
-      // Removing one of several keeps the list; the separator next to the attribute goes with it.
-      var attributes = list.Attributes.Remove(attribute);
-      return root.ReplaceNode(list, list.WithAttributes(attributes.Replace(attributes[0],
-        attributes[0].WithLeadingTrivia(list.Attributes[0].GetLeadingTrivia()))));
-    }
-
-    if (list.Parent is not { } owner) {
-      return root;
-    }
-
-    // The whole list goes, with its line. When it opened the declaration it also carried the comments and the
-    // indentation above it, which now belong to whatever comes next.
-    var first = list.GetFirstToken();
-    var opensDeclaration = owner.GetFirstToken() == first;
-    // A list glued to the one before it, as in [A][B] rest, owns the only space that separates them from the rest.
-    var isGluedToPrevious = !opensDeclaration && first.GetPreviousToken().TrailingTrivia.Count == 0;
-    var trimmed = owner.RemoveNode(list,
-      isGluedToPrevious ? SyntaxRemoveOptions.KeepTrailingTrivia : SyntaxRemoveOptions.KeepNoTrivia)!;
-    return root.ReplaceNode(owner, opensDeclaration ? trimmed.WithLeadingTrivia(list.GetLeadingTrivia()) : trimmed);
+        _ => Task.FromResult(document.WithSyntaxRoot(AttributeRemoval.Remove(root, list, attribute))), KEY),
+      context.Diagnostics);
   }
 }

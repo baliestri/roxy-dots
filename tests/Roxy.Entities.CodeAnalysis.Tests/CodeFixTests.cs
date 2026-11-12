@@ -15,6 +15,13 @@ public sealed class CodeFixTests {
   private const string SYSTEM_KEY = "Roxy.FixSystemShape";
   private const string MODULE_KEY = "Roxy.MakeModulePartial";
 
+  // Two systems to name in an order constraint, and the rest of the declaration of the system under test.
+  private const string ORDERED =
+    "[System] public readonly partial struct A : ISystem { public void Execute(ref Position p) { } }\n" +
+    "[System] public readonly partial struct B : ISystem { public void Execute(ref Position p) { } }\n";
+
+  private const string ORDERED_REST = " partial struct S : ISystem { public void Execute(ref Position p) { } }";
+
   [Theory]
   [InlineData("using Roxy.Entities;\n[Component] public struct Position { public float X; }\n",
     "using Roxy.Entities;\n[Component] public struct Position : IComponent { public float X; }\n")]
@@ -331,6 +338,56 @@ public sealed class CodeFixTests {
     var result = await CodeFixHarness.FixAllAsync(source, "ROXY0113", new ParameterModifierCodeFix(),
       "Roxy.ResourceByIn", TestContext.Current.CancellationToken);
     Assert.Equal(source.Replace("[Resource] Gravity", "[Resource] in Gravity", StringComparison.Ordinal), result);
+    await AssertCleanAsync(result);
+  }
+
+  [Theory]
+  [InlineData("[System]\n[RunAfter<S>]\npublic readonly", "[System]\npublic readonly")]
+  [InlineData("// Orders.\n[RunAfter<S>]\n[System]\npublic readonly", "// Orders.\n[System]\npublic readonly")]
+  [InlineData("[System][RunBefore<S>] public readonly", "[System] public readonly")]
+  [InlineData("[RunBefore<S>, System] public readonly", "[System] public readonly")]
+  [InlineData("[System, RunAfter<A>, RunBefore<S>] public readonly", "[System, RunAfter<A>] public readonly")]
+  public async Task Self_order_fix_removes_only_that_attribute(string header, string expected) {
+    var result = await ApplyAsync(Preamble(ORDERED + header + ORDERED_REST), "ROXY0118",
+      new OrderConstraintCodeFix(), "Roxy.RemoveSelfOrder");
+    Assert.Equal(Preamble(ORDERED + expected + ORDERED_REST), result);
+    await AssertCleanAsync(result!);
+  }
+
+  [Theory]
+  // The first occurrence stays; the repetition goes, wherever it is.
+  [InlineData("[System]\n[RunAfter<A>]\n[RunAfter<A>]\npublic readonly", "[System]\n[RunAfter<A>]\npublic readonly")]
+  [InlineData("[RunAfter<A>]\n[System]\n[RunAfter<A>]\npublic readonly", "[RunAfter<A>]\n[System]\npublic readonly")]
+  [InlineData("[System, RunAfter<A>, RunAfter<A>] public readonly", "[System, RunAfter<A>] public readonly")]
+  [InlineData("[RunAfter<A>][System][RunAfter<A>] public readonly", "[RunAfter<A>][System] public readonly")]
+  [InlineData("[RunBefore<A>, RunAfter<B>, RunBefore<A>, System] public readonly",
+    "[RunBefore<A>, RunAfter<B>, System] public readonly")]
+  public async Task Repeated_order_fix_removes_the_repetition_and_keeps_the_first(string header, string expected) {
+    var result = await ApplyAsync(Preamble(ORDERED + header + ORDERED_REST), "ROXY0120",
+      new OrderConstraintCodeFix(), "Roxy.RemoveRepeatedOrder");
+    Assert.Equal(Preamble(ORDERED + expected + ORDERED_REST), result);
+    await AssertCleanAsync(result!);
+  }
+
+  [Fact]
+  public async Task Order_fixes_are_offered_under_their_own_keys_only() {
+    var self = Preamble(ORDERED + "[System][RunAfter<S>] public readonly" + ORDERED_REST);
+    Assert.Null(await ApplyAsync(self, "ROXY0118", new OrderConstraintCodeFix(), "Roxy.RemoveRepeatedOrder"));
+    var repeated = Preamble(ORDERED + "[System][RunAfter<A>][RunAfter<A>] public readonly" + ORDERED_REST);
+    Assert.Null(await ApplyAsync(repeated, "ROXY0120", new OrderConstraintCodeFix(), "Roxy.RemoveSelfOrder"));
+  }
+
+  [Fact]
+  public async Task Fix_all_removes_every_repeated_constraint_of_the_document() {
+    var source = Preamble(ORDERED +
+                          "[System]\n[RunAfter<A>]\n[RunAfter<A>]\npublic readonly partial struct S : ISystem { public void Execute(ref Position p) { } }\n" +
+                          "[System]\n[RunBefore<B>]\n[RunAfter<A>]\n[RunBefore<B>]\npublic readonly partial struct T : ISystem { public void Execute(ref Position p) { } }");
+    var expected = Preamble(ORDERED +
+                            "[System]\n[RunAfter<A>]\npublic readonly partial struct S : ISystem { public void Execute(ref Position p) { } }\n" +
+                            "[System]\n[RunBefore<B>]\n[RunAfter<A>]\npublic readonly partial struct T : ISystem { public void Execute(ref Position p) { } }");
+    var result = await CodeFixHarness.FixAllAsync(source, "ROXY0120", new OrderConstraintCodeFix(),
+      "Roxy.RemoveRepeatedOrder", TestContext.Current.CancellationToken);
+    Assert.Equal(expected, result);
     await AssertCleanAsync(result);
   }
 

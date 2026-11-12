@@ -67,8 +67,8 @@ A fix only changes a declaration: modifiers, the base list, attributes, or a par
 rewrites a method body. These rules have one:
 [ROXY0001](diagnostics/ROXY0001.md), [ROXY0002](diagnostics/ROXY0002.md), [ROXY0101](diagnostics/ROXY0101.md),
 [ROXY0104](diagnostics/ROXY0104.md), [ROXY0108](diagnostics/ROXY0108.md), [ROXY0112](diagnostics/ROXY0112.md),
-[ROXY0113](diagnostics/ROXY0113.md) and [ROXY0201](diagnostics/ROXY0201.md). The other rules depend on a design
-decision, and each page says which.
+[ROXY0113](diagnostics/ROXY0113.md), [ROXY0118](diagnostics/ROXY0118.md), [ROXY0120](diagnostics/ROXY0120.md)
+and [ROXY0201](diagnostics/ROXY0201.md). The other rules depend on a design decision, and each page says which.
 
 ## What is not diagnosed
 
