@@ -26,7 +26,8 @@ world.Add(nest, new Spawner { Remaining = 2 });
 world.SetResource(new DeltaTime { Seconds = 0.5f });
 world.SetResource(new Census());
 
-// The order is exactly the one written here. Each group plays its commands back when it ends.
+// No system here declares an order, so each group runs its systems as written. Each group plays its
+// commands back when it ends.
 using var schedule = world.Schedule()
   .Group("Simulation", group => group
     .Add<SpawnSystem>()
@@ -128,13 +129,15 @@ public readonly partial struct CensusSystem : ISystem
 
 - `world.Schedule()` starts a schedule for that World. A World can have several schedules.
 - A schedule is an ordered list of groups, and a group is an ordered list of systems. Groups do not nest, and
-  every system belongs to a group. Nothing is sorted or inferred: the order is the one in the code.
+  every system belongs to a group. Groups run in the order written. Inside a group, systems run in the order
+  they were added, except where a system [declares an order](#order).
 - `Group(name, configure)` adds a group. Names are compared ordinally and must be unique and not empty. A group
   without systems is valid.
 - `Add<TSystem>()` adds a system with its default value. `Add(system)` adds a configured value, copied at that
   moment. The same system type can be added more than once, with different values.
-- `Build()` prepares every system for the World. It fails like preparing a runner does, for example when a
-  component is not registered, and then no schedule is created.
+- `Build()` orders the systems of every group and then prepares them for the World. It fails when the declared
+  order [cannot be satisfied](#order-that-cannot-be-satisfied), and like preparing a runner does, for example
+  when a component is not registered. In both cases no schedule is created.
 - A schedule does not own its World. Dispose it when it is no longer needed: it holds one command buffer per
   group. Disposal is idempotent and works after the World was disposed.
 
@@ -148,10 +151,134 @@ public readonly partial struct CensusSystem : ISystem
   to `ISchedulable<T>`. Such a system still works outside a schedule, with its runner called by hand.
 - A query written by hand is not a system and cannot be added.
 
+## Order
+
+A system can declare which systems it runs before and after, so the place where a schedule is built does not
+have to know. This complete `Program.cs` adds two systems in the wrong order and lets the schedule fix it, and
+then shows a schedule that cannot be built:
+
+```csharp
+using System;
+using Roxy.Entities;
+
+var runtime = new RuntimeBuilder().AddModule<GameModule>().Build();
+using var world = runtime.CreateWorld();
+
+world.Add(world.Create(), new Position { X = 2 });
+world.SetResource(new Sample());
+
+// DampSystem is added first, but it declares that it runs after MoveSystem.
+using var schedule = world.Schedule()
+  .Group("Simulation", group => group
+    .Add<DampSystem>()
+    .Add<MoveSystem>())
+  .Build();
+
+schedule.Run();
+using (var read = world.Read())
+{
+  Console.WriteLine(read.Resource<Sample>().X); // 6 (moved to 12, then halved; in the order added, it would be 11)
+}
+
+// Two systems that each want to run before the other cannot be ordered, so no schedule is created.
+try
+{
+  world.Schedule()
+    .Group("Simulation", group => group
+      .Add<ChaseSystem>()
+      .Add<FleeSystem>())
+    .Build();
+}
+catch (ScheduleOrderException exception)
+{
+  Console.WriteLine(exception.Group); // Simulation
+  Console.WriteLine(string.Join(" -> ", exception.Systems)); // ChaseSystem -> FleeSystem -> ChaseSystem
+}
+
+[Module]
+public partial struct GameModule;
+
+[Component]
+public struct Position : IComponent
+{
+  public float X;
+}
+
+public struct Sample
+{
+  public float X;
+}
+
+[System]
+public readonly partial struct MoveSystem : ISystem
+{
+  public void Execute(ref Position position)
+    => position.X += 10;
+}
+
+[System]
+[RunAfter<MoveSystem>]
+public readonly partial struct DampSystem : ISystem
+{
+  public void Execute(ref Position position, [Resource] ref Sample sample)
+  {
+    position.X *= 0.5f;
+    sample.X = position.X;
+  }
+}
+
+[System]
+[RunBefore<FleeSystem>]
+public readonly partial struct ChaseSystem : ISystem
+{
+  public void Execute(ref Position position)
+    => position.X += 1;
+}
+
+[System]
+[RunBefore<ChaseSystem>]
+public readonly partial struct FleeSystem : ISystem
+{
+  public void Execute(ref Position position)
+    => position.X -= 1;
+}
+```
+
+- `[RunBefore<T>]` and `[RunAfter<T>]` go on the system, next to `[System]`, and can be repeated. `T` is another
+  system. Declaring a relation on either side is enough; declaring it on both is harmless.
+- A constraint belongs to the system type. It applies to every value of that type that is added, and to every
+  value of the type it names.
+- A constraint only orders systems of the same group. One that names a system the schedule does not contain, or
+  that is only in another group, is ignored, unless the order of the groups
+  [contradicts it](#order-that-cannot-be-satisfied).
+- Systems that no constraint relates keep the order they were added in. Among the systems that are free to run
+  next, the one added first always runs first, so a schedule without constraints runs exactly as written.
+- The order is decided once, in `Build()`. It is not a priority and there is no way to say "first" or "last".
+- Order is not playback. Running after a system does not make its recorded commands visible: every command of
+  a group is still played back when the group ends. A system that must see what another one recorded belongs
+  in a later group.
+- The compiler reports the mistakes it can see in one declaration: a system that names itself
+  ([ROXY0118](diagnostics/ROXY0118.md)), the same system named before and after
+  ([ROXY0119](diagnostics/ROXY0119.md)), a repeated constraint ([ROXY0120](diagnostics/ROXY0120.md)), and a
+  constraint that no schedule can use ([ROXY0121](diagnostics/ROXY0121.md)). A cycle between systems depends
+  on what a schedule contains, so it is only found when the schedule is built.
+
+### Order that cannot be satisfied
+
+`Build()` throws `ScheduleOrderException` before preparing any system. `Group` is the group of the failing
+system or cycle, and `Systems` lists the systems involved.
+
+| Situation | `Systems` | `OtherGroup` |
+| --- | --- | --- |
+| A system names itself. This can only come from a system that implements the scheduling contract by hand; on a generated one it does not compile | That system | null |
+| A system runs before a system of an earlier group, or after a system of a later group | The system that declares the constraint, then the one it names | The group of the named system |
+| The constraints of a group form a cycle | The path, starting at the member that was added first: each system runs before the next, and the last is the first again | null |
+
 ## Running
 
 - `Run()` runs every group in order. `Run(name)` runs one group; an unknown name throws `ArgumentException`.
-- Within a group, systems run in the order they were added.
+- Within a group, systems run in the order decided when the schedule was built: the order they were added,
+  adjusted by the [constraints](#order) they declare. Running never sorts anything.
 - Running requires that no access is active on the World, so a schedule cannot be run from inside a system or
   while a scope is open.
 - Archetypes created between runs are picked up automatically, as with any runner.

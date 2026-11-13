@@ -117,6 +117,9 @@ public readonly partial struct RegenerationSystem : ISystem
   `[WithChanged<T>]`. Tags can only be used in filters. A system with no columns is valid and runs once per
   selected entity. A `[WithAll<T>]` that repeats a column is harmless and reported as a suggestion
   ([ROXY0112](diagnostics/ROXY0112.md)).
+- `[RunBefore<T>]` and `[RunAfter<T>]` declare where the system runs among the others of its group in a
+  [schedule](Schedules.md#order). They take no part in the selection and mean nothing to a runner called by
+  hand.
 - Readonly is shallow, and `in` does not prevent writes through pointers. The generator infers column access;
   it does not prove the absence of other effects.
 
@@ -292,7 +295,10 @@ public readonly partial struct ReportSystem : ISystem
   buffer is rejected before any access is taken. The buffer may belong to another World, which is how a system
   records changes for one.
 - A system with no `[Input]` can also be added to a [schedule](Schedules.md), which calls the runner itself and
-  plays the commands back at the end of each group.
+  plays the commands back at the end of each group. For such a system the generator implements
+  `ISchedulable<TSystem>`: `Schedule`, which prepares the runner, and, when the system has order attributes,
+  `DeclareOrder`, which hands them to the schedule being built. A type that implements `ISchedulable<T>` by
+  hand can do the same, and must also implement `ISystem` to be named by a constraint.
 - Writes made before an exception are not rolled back.
 - Because the run holds access to the World, `Execute` cannot change its structure: creating or destroying
   entities, adding or removing components, setting or removing a resource, and playing back a command buffer

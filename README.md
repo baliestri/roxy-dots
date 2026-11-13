@@ -24,7 +24,8 @@ An ECS foundation, usable end to end:
 - **Generated systems.** A source generator turns a declared system into a typed runner, and registers an
   assembly's components through a module. It is optional; everything also works by hand.
 - **Schedules.** Systems in ordered groups that the application runs with one call, when it wants; each group
-  plays back the commands its systems recorded.
+  plays back the commands its systems recorded. A system can declare which systems it runs before and after,
+  and the schedule orders each group accordingly.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
@@ -38,7 +39,6 @@ ownership, and predictability come before performance, and performance before co
 
 Not built yet, roughly in the direction of travel:
 
-- ordering scheduled systems by declared constraints instead of by hand;
 - jobs and parallel execution;
 - native collections and allocators as public libraries;
 - serialization and snapshots;
