@@ -86,6 +86,18 @@ internal static partial class SmokeSystems {
       => position.Value += drift.Value;
   }
 
+  internal struct Sample {
+    public long Sum;
+  }
+
+  /// <summary>Adds up the positions once the drift of the run was applied, wherever its group lists it.</summary>
+  [System]
+  [RunAfter<DriftSystem>]
+  internal readonly partial struct SampleSystem : ISystem {
+    public void Execute(in Position position, [Resource] ref Sample sample)
+      => sample.Sum += (long)position.Value.X;
+  }
+
   internal struct Tracked {
     public long Rows;
   }

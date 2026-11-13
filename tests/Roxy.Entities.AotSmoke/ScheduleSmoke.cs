@@ -22,12 +22,16 @@ internal static class ScheduleSmoke {
     world.SetResource(new SpawnSettings { Health = SPAWN_HEALTH });
     world.SetResource(new Drift { Value = Vector3.UnitX });
     world.SetResource(new Census());
+    world.SetResource(new Sample());
+    // The sampling system is listed before the drift it declares it runs after; the schedule puts it after.
     using var schedule = world.Schedule()
-      .Group("Simulation", static group => group.Add<ScheduledSpawnSystem>().Add<DriftSystem>())
+      .Group("Simulation", static group => group.Add<ScheduledSpawnSystem>().Add<SampleSystem>().Add<DriftSystem>())
       .Group("Census", static group => group.Add<CensusSystem>())
       .Build();
 
     schedule.Run();
+    // Every original entity drifted by one before it was sampled; sampled first, the sum would be zero.
+    Check(Sampled(world) == ENTITIES, "The system that runs after the drift sampled the positions before it.");
     // The spawned entities exist once their group ended, so the next group already counts them.
     long expected = ENTITIES + players;
     Check(world.EntityCount == expected && Positions(world) == expected,
@@ -67,6 +71,11 @@ internal static class ScheduleSmoke {
   private static long Positions(World world) {
     using var read = world.Read();
     return read.Resource<Census>().Positions;
+  }
+
+  private static long Sampled(World world) {
+    using var read = world.Read();
+    return read.Resource<Sample>().Sum;
   }
 
   // Original entities drifted by 1 and then by 2. Each spawn copies the position its player had before the
