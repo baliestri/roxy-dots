@@ -8,14 +8,19 @@ namespace Roxy.Entities;
 
 /// <summary>Owns a closed, independent domain of component metadata.</summary>
 public sealed class Runtime {
-  internal Runtime(ComponentRegistry components)
-    => Components = components;
+  internal Runtime(ComponentRegistry components, WorkerPool? workers = null) {
+    Components = components;
+    Workers = workers;
+  }
 
   public ComponentRegistry Components { get; }
+
+  /// <summary>The pool the application lent to this runtime, or null. The runtime does not own it.</summary>
+  public WorkerPool? Workers { get; }
 
   public World CreateWorld()
     => CreateWorld(AlignedNativeAllocator.Shared);
 
   internal World CreateWorld(INativeAllocator allocator, PreparationFaults? faults = null)
-    => new(Components, allocator, faults);
+    => new(Components, allocator, faults, Workers);
 }

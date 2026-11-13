@@ -10,6 +10,7 @@ namespace Roxy.Entities;
 public sealed class RuntimeBuilder {
   private readonly Dictionary<object, RegisteredComponent> _byType = new(ReferenceEqualityComparer.Instance);
   private bool _built;
+  private WorkerPool? _workers;
 
   public RuntimeBuilder RegisterComponent<T>(string displayName) where T : unmanaged, IComponent
     => Register<T>(displayName, false);
@@ -27,9 +28,21 @@ public sealed class RuntimeBuilder {
     return this;
   }
 
+  /// <summary>
+  ///   Lends <paramref name="workers" /> to the runtime, which uses them to run parallel work in the Worlds it
+  ///   creates. The runtime does not own the pool. Without this call, everything runs on the calling thread.
+  ///   Calling it again replaces the pool.
+  /// </summary>
+  public RuntimeBuilder UseWorkers(WorkerPool workers) {
+    ArgumentNullException.ThrowIfNull(workers);
+    ThrowIfBuilt();
+    _workers = workers;
+    return this;
+  }
+
   public Runtime Build() {
     ThrowIfBuilt();
-    var runtime = new Runtime(new ComponentRegistry(_byType));
+    var runtime = new Runtime(new ComponentRegistry(_byType), _workers);
     _built = true;
     return runtime;
   }

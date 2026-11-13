@@ -24,8 +24,10 @@ public sealed partial class World : IDisposable {
   private readonly ResourceStore _resources;
   private readonly TransitionPlanner _transitions;
 
-  internal World(ComponentRegistry components, INativeAllocator allocator, PreparationFaults? faults) {
+  internal World(ComponentRegistry components, INativeAllocator allocator, PreparationFaults? faults,
+    WorkerPool? workers = null) {
     Id = WorldIdIssuer.Shared.Next();
+    Workers = workers;
     _components = components;
     faults ??= new PreparationFaults();
     _faults = faults;
@@ -40,6 +42,9 @@ public sealed partial class World : IDisposable {
   }
 
   public ulong Id { get; }
+
+  /// <summary>The pool of the runtime that created this World, or null. Disposing the World leaves it alone.</summary>
+  internal WorkerPool? Workers { get; }
 
   public uint EntityCount {
     get

@@ -1,0 +1,151 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Runtime.ExceptionServices;
+using Roxy.Entities.Dispatch;
+
+namespace Roxy.Entities;
+
+/// <summary>
+///   Threads an application lends to a <see cref="Runtime" /> to run parallel work on. The thread that asks for
+///   the work takes part in it too, so a pool of three workers runs work on four threads. The application owns
+///   the pool: a runtime never disposes it, and one pool can serve several runtimes.
+/// </summary>
+public sealed class WorkerPool : IDisposable {
+  private const int FREE = 0;
+  private const int TAKEN = 1;
+
+  [ThreadStatic]
+  private static bool _isWorkerThread;
+
+  private readonly ManualResetEventSlim _finished = new(false);
+  private readonly Thread[] _threads;
+  private readonly SemaphoreSlim[] _wake;
+  private int _disposed;
+  private ExceptionDispatchInfo? _fault;
+  private int _owner = FREE;
+  private int _ownerThread;
+  private int _pending;
+  private volatile bool _stopping;
+  private IPoolWork? _work;
+
+  /// <summary>Creates the worker threads. Zero is valid and creates none.</summary>
+  /// <param name="workers">The number of threads, not counting the one that asks for work.</param>
+  public WorkerPool(int workers) {
+    ArgumentOutOfRangeException.ThrowIfNegative(workers);
+    Workers = workers;
+    _wake = new SemaphoreSlim[workers];
+    _threads = new Thread[workers];
+    for (var index = 0; index < workers; index++) {
+      _wake[index] = new SemaphoreSlim(0);
+      _threads[index] = new Thread(Serve) { IsBackground = true, Name = $"Roxy worker {index + 1}" };
+    }
+
+    // Every field a worker reads exists before the first one starts.
+    for (var index = 0; index < workers; index++) _threads[index].Start(index);
+  }
+
+  /// <summary>The number of worker threads this pool was created with.</summary>
+  public int Workers { get; }
+
+  internal int LiveThreads {
+    get
+    {
+      var live = 0;
+      foreach (var thread in _threads)
+        if (thread.IsAlive) {
+          live++;
+        }
+
+      return live;
+    }
+  }
+
+  /// <summary>
+  ///   Ends the worker threads, after the work in progress, and waits for them. Whatever is asked of the pool
+  ///   afterwards runs on the thread that asks. Repeating the call does nothing.
+  /// </summary>
+  public void Dispose() {
+    if (_isWorkerThread ||
+        Volatile.Read(ref _owner) == TAKEN &&
+        Volatile.Read(ref _ownerThread) == Environment.CurrentManagedThreadId) {
+      throw new InvalidOperationException("A worker pool cannot be disposed from inside the work it is running.");
+    }
+
+    if (Interlocked.Exchange(ref _disposed, 1) != 0) {
+      return;
+    }
+
+    // Taking ownership and never giving it back is what makes the pool unavailable from now on.
+    var wait = new SpinWait();
+    while (Interlocked.CompareExchange(ref _owner, TAKEN, FREE) != FREE) wait.SpinOnce();
+
+    _stopping = true;
+    foreach (var wake in _wake) wake.Release();
+    foreach (var thread in _threads) thread.Join();
+    foreach (var wake in _wake) wake.Dispose();
+    _finished.Dispose();
+  }
+
+  /// <summary>
+  ///   Runs <paramref name="work" /> on the calling thread and on every worker, and returns when all of them
+  ///   finished. Returns false, without waiting and without running anything, when the pool cannot take the
+  ///   work: it has no workers, it was disposed, it is busy, or the caller is itself a worker thread. The caller
+  ///   then does the work alone.
+  /// </summary>
+  internal bool TryRun(IPoolWork work) {
+    if (Workers == 0 ||
+        _isWorkerThread ||
+        Interlocked.CompareExchange(ref _owner, TAKEN, FREE) != FREE) {
+      return false;
+    }
+
+    Volatile.Write(ref _ownerThread, Environment.CurrentManagedThreadId);
+    _work = work;
+    _finished.Reset();
+    Volatile.Write(ref _pending, Workers);
+    foreach (var wake in _wake) wake.Release();
+
+    ExceptionDispatchInfo? fault;
+    try {
+      work.Run();
+    }
+    finally {
+      // The workers hold references into the caller's work, so nothing continues before they are done.
+      _finished.Wait();
+      fault = _fault;
+      _fault = null;
+      _work = null;
+      Volatile.Write(ref _ownerThread, 0);
+      Volatile.Write(ref _owner, FREE);
+    }
+
+    // An exception of the caller's own participation already left through the finally and wins.
+    fault?.Throw();
+    return true;
+  }
+
+  private void Serve(object? state) {
+    _isWorkerThread = true;
+    var wake = _wake[(int)state!];
+    while (true) {
+      wake.Wait();
+      if (_stopping) {
+        return;
+      }
+
+      try {
+        _work!.Run();
+      }
+      catch (Exception exception) {
+        // Not swallowed: the first one is handed to the thread that asked for the work.
+        Interlocked.CompareExchange(ref _fault, ExceptionDispatchInfo.Capture(exception), null);
+      }
+      finally {
+        if (Interlocked.Decrement(ref _pending) == 0) {
+          _finished.Set();
+        }
+      }
+    }
+  }
+}
