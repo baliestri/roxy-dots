@@ -48,6 +48,10 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0119](diagnostics/ROXY0119.md) | Error | A system declares that it runs both before and after the same system |
 | [ROXY0120](diagnostics/ROXY0120.md) | Suggestion | The same order constraint is repeated on a system |
 | [ROXY0121](diagnostics/ROXY0121.md) | Warning | An order constraint is where no schedule will ever use it |
+| [ROXY0122](diagnostics/ROXY0122.md) | Error | A `[Parallel]` system takes a `[Resource]` by `ref` |
+| [ROXY0123](diagnostics/ROXY0123.md) | Error | A `[Parallel]` system takes a `CommandBuffer` |
+| [ROXY0124](diagnostics/ROXY0124.md) | Warning | A `[Parallel]` system holds a reference, which every thread shares |
+| [ROXY0125](diagnostics/ROXY0125.md) | Warning | `[Parallel]` on a type that is not a system |
 
 Every invalid parameter of an `Execute` is reported, not only the first. A system whose signature uses an
 invalid component reports only the component's error. Warnings and suggestions are only reported for a system
@@ -67,8 +71,8 @@ A fix only changes a declaration: modifiers, the base list, attributes, or a par
 rewrites a method body. These rules have one:
 [ROXY0001](diagnostics/ROXY0001.md), [ROXY0002](diagnostics/ROXY0002.md), [ROXY0101](diagnostics/ROXY0101.md),
 [ROXY0104](diagnostics/ROXY0104.md), [ROXY0108](diagnostics/ROXY0108.md), [ROXY0112](diagnostics/ROXY0112.md),
-[ROXY0113](diagnostics/ROXY0113.md), [ROXY0118](diagnostics/ROXY0118.md), [ROXY0120](diagnostics/ROXY0120.md)
-and [ROXY0201](diagnostics/ROXY0201.md). The other rules depend on a design decision, and each page says which.
+[ROXY0113](diagnostics/ROXY0113.md), [ROXY0118](diagnostics/ROXY0118.md), [ROXY0120](diagnostics/ROXY0120.md),
+[ROXY0125](diagnostics/ROXY0125.md) and [ROXY0201](diagnostics/ROXY0201.md). The other rules depend on a design decision, and each page says which.
 
 ## What is not diagnosed
 
@@ -78,4 +82,5 @@ and [ROXY0201](diagnostics/ROXY0201.md). The other rules depend on a design deci
   `Prepare`. A structural change that `Execute` makes through another method fails at run time because access
   is exclusive.
 - Thread safety, aliasing, and pointer lifetimes. The analyzers check declarations, not what a method body
-  does with the memory it is given.
+  does with the memory it is given. For a `[Parallel]` system they report what its declaration shows to be
+  shared between threads, and nothing about static state or what `Execute` reaches through other calls.

@@ -78,13 +78,18 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.INVALID_CHANGE_FILTER, "Change filter is not supported",
       "[WithChanged<{0}>] cannot select anything: '{0}' is a tag that cannot be disabled, which has nothing to change, or the system also excludes it with [WithNone]");
     AddOrderRules(builder);
+    AddParallelRules(builder);
+    AddModuleRules(builder);
+    return builder.ToImmutable();
+  }
+
+  private static void AddModuleRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
     Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
       "Module '{0}' must be a non-generic, top-level partial struct");
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",
       "'{0}' is an additional [Module]; an assembly declares at most one module", compilationEnd: true);
     Add(builder, DiagnosticIds.REGISTERS_WITHOUT_MODULE, "Registers attribute outside a module",
       "'{0}' uses [Registers<T>] but is not marked with [Module]");
-    return builder.ToImmutable();
   }
 
   // What can be told about [RunBefore] and [RunAfter] from one system alone.
@@ -97,6 +102,19 @@ internal static class Descriptors {
       "This system already declares the same order constraint on '{0}'", DiagnosticSeverity.Info);
     Add(builder, DiagnosticIds.ORDER_WITHOUT_EFFECT, "Order constraint has no effect",
       "This order constraint never has an effect: {0}", DiagnosticSeverity.Warning);
+  }
+
+  // What several threads running the same system at once must not share, and a mark that marks nothing.
+  private static void AddParallelRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    Add(builder, DiagnosticIds.PARALLEL_WRITES_RESOURCE, "Parallel system writes a resource",
+      "Resource parameter '{0}' is passed by ref, but a parallel system runs on several threads at once and can only read a resource; pass it by in or remove [Parallel]");
+    Add(builder, DiagnosticIds.PARALLEL_RECORDS_COMMANDS, "Parallel system records commands",
+      "Parameter '{0}' is a command buffer, but a parallel system runs on several threads at once and cannot record commands; remove the parameter or [Parallel]");
+    Add(builder, DiagnosticIds.PARALLEL_SHARES_REFERENCE, "Parallel system shares a reference",
+      "'{0}' holds a reference, so every thread of this parallel system shares what it refers to, and the runtime does not protect it",
+      DiagnosticSeverity.Warning);
+    Add(builder, DiagnosticIds.PARALLEL_WITHOUT_EFFECT, "Parallel has no effect",
+      "[Parallel] has no effect: '{0}' is not marked with [System]", DiagnosticSeverity.Warning);
   }
 
   private static void Add(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder, string id, string title,

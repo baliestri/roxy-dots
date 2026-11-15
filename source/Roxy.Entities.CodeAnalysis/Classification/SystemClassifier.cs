@@ -16,9 +16,12 @@ internal static class SystemClassifier {
 
   internal static SystemClassification Classify(INamedTypeSymbol type, CancellationToken cancellationToken) {
     if (!KnownTypes.HasAttribute(type, KnownTypes.SYSTEM_ATTRIBUTE)) {
-      return OrderClassifier.OutsideSystem(type, cancellationToken) is { IsEmpty: false } misplaced
-        ? new SystemClassification(null, ImmutableArray<Violation>.Empty, misplaced)
-        : NotASystem;
+      // Attributes that only mean something on a system are pointed out where they mean nothing.
+      var misplaced = OrderClassifier.OutsideSystem(type, cancellationToken)
+        .AddRange(ParallelClassifier.OutsideSystem(type, cancellationToken));
+      return misplaced.IsEmpty
+        ? NotASystem
+        : new SystemClassification(null, ImmutableArray<Violation>.Empty, misplaced);
     }
 
     if (!HasSystemShape(type, cancellationToken)) {
@@ -38,19 +41,8 @@ internal static class SystemClassifier {
 
     var filters = Filters.Read(type);
     var state = new ParameterState(filters.Excluded);
-    var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
-    foreach (var parameter in execute.Parameters)
-      if (ClassifyParameter(parameter, state) is { } kind) {
-        // An optional parameter is modeled by its component, not by the wrapper it is declared with.
-        var modeled = kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite
-          ? ((INamedTypeSymbol)parameter.Type).TypeArguments[0]
-          : parameter.Type;
-        parameters.Add(new ParameterModel(kind, modeled.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
-          parameter.Name) {
-          Enableable = IsComponentKind(kind) && KnownTypes.Implements(modeled, KnownTypes.ENABLEABLE_INTERFACE)
-        });
-      }
-
+    var parallel = ParallelClassifier.IsMarked(type);
+    var parameters = ClassifyParameters(execute, parallel, state);
     AddInvalidChangeFilters(type, filters, state, cancellationToken);
     var orders = OrderClassifier.Read(type, cancellationToken);
     state.Violations.AddRange(OrderClassifier.Errors(type, orders));
@@ -62,8 +54,36 @@ internal static class SystemClassifier {
     AddRedundantFilters(filters, state, cancellationToken);
     state.Advisories.AddRange(OrderClassifier.Advice(type, orders,
       parameters.Any(static parameter => parameter.Kind == ParameterKind.Input)));
+    if (parallel) {
+      state.Advisories.AddRange(ParallelClassifier.SharedReferences(type));
+    }
+
     return new SystemClassification(CreateModel(type, parameters.ToImmutable(), filters),
       ImmutableArray<Violation>.Empty, state.Advisories.ToImmutable());
+  }
+
+  private static ImmutableArray<ParameterModel>.Builder ClassifyParameters(IMethodSymbol execute, bool parallel,
+    ParameterState state) {
+    var parameters = ImmutableArray.CreateBuilder<ParameterModel>();
+    foreach (var parameter in execute.Parameters)
+      if (ClassifyParameter(parameter, state) is { } kind) {
+        // A parameter that is fine on its own may still be something several threads cannot share.
+        if (parallel &&
+            ParallelClassifier.Rejects(kind) is { } shared) {
+          state.Violations.Add(new Violation(shared, LocationOf(parameter), parameter.Name));
+        }
+
+        // An optional parameter is modeled by its component, not by the wrapper it is declared with.
+        var modeled = kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite
+          ? ((INamedTypeSymbol)parameter.Type).TypeArguments[0]
+          : parameter.Type;
+        parameters.Add(new ParameterModel(kind, modeled.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+          parameter.Name) {
+          Enableable = IsComponentKind(kind) && KnownTypes.Implements(modeled, KnownTypes.ENABLEABLE_INTERFACE)
+        });
+      }
+
+    return parameters;
   }
 
   // Repeating a column in [WithAll] selects nothing new; it is harmless, so it is only a suggestion.
@@ -264,7 +284,7 @@ internal static class SystemClassifier {
       Changed = filters.Changed,
       RunBefore = filters.RunBefore,
       RunAfter = filters.RunAfter,
-      Parallel = KnownTypes.HasAttribute(type, KnownTypes.PARALLEL_ATTRIBUTE),
+      Parallel = ParallelClassifier.IsMarked(type),
       // An optional component is no term of the selection, so on its own it asks for no row check.
       RowFilter = filters.HasEnableable || parameters.Any(static parameter
         => parameter is { Enableable: true, Kind: ParameterKind.ReadColumn or ParameterKind.WriteColumn })

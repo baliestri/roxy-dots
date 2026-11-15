@@ -20,7 +20,7 @@ public sealed class CatalogTests {
   public void Every_descriptor_has_a_page_and_every_page_has_a_descriptor() {
     Assert.Equal(Descriptors.All.Select(static descriptor => descriptor.Id),
       Pages.Select(static page => page.Id).Order(StringComparer.Ordinal), StringComparer.Ordinal);
-    Assert.Equal(31, Pages.Count);
+    Assert.Equal(35, Pages.Count);
     Assert.All(Pages, static page => Assert.Equal(page.Id, page.FileName));
   }
 
@@ -65,7 +65,7 @@ public sealed class CatalogTests {
   public void Pages_declare_an_automatic_fix_exactly_for_the_rules_a_provider_fixes() {
     Assert.Equal([
         "ROXY0001", "ROXY0002", "ROXY0101", "ROXY0104", "ROXY0108", "ROXY0112", "ROXY0113", "ROXY0118", "ROXY0120",
-        "ROXY0201"
+        "ROXY0125", "ROXY0201"
       ],
       CodeFixHarness.FixableIds, StringComparer.Ordinal);
     Assert.Equal(CodeFixHarness.FixableIds,

@@ -33,6 +33,10 @@ internal static class DiagnosticIds {
   internal const string CONTRADICTORY_ORDER = "ROXY0119";
   internal const string DUPLICATE_ORDER = "ROXY0120";
   internal const string ORDER_WITHOUT_EFFECT = "ROXY0121";
+  internal const string PARALLEL_WRITES_RESOURCE = "ROXY0122";
+  internal const string PARALLEL_RECORDS_COMMANDS = "ROXY0123";
+  internal const string PARALLEL_SHARES_REFERENCE = "ROXY0124";
+  internal const string PARALLEL_WITHOUT_EFFECT = "ROXY0125";
   internal const string INVALID_MODULE_SHAPE = "ROXY0201";
   internal const string MULTIPLE_MODULES = "ROXY0202";
   internal const string REGISTERS_WITHOUT_MODULE = "ROXY0203";

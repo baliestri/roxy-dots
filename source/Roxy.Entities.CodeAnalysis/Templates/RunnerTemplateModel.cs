@@ -37,9 +37,9 @@ internal static class RunnerTemplateModel {
     model.SetValue("order_calls", orderCalls, true);
     model.SetValue("declares_order", orderCalls.Count != 0, true);
     signature.WriteTo(model);
-    // A parallel run shares one work object between threads. It can hold copies, not references into the World
-    // or a buffer every thread would record into, so a system with either keeps the sequential runner.
-    model.SetValue("parallel", system.Parallel && signature.CanShareWork, true);
+    // A parallel run shares one work object between threads, holding copies of what Execute receives besides
+    // its row. A system that would need a reference into the World, or a buffer, is rejected before it gets here.
+    model.SetValue("parallel", system.Parallel, true);
     return model;
   }
 
@@ -115,12 +115,8 @@ internal static class RunnerTemplateModel {
     private string _commandsName = string.Empty;
     private bool _wantsEntity;
     private bool _writes;
-    private bool _writesResource;
 
     internal ScriptArray BuilderCalls { get; } = [];
-
-    /// <summary>Whether everything Execute receives besides its row can be copied into a shared work object.</summary>
-    internal bool CanShareWork => !_writesResource && _commandsName.Length == 0;
 
     internal void Add(ParameterModel parameter) {
       switch (parameter.Kind) {
@@ -144,7 +140,6 @@ internal static class RunnerTemplateModel {
         case ParameterKind.ReadResource or ParameterKind.WriteResource:
           // Writing a resource needs exclusive access, like writing a column.
           _writes |= parameter.Kind == ParameterKind.WriteResource;
-          _writesResource |= parameter.Kind == ParameterKind.WriteResource;
           _arguments.Add(AddResource(parameter, _resources));
           break;
         default:

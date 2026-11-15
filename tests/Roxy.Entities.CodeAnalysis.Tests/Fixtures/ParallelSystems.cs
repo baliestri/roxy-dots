@@ -123,6 +123,8 @@ internal static partial class ParallelSystems {
 
   [System]
   [Parallel]
+  [SuppressMessage("Roxy.Entities", "ROXY0124:Parallel system shares a reference",
+    Justification = "The tally is shared on purpose and only adds atomically.")]
   internal readonly partial struct TallyParallelSystem(Tally tally) : ISystem {
     public void Execute(in Health health)
       => tally.Add(health.Value);
