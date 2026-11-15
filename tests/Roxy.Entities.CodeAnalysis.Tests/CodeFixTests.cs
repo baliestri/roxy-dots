@@ -396,6 +396,31 @@ public sealed class CodeFixTests {
                 "[System] public readonly partial struct Fall : ISystem { public void Execute(ref Position p, " +
                 parameter + ") => p.X += g.Y; }");
 
+  [Theory]
+  [InlineData("[Parallel] public struct Plain { }", "public struct Plain { }")]
+  [InlineData("[Parallel]\npublic struct Plain { }", "public struct Plain { }")]
+  [InlineData("[System.Serializable, Parallel] public struct Plain { }",
+    "[System.Serializable] public struct Plain { }")]
+  [InlineData("[Parallel][System.Serializable] public struct Plain { }",
+    "[System.Serializable] public struct Plain { }")]
+  public async Task Parallel_fix_removes_only_the_mark_that_has_no_effect(string source, string expected) {
+    var result = await ApplyAsync(Preamble(source), "ROXY0125", new ParallelMarkCodeFix(), "Roxy.RemoveParallel");
+    Assert.Equal(Preamble(expected), result);
+    await AssertCleanAsync(result!);
+  }
+
+  [Fact]
+  public async Task Fix_all_removes_every_mark_that_has_no_effect_and_keeps_the_ones_on_systems() {
+    const string SYSTEM =
+      "[System]\n[Parallel]\npublic readonly partial struct S : ISystem { public void Execute(ref Position p) { } }\n";
+    var source = Preamble(SYSTEM + "[Parallel]\npublic struct First { }\n[Parallel]\npublic struct Second { }");
+    var expected = Preamble(SYSTEM + "public struct First { }\npublic struct Second { }");
+    var result = await CodeFixHarness.FixAllAsync(source, "ROXY0125", new ParallelMarkCodeFix(),
+      "Roxy.RemoveParallel", TestContext.Current.CancellationToken);
+    Assert.Equal(expected, result);
+    await AssertCleanAsync(result);
+  }
+
   private static string Preamble(string source)
     => "using Roxy.Entities;\n[Component] public struct Position : IComponent { public float X; }\n" + source +
        "\n";
