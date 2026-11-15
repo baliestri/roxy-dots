@@ -2,12 +2,16 @@
 // See the LICENSE file in the repository root for full license text.
 
 using Roxy.Entities.Access;
+using Roxy.Entities.Dispatch;
 using Roxy.Entities.Queries;
 
 namespace Roxy.Entities;
 
 /// <summary>A prepared selection and its permissions, owned by its World.</summary>
 public sealed class PreparedQuery {
+  // What a parallel traversal of this prepared query reuses from one run to the next. It holds nothing until
+  // the first one.
+  private readonly ChunkDispatch _dispatch = new();
   private readonly World _owner;
   private readonly QueryPlan _plan;
 
@@ -34,12 +38,12 @@ public sealed class PreparedQuery {
 
   public QueryReadScope Read() {
     var token = _owner.AcquireQuery(_plan, AccessKind.Read);
-    return new QueryReadScope(_owner, _plan, token, Remember());
+    return new QueryReadScope(_owner, _plan, token, Remember(), _dispatch);
   }
 
   public QueryWriteScope Write() {
     var token = _owner.AcquireQuery(_plan, AccessKind.Write);
-    return new QueryWriteScope(_owner, _plan, token, Remember());
+    return new QueryWriteScope(_owner, _plan, token, Remember(), _dispatch);
   }
 
   // Called once access is held. The traversal that begins now filters against the previous one, and from here on

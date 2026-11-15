@@ -18,7 +18,9 @@ public sealed class WorkerPool : IDisposable {
   [ThreadStatic]
   private static bool _isWorkerThread;
 
-  private readonly ManualResetEventSlim _finished = new(false);
+  // A plain monitor, not an event: waiting on it allocates nothing, the first time included, and a run that
+  // allocates nothing is part of the contract.
+  private readonly object _finished = new();
   private readonly Thread[] _threads;
   private readonly SemaphoreSlim[] _wake;
   private int _disposed;
@@ -84,7 +86,6 @@ public sealed class WorkerPool : IDisposable {
     foreach (var wake in _wake) wake.Release();
     foreach (var thread in _threads) thread.Join();
     foreach (var wake in _wake) wake.Dispose();
-    _finished.Dispose();
   }
 
   /// <summary>
@@ -102,8 +103,10 @@ public sealed class WorkerPool : IDisposable {
 
     Volatile.Write(ref _ownerThread, Environment.CurrentManagedThreadId);
     _work = work;
-    _finished.Reset();
-    Volatile.Write(ref _pending, Workers);
+    lock (_finished) {
+      _pending = Workers;
+    }
+
     foreach (var wake in _wake) wake.Release();
 
     ExceptionDispatchInfo? fault;
@@ -112,7 +115,10 @@ public sealed class WorkerPool : IDisposable {
     }
     finally {
       // The workers hold references into the caller's work, so nothing continues before they are done.
-      _finished.Wait();
+      lock (_finished) {
+        while (_pending != 0) Monitor.Wait(_finished);
+      }
+
       fault = _fault;
       _fault = null;
       _work = null;
@@ -142,8 +148,10 @@ public sealed class WorkerPool : IDisposable {
         Interlocked.CompareExchange(ref _fault, ExceptionDispatchInfo.Capture(exception), null);
       }
       finally {
-        if (Interlocked.Decrement(ref _pending) == 0) {
-          _finished.Set();
+        lock (_finished) {
+          if (--_pending == 0) {
+            Monitor.Pulse(_finished);
+          }
         }
       }
     }
