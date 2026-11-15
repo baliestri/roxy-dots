@@ -36,4 +36,7 @@ internal sealed record SystemModel(
 
   /// <summary>Fully qualified systems this one declares that it runs after, sorted and without repetition.</summary>
   public EquatableArray<string> RunAfter { get; init; }
+
+  /// <summary>True when the system declares that its chunks may run at the same time on several threads.</summary>
+  public bool Parallel { get; init; }
 }

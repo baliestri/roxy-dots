@@ -264,6 +264,7 @@ internal static class SystemClassifier {
       Changed = filters.Changed,
       RunBefore = filters.RunBefore,
       RunAfter = filters.RunAfter,
+      Parallel = KnownTypes.HasAttribute(type, KnownTypes.PARALLEL_ATTRIBUTE),
       // An optional component is no term of the selection, so on its own it asks for no row check.
       RowFilter = filters.HasEnableable || parameters.Any(static parameter
         => parameter is { Enableable: true, Kind: ParameterKind.ReadColumn or ParameterKind.WriteColumn })
