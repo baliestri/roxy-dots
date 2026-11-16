@@ -12,6 +12,7 @@ and where it is going; these pages describe how each part behaves today.
 | [Resources](Resources.md) | One value per type owned by a World, outside its entities |
 | [Systems and modules](Systems-and-Modules.md) | Generated system runners and generated registration |
 | [Schedules](Schedules.md) | Running systems in ordered groups, with declared order and commands played back per group |
+| [Parallel systems](Parallel-Systems.md) | A worker pool, systems whose chunks run on several threads, and what they must not share |
 | [Diagnostics](Diagnostics.md) | The `ROXY` errors, warnings, and automatic fixes, with a page per rule |
 | [Memory and observability](Memory-and-Observability.md) | Chunk layout, allocation guarantees, statistics |
 | [Benchmarks](Benchmarks.md) | What is measured and how to run it |

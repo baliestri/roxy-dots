@@ -40,6 +40,8 @@ A complete program that combines a query with a command buffer is on the
 - A query scope is an ordinary access acquisition: `Read()` is shared, `Write()` is exclusive, and both block
   structural changes. Spans and `Entities` belong to the current chunk of an active scope; never keep them
   after the scope ends.
+- A scope can also hand its chunks to several threads with `ForEachParallel`, when the runtime was lent a
+  worker pool; see [parallel systems](Parallel-Systems.md#by-hand).
 
 ## Column handles
 

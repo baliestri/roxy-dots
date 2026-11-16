@@ -150,6 +150,8 @@ public readonly partial struct CensusSystem : ISystem
   rule: `CS0315`, saying the system cannot be used as the type parameter of `Add` because there is no conversion
   to `ISchedulable<T>`. Such a system still works outside a schedule, with its runner called by hand.
 - A query written by hand is not a system and cannot be added.
+- A [parallel system](Parallel-Systems.md) is added like any other. Its chunks run on several threads, but the
+  systems of a group still run one after another: the next one starts when it finished.
 
 ## Order
 

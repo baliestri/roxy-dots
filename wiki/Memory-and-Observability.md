@@ -17,6 +17,15 @@
   managed memory. [Change filters](Queries.md#change-filters) compare them. Borrowing a write span stores one
   version per chunk and column, never one per row, and a traversal without a change filter compares nothing.
 
+## Parallel traversal
+
+- A [worker pool](Parallel-Systems.md#the-worker-pool) is managed memory and operating system threads the
+  application owns. A World holds a reference to it and nothing more.
+- Each prepared query keeps a list of the chunks its last parallel traversal selected: one managed array, empty
+  until the first parallel traversal, grown when a traversal selects more chunks than any before it, and
+  cleared after each one. Each parallel runner also keeps one object with its copies of the system, the inputs,
+  and the resources.
+
 ## Resources
 
 - Each [resource](Resources.md) is one native allocation of its own, aligned to 64 bytes and owned by the
@@ -36,6 +45,8 @@ Tests measure zero managed allocation, after warm-up, for:
   traversals with a change filter and with row checks for components that can be disabled;
 - generated system runners, with and without resources, with optional components, with a change filter, and
   over components that can be disabled;
+- parallel traversal of a query and parallel system runners, with and without workers, measured on the calling
+  thread; what the worker threads allocate is not measured;
 - reading and writing a resource through a scope;
 - reading and setting whether a component is enabled through a scope;
 - recording into reserved command buffer capacity, including creations, commands on deferred entities, and

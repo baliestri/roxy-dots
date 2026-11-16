@@ -26,6 +26,8 @@ An ECS foundation, usable end to end:
 - **Schedules.** Systems in ordered groups that the application runs with one call, when it wants; each group
   plays back the commands its systems recorded. A system can declare which systems it runs before and after,
   and the schedule orders each group accordingly.
+- **Parallel systems.** A system can declare that its chunks may run at the same time, on threads the
+  application lends to the runtime. The run still ends when the call returns.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
@@ -39,7 +41,8 @@ ownership, and predictability come before performance, and performance before co
 
 Not built yet, roughly in the direction of travel:
 
-- jobs and parallel execution;
+- recording commands from parallel systems, and running different systems of a group at the same time;
+- a public job API for parallel work that is not a system;
 - native collections and allocators as public libraries;
 - serialization and snapshots;
 - more platforms, such as ARM64.
@@ -116,6 +119,7 @@ The [wiki](wiki/Home.md) is the reference:
 - [Resources](wiki/Resources.md)
 - [Systems and modules](wiki/Systems-and-Modules.md)
 - [Schedules](wiki/Schedules.md)
+- [Parallel systems](wiki/Parallel-Systems.md)
 - [Diagnostics](wiki/Diagnostics.md)
 - [Memory and observability](wiki/Memory-and-Observability.md)
 - [Benchmarks](wiki/Benchmarks.md)

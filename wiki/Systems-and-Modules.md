@@ -120,6 +120,8 @@ public readonly partial struct RegenerationSystem : ISystem
 - `[RunBefore<T>]` and `[RunAfter<T>]` declare where the system runs among the others of its group in a
   [schedule](Schedules.md#order). They take no part in the selection and mean nothing to a runner called by
   hand.
+- `[Parallel]` declares that the chunks of the system may run at the same time on several threads. It changes
+  what the system may declare and how its runner works; see [parallel systems](Parallel-Systems.md).
 - Readonly is shallow, and `in` does not prevent writes through pointers. The generator infers column access;
   it does not prove the absence of other effects.
 

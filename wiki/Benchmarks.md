@@ -23,6 +23,10 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   so its cost shows as the difference of those scenarios from a run made before it existed.
 - **Schedules.** The same three systems run through a schedule and by calling their runners by hand. The
   difference is what a schedule adds per system.
+- **Parallel runners.** The same work as the plain runner through a [parallel](Parallel-Systems.md) one, at
+  several sizes: the plain runner as the reference, the parallel runner without workers, which shows what it
+  costs on the calling thread alone, and the parallel runner with one worker per remaining logical processor.
+  The work per row is light and bound by memory, so this is close to the least a parallel system gains.
 - **Random lookup** through a write scope, against sequential traversal.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
@@ -34,7 +38,8 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - Each scenario validates a checksum or a final state and exits nonzero on divergence. The sequential variants
   must agree before any of them is timed.
 - Only the body is timed; setup, reset, checksums, and statistics snapshots stay outside the interval.
-- Quick mode uses 1,025 entities and two samples. The full mode includes chunk-capacity boundaries and one
+- Managed bytes are counted on the calling thread only, so they do not include what worker threads allocate.
+- Quick mode uses 1,025 entities and two samples, and 100,000 entities for the parallel runners. The full mode includes chunk-capacity boundaries and one
   million entities, with seven samples after three warm-ups.
 - The project disables tiered compilation so the fixed warm-ups time optimized code. Dynamic PGO is therefore
   not reflected.
