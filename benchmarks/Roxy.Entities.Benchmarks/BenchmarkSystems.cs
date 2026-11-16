@@ -18,6 +18,17 @@ internal static partial class BenchmarkSystems {
   }
 
   /// <summary>
+  ///   The same work as <see cref="MoveSystem" /> with the chunks spread over the workers of the runtime. Without
+  ///   workers it measures what the parallel runner costs when it runs on the calling thread alone.
+  /// </summary>
+  [System]
+  [Parallel]
+  internal readonly partial struct MoveParallelSystem : ISystem {
+    public void Execute(ref Position position, in Velocity velocity)
+      => position.Value += velocity.Value;
+  }
+
+  /// <summary>
   ///   The same work as <see cref="MoveSystem" /> over a column that can be disabled, so its runner asks for every
   ///   row whether it is selected. With every row enabled the results are identical.
   /// </summary>

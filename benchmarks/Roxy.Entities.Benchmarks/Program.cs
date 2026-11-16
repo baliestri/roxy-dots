@@ -20,6 +20,7 @@ internal static class Program {
       StorageBenchmarks.Run(quick);
       CommandBenchmarks.Run(quick);
       ScheduleBenchmarks.Run(quick);
+      ParallelBenchmarks.Run(quick);
       Console.WriteLine("All benchmark checksums and final states matched.");
       return 0;
     }

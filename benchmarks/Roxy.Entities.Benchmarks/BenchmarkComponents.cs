@@ -15,13 +15,15 @@ internal static class BenchmarkComponents {
   /// <summary>Entities per chunk for the Position + Velocity archetype, derived from the public layout rules.</summary>
   internal static int PositionVelocityCapacity { get; } = ComputeCapacity();
 
-  internal static Runtime CreateRuntime()
-    => new RuntimeBuilder()
+  /// <summary>A runtime with the benchmark components, lent <paramref name="workers" /> when a pool is given.</summary>
+  internal static Runtime CreateRuntime(WorkerPool? workers = null) {
+    var builder = new RuntimeBuilder()
       .RegisterComponent<Position>(nameof(Position))
       .RegisterComponent<Velocity>(nameof(Velocity))
       .RegisterComponent<Health>(nameof(Health))
-      .RegisterComponent<Drive>(nameof(Drive))
-      .Build();
+      .RegisterComponent<Drive>(nameof(Drive));
+    return (workers is null ? builder : builder.UseWorkers(workers)).Build();
+  }
 
   private static int ComputeCapacity() {
     var capacity = 0;
