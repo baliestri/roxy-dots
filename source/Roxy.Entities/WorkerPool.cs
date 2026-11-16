@@ -89,13 +89,15 @@ public sealed class WorkerPool : IDisposable {
   }
 
   /// <summary>
-  ///   Runs <paramref name="work" /> on the calling thread and on every worker, and returns when all of them
-  ///   finished. Returns false, without waiting and without running anything, when the pool cannot take the
-  ///   work: it has no workers, it was disposed, it is busy, or the caller is itself a worker thread. The caller
-  ///   then does the work alone.
+  ///   Runs <paramref name="work" /> on the calling thread and on up to <paramref name="workers" /> workers, and
+  ///   returns when all of them finished. Waking a thread has a cost, so the caller asks only for the workers
+  ///   the work can keep busy; the others stay asleep. Returns false, without waiting and without running
+  ///   anything, when the pool cannot take the work: no worker was asked for, it has none, it was disposed, it is
+  ///   busy, or the caller is itself a worker thread. The caller then does the work alone.
   /// </summary>
-  internal bool TryRun(IPoolWork work) {
-    if (Workers == 0 ||
+  internal bool TryRun(IPoolWork work, int workers = int.MaxValue) {
+    var woken = Math.Min(workers, Workers);
+    if (woken <= 0 ||
         _isWorkerThread ||
         Interlocked.CompareExchange(ref _owner, TAKEN, FREE) != FREE) {
       return false;
@@ -104,10 +106,10 @@ public sealed class WorkerPool : IDisposable {
     Volatile.Write(ref _ownerThread, Environment.CurrentManagedThreadId);
     _work = work;
     lock (_finished) {
-      _pending = Workers;
+      _pending = woken;
     }
 
-    foreach (var wake in _wake) wake.Release();
+    for (var index = 0; index < woken; index++) _wake[index].Release();
 
     ExceptionDispatchInfo? fault;
     try {

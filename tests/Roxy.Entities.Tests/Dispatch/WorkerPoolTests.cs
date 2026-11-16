@@ -68,6 +68,47 @@ public sealed class WorkerPoolTests {
       => name is not null && name.StartsWith("Roxy worker ", StringComparison.Ordinal)));
   }
 
+  [Theory]
+  [InlineData(1)]
+  [InlineData(2)]
+  public void Only_as_many_workers_as_asked_for_take_part(int asked) {
+    using var pool = new WorkerPool(WORKERS);
+    using var together = new Barrier(asked + 1);
+    var threads = new ConcurrentDictionary<int, bool>();
+    var runs = 0;
+
+    Assert.True(pool.TryRun(new Callback(() =>
+    {
+      together.SignalAndWait(Limit);
+      threads[Environment.CurrentManagedThreadId] = true;
+      Interlocked.Increment(ref runs);
+    }), asked));
+
+    Assert.Equal(asked + 1, runs);
+    Assert.Equal(asked + 1, threads.Count);
+    // The workers that were left alone are still there for the next piece of work.
+    AssertAllTakePart(pool);
+  }
+
+  [Fact]
+  public void Asking_for_more_workers_than_the_pool_has_uses_all_of_them() {
+    using var pool = new WorkerPool(WORKERS);
+    var runs = 0;
+    Assert.True(pool.TryRun(new Callback(() => Interlocked.Increment(ref runs)), WORKERS + 5));
+    Assert.Equal(WORKERS + 1, runs);
+  }
+
+  [Theory]
+  [InlineData(0)]
+  [InlineData(-1)]
+  public void Asking_for_no_worker_is_not_work_for_the_pool(int asked) {
+    using var pool = new WorkerPool(WORKERS);
+    var runs = 0;
+    Assert.False(pool.TryRun(new Callback(() => runs++), asked));
+    Assert.Equal(0, runs);
+    AssertAllTakePart(pool);
+  }
+
   [Fact]
   public void The_pool_serves_one_piece_of_work_after_another() {
     using var pool = new WorkerPool(WORKERS);

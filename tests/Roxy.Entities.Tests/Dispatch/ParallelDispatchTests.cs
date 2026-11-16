@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Diagnostics.CodeAnalysis;
+using Roxy.Entities.Dispatch;
 using Roxy.Entities.Tests.Fixtures;
 using static Roxy.Entities.Tests.Dispatch.DispatchFixtures;
 
@@ -106,6 +107,46 @@ public sealed class ParallelDispatchTests {
 
     Assert.Equal(1, threads.Chunks);
     Assert.Equal([Environment.CurrentManagedThreadId], threads.Threads);
+  }
+
+  [Fact]
+  public void Too_few_chunks_for_a_second_thread_run_on_the_calling_thread() {
+    using var pool = new WorkerPool(WORKERS);
+    using var world = CreateDispatchRuntime(pool).CreateWorld();
+    // Grow the World until it has one chunk less than two threads are worth waking for.
+    var wanted = 2 * ChunkDispatch.CHUNKS_PER_THREAD - 1;
+    while (ChunksOf(world) < wanted) CreateHealthy(world, 50);
+    Assert.Equal(wanted, ChunksOf(world));
+    var query = world.Query().Write<Health>().Prepare();
+    var threads = new ThreadRecorder();
+
+    using (var scope = query.Write()) {
+      scope.ForEachParallel(threads);
+    }
+
+    Assert.Equal(wanted, threads.Chunks);
+    Assert.Equal([Environment.CurrentManagedThreadId], threads.Threads);
+  }
+
+  [Fact]
+  public void No_more_threads_take_part_than_the_chunks_are_worth() {
+    using var pool = new WorkerPool(32);
+    using var world = CreateDispatchRuntime(pool).CreateWorld();
+    CreateHealthy(world, MANY);
+    var chunks = ChunksOf(world);
+    var worth = chunks / ChunkDispatch.CHUNKS_PER_THREAD;
+    // Far more workers than this many chunks can keep busy.
+    Assert.InRange(worth, 2, 16);
+    var query = world.Query().Write<Health>().Prepare();
+    var threads = new ThreadRecorder();
+
+    for (var round = 0; round < 20; round++) {
+      using var scope = query.Write();
+      scope.ForEachParallel(threads);
+    }
+
+    Assert.Equal(20 * chunks, threads.Chunks);
+    Assert.InRange(threads.Threads.Length, 1, worth);
   }
 
   [Fact]

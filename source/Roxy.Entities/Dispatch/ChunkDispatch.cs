@@ -14,6 +14,13 @@ namespace Roxy.Entities.Dispatch;
 ///   before it, so a warmed-up traversal allocates nothing.
 /// </summary>
 internal sealed class ChunkDispatch : IPoolWork {
+  /// <summary>
+  ///   How many chunks a traversal must have for each thread that takes part. Waking a thread costs about as
+  ///   much as a few chunks of light work, so with fewer chunks than this per thread the threads would cost more
+  ///   than they save.
+  /// </summary>
+  internal const int CHUNKS_PER_THREAD = 8;
+
   private readonly Lock _faultGate = new();
   private bool _active;
   private int _count;
@@ -74,11 +81,12 @@ internal sealed class ChunkDispatch : IPoolWork {
       _write = write;
       _next = 0;
       _stopped = false;
-      // One chunk gains nothing from other threads. Without a pool, or with one that cannot take the work, the
-      // caller does all of it through the same loop.
-      if (_count < 2 ||
+      // A thread is only woken for a share of the chunks that is worth it; the caller is one of the threads.
+      // Without a pool, or with one that cannot take the work, the caller does all of it through the same loop.
+      var threads = _count / CHUNKS_PER_THREAD;
+      if (threads < 2 ||
           owner.Workers is not { } workers ||
-          !workers.TryRun(this)) {
+          !workers.TryRun(this, threads - 1)) {
         ((IPoolWork)this).Run();
       }
 
