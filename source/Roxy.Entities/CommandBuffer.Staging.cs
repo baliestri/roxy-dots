@@ -1,0 +1,58 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
+// See the LICENSE file in the repository root for full license text.
+
+using Roxy.Entities.Commands;
+
+namespace Roxy.Entities;
+
+public sealed partial class CommandBuffer {
+  private const string PARALLEL_DEFERRED =
+    "The deferred entity was created in a parallel run and can only be used by the Execute call that created it.";
+
+  // A staging buffer belongs to one thread of a parallel run. It is recorded into while other threads record into
+  // theirs, so it never writes anything of the World; what it holds is appended to the buffer of the run later.
+  private readonly bool _staging;
+
+  // Creations before this position belong to an earlier chunk of the run and are no longer valid targets.
+  private int _segmentCreated;
+
+  /// <summary>The current position of the recording.</summary>
+  internal CommandMark Mark()
+    => new(Storage.Count, Storage.PayloadBytes, _deferredCount);
+
+  /// <summary>
+  ///   Starts the part of a staging buffer one chunk records into. Creations recorded before it stop being valid
+  ///   targets, so what the chunk records refers to nothing outside it.
+  /// </summary>
+  internal CommandMark BeginSegment() {
+    _segmentCreated = _deferredCount;
+    return Mark();
+  }
+
+  /// <summary>What was recorded since <paramref name="mark" />.</summary>
+  internal CommandSegment Since(CommandMark mark)
+    => new(mark.Records, Storage.Count - mark.Records, mark.Payload, Storage.PayloadBytes - mark.Payload,
+      mark.Created, _deferredCount - mark.Created);
+
+  /// <summary>
+  ///   Appends what another buffer of the same World recorded in <paramref name="segment" />, as if it had been
+  ///   recorded here, in the same order. Creations are renumbered to continue the ones of this buffer. The World
+  ///   counts the commands now, once. A failure appends nothing.
+  /// </summary>
+  internal void Append(CommandBuffer source, CommandSegment segment) {
+    RequireRecording(State);
+    if (!ReferenceEquals(source._owner, _owner)) {
+      throw new ArgumentException("The commands were recorded for another World.", nameof(source));
+    }
+
+    if (segment.RecordCount == 0) {
+      return;
+    }
+
+    // Reserved before anything is appended, so a failure here appends nothing.
+    ReserveCreated(checked(_deferredCount + segment.CreatedCount));
+    Storage.AppendRange(source.Storage, segment, _deferredCount - segment.Created);
+    _deferredCount += segment.CreatedCount;
+    _owner.OnCommandsRecorded(segment.RecordCount);
+  }
+}

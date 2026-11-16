@@ -10,7 +10,7 @@ namespace Roxy.Entities.Tests.Dispatch;
 internal static class DispatchFixtures {
   internal const int WORKERS = 3;
   internal const int MANY = 20_000;
-  private readonly static TimeSpan Limit = TimeSpan.FromSeconds(30);
+  internal readonly static TimeSpan Limit = TimeSpan.FromSeconds(30);
 
   internal static Runtime CreateDispatchRuntime(WorkerPool? pool) {
     var builder = new RuntimeBuilder()

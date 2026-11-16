@@ -22,6 +22,15 @@ public sealed partial class World {
     return new CommandBuffer(this, storage);
   }
 
+  /// <summary>
+  ///   Creates a buffer one thread of a parallel run records into. It has no failpoints and writes nothing of
+  ///   this World while it records, so several can be recorded into at the same time.
+  /// </summary>
+  internal CommandBuffer CreateStagingBuffer() {
+    EnsureAlive();
+    return new CommandBuffer(this, new CommandStorage(), true);
+  }
+
   internal AccessToken AcquireStructural() {
     EnsureAlive();
     return _access.Acquire(AccessKind.Structural);
@@ -54,6 +63,12 @@ public sealed partial class World {
 
   internal void OnCommandRecorded()
     => RecordedCommandCount = RecordedCommandCount == long.MaxValue ? long.MaxValue : RecordedCommandCount + 1;
+
+  /// <summary>Counts commands that reached a buffer of this World all at once, appended from a staging buffer.</summary>
+  internal void OnCommandsRecorded(int count)
+    => RecordedCommandCount = long.MaxValue - RecordedCommandCount < count
+      ? long.MaxValue
+      : RecordedCommandCount + count;
 
   internal void OnCommandExecuted()
     => ExecutedCommandCount = ExecutedCommandCount == long.MaxValue ? long.MaxValue : ExecutedCommandCount + 1;

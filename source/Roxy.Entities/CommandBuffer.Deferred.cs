@@ -35,6 +35,10 @@ public sealed partial class CommandBuffer {
       return entity;
     }
 
+    if (deferred.Owner is { _staging: true }) {
+      throw new InvalidOperationException(PARALLEL_DEFERRED);
+    }
+
     if (!BelongsToRecording(deferred)) {
       throw new InvalidOperationException(
         "The deferred entity does not belong to the current recording of this command buffer.");
@@ -47,7 +51,8 @@ public sealed partial class CommandBuffer {
 
   /// <summary>Like <see cref="Resolve" />, returning false instead of failing.</summary>
   public bool TryResolve(DeferredEntity deferred, out Entity entity) {
-    entity = BelongsToRecording(deferred) ? _created[deferred.Index] : default;
+    // A staging buffer is never played back, so nothing it issued is ever created under that name.
+    entity = !_staging && BelongsToRecording(deferred) ? _created[deferred.Index] : default;
     return entity != default;
   }
 

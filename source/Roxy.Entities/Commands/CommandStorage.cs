@@ -53,6 +53,42 @@ internal sealed class CommandStorage {
     TotalRecorded = SaturatingIncrement(TotalRecorded);
   }
 
+  /// <summary>
+  ///   Appends a run of records of another storage with their payload, as if they had been recorded here in the
+  ///   same order. Positions of creations are shifted by <paramref name="createdShift" />, and every record must
+  ///   target a creation inside the run, because nothing outside it comes along. Lengths are published last, so a
+  ///   failure appends nothing.
+  /// </summary>
+  internal void AppendRange(CommandStorage source, CommandSegment segment, int createdShift) {
+    if (ReferenceEquals(source, this)) {
+      throw new ArgumentException("A command storage cannot append its own records.", nameof(source));
+    }
+
+    var count = checked(Count + segment.RecordCount);
+    var payloadBytes = checked(PayloadBytes + segment.PayloadBytes);
+    Reserve(count, payloadBytes);
+    source._payload.AsSpan(segment.Payload, segment.PayloadBytes).CopyTo(_payload.AsSpan(PayloadBytes));
+    var payloadShift = PayloadBytes - segment.Payload;
+    for (var index = 0; index < segment.RecordCount; index++) {
+      var record = source._records[segment.Records + index];
+      if (record.Deferred != 0 &&
+          (record.Deferred <= segment.Created || record.Deferred > segment.Created + segment.CreatedCount)) {
+        throw new InvalidOperationException("A recorded command targets a creation outside its segment.");
+      }
+
+      _records[Count + index] = record with {
+        PayloadOffset = record.PayloadOffset + payloadShift,
+        Deferred = record.Deferred == 0 ? 0 : record.Deferred + createdShift
+      };
+    }
+
+    PayloadBytes = payloadBytes;
+    Count = count;
+    TotalRecorded = long.MaxValue - TotalRecorded < segment.RecordCount
+      ? long.MaxValue
+      : TotalRecorded + segment.RecordCount;
+  }
+
   internal CommandRecord GetRecord(int index) {
     ArgumentOutOfRangeException.ThrowIfNegative(index);
     ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);

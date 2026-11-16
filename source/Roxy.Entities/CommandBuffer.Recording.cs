@@ -74,11 +74,20 @@ public sealed partial class CommandBuffer {
     }
 
     if (!ReferenceEquals(deferred.Owner, this)) {
-      throw new ArgumentException("Deferred entity belongs to another command buffer.", nameof(deferred));
+      throw deferred.Owner._staging
+        ? new InvalidOperationException(PARALLEL_DEFERRED)
+        : new ArgumentException("Deferred entity belongs to another command buffer.", nameof(deferred));
     }
 
     if (!BelongsToRecording(deferred)) {
-      throw new InvalidOperationException("Deferred entity belongs to an earlier recording of this command buffer.");
+      throw new InvalidOperationException(_staging
+        ? PARALLEL_DEFERRED
+        : "Deferred entity belongs to an earlier recording of this command buffer.");
+    }
+
+    // In a parallel run, a creation of an earlier chunk is left behind when its commands are handed over.
+    if (deferred.Index < _segmentCreated) {
+      throw new InvalidOperationException(PARALLEL_DEFERRED);
     }
 
     return (default, deferred.Index + 1);
@@ -108,6 +117,10 @@ public sealed partial class CommandBuffer {
 
   private void Append(in CommandRecord record, ReadOnlySpan<byte> payload) {
     Storage.Append(in record, payload);
-    _owner.OnCommandRecorded();
+    // A staging buffer is recorded into by one thread while others record into theirs; the World counts its
+    // commands when they are appended to the buffer of the run.
+    if (!_staging) {
+      _owner.OnCommandRecorded();
+    }
   }
 }

@@ -12,8 +12,9 @@ namespace Roxy.Entities;
 public sealed partial class CommandBuffer : IDisposable {
   private readonly World _owner;
 
-  internal CommandBuffer(World owner, CommandStorage storage) {
+  internal CommandBuffer(World owner, CommandStorage storage, bool staging = false) {
     _owner = owner;
+    _staging = staging;
     Storage = storage;
     ReserveCreated(0);
   }
@@ -48,6 +49,7 @@ public sealed partial class CommandBuffer : IDisposable {
     RequireNotPlaying(State);
     Storage.Reset();
     ResetCreated();
+    _segmentCreated = 0;
     LastResult = null;
     State = CommandBufferState.Recording;
   }
