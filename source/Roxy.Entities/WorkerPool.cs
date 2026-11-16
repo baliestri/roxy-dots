@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using Roxy.Entities.Dispatch;
 
@@ -14,6 +15,10 @@ namespace Roxy.Entities;
 public sealed class WorkerPool : IDisposable {
   private const int FREE = 0;
   private const int TAKEN = 1;
+  private const int SPIN_ITERATIONS = 32;
+
+  // A tenth of a millisecond.
+  private readonly static long SpinTicks = Stopwatch.Frequency / 10_000;
 
   [ThreadStatic]
   private static bool _isWorkerThread;
@@ -117,6 +122,11 @@ public sealed class WorkerPool : IDisposable {
     }
     finally {
       // The workers hold references into the caller's work, so nothing continues before they are done.
+      var deadline = Stopwatch.GetTimestamp() + SpinTicks;
+      while (Volatile.Read(ref _pending) != 0 &&
+             Stopwatch.GetTimestamp() < deadline)
+        Thread.SpinWait(SPIN_ITERATIONS);
+
       lock (_finished) {
         while (_pending != 0) Monitor.Wait(_finished);
       }
@@ -133,11 +143,30 @@ public sealed class WorkerPool : IDisposable {
     return true;
   }
 
+  // Waking a blocked thread costs far more than a short spin, and work tends to come in bursts: the systems of
+  // a frame run one after another. So a worker that just finished looks for more work for a moment before it
+  // blocks, and blocks for as long as it takes once that moment passed.
+  private static void Await(SemaphoreSlim wake) {
+    if (wake.Wait(0)) {
+      return;
+    }
+
+    var deadline = Stopwatch.GetTimestamp() + SpinTicks;
+    while (Stopwatch.GetTimestamp() < deadline) {
+      Thread.SpinWait(SPIN_ITERATIONS);
+      if (wake.Wait(0)) {
+        return;
+      }
+    }
+
+    wake.Wait();
+  }
+
   private void Serve(object? state) {
     _isWorkerThread = true;
     var wake = _wake[(int)state!];
     while (true) {
-      wake.Wait();
+      Await(wake);
       if (_stopping) {
         return;
       }

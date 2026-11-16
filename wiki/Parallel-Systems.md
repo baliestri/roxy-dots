@@ -116,7 +116,12 @@ public sealed class Total : IReadChunkWork
 - `Dispose()` waits for the work in progress, ends the threads, and waits for them. It can be repeated. A
   disposed pool is not an error for whoever still holds it: parallel systems go on running, on the calling
   thread. Disposing a pool from inside the work it is running throws `InvalidOperationException`.
-- Idle workers are blocked, not spinning, so a pool costs nothing between runs.
+- Idle workers are blocked and cost nothing. Waking a blocked thread is slow, though, and work comes in bursts,
+  so a worker that just finished spins for at most a tenth of a millisecond looking for more work before it
+  blocks, and the calling thread spins as briefly before it waits for the others.
+- Leave processors free for the rest of the application: a pool with one worker per logical processor has the
+  workers competing with everything else, and in a virtual machine with the host as well. A run then waits for
+  the slowest thread and can end up slower than on one thread.
 - A pool does one piece of work at a time. If two Worlds ask at the same moment from different threads, the
   second one does its work alone instead of waiting, and so does work started from a worker thread.
 
