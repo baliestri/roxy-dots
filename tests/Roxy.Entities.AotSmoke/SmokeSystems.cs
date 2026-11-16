@@ -141,6 +141,39 @@ internal static partial class SmokeSystems {
     }
   }
 
+  /// <summary>Moves every entity that has a velocity, with the chunks spread over the workers of the runtime.</summary>
+  [System]
+  [Parallel]
+  internal readonly partial struct GlideSystem(float scale) : ISystem {
+    public void Execute(ref Position position, in Velocity velocity, [Resource] in Drift drift)
+      => position.Value += velocity.Value * scale + drift.Value;
+  }
+
+  /// <summary>What a system that only reads leaves behind. Every thread adds to it, so it only adds atomically.</summary>
+  internal sealed class Audit {
+    private long _rows;
+    private long _total;
+
+    internal long Rows => Interlocked.Read(ref _rows);
+    internal long Total => Interlocked.Read(ref _total);
+
+    internal void Add(float value) {
+      Interlocked.Increment(ref _rows);
+      Interlocked.Add(ref _total, (long)value);
+    }
+  }
+
+  /// <summary>Reads every position on several threads at once, after the glide of the same group.</summary>
+  [System]
+  [Parallel]
+  [RunAfter<GlideSystem>]
+  [SuppressMessage("Roxy.Entities", "ROXY0124:Parallel system shares a reference",
+    Justification = "The audit is shared on purpose and only adds atomically.")]
+  internal readonly partial struct AuditSystem(Audit audit) : ISystem {
+    public void Execute(in Position position)
+      => audit.Add(position.Value.X);
+  }
+
   /// <summary>Counts the entities that have a position; it has no column and only writes a resource.</summary>
   [System]
   [WithAll<Position>]
