@@ -131,4 +131,4 @@ See [CONTRIBUTING](CONTRIBUTING.md) for how to build, validate, and submit chang
 
 ## License
 
-Roxy DOTS is released under the [zlib license](LICENSE.md).
+Roxy DOTS is released under the [zlib/libpng License](LICENSE.md).

@@ -1,7 +1,7 @@
-root = true
 # EditorConfig is awesome: https://EditorConfig.org
 
 # top-most EditorConfig file
+root = true
 
 [*]
 charset = utf-8
@@ -16,7 +16,7 @@ max_line_length = 120
 #### .NET Coding Conventions ####
 
 # Organize using
-file_header_template = Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under zlib license.\nSee the LICENSE file in the repository root for full license text.
+file_header_template = Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.\nSee the LICENSE file in the repository root for full license text.
 dotnet_separate_import_directive_groups = false
 dotnet_sort_system_directives_first = true
 

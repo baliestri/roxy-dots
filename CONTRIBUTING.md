@@ -129,4 +129,4 @@ which IDE or command-line tool loaded it.
 
 ## License
 
-By contributing, you agree that your contributions are licensed under the [zlib license](LICENSE.md).
+By contributing, you agree that your contributions are licensed under the [zlib/libpng License](LICENSE.md).
