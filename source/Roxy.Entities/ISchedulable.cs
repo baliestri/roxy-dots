@@ -23,4 +23,13 @@ public interface ISchedulable<TSelf>
   /// </summary>
   virtual static void DeclareOrder(ScheduleOrder order) {
   }
+
+  /// <summary>
+  ///   Declares what this system reads and writes, which decides whether it may run at the same time as other
+  ///   systems of a group that runs concurrently. A schedule asks once per system type while it is built, and only
+  ///   for such groups. The default declares unknown access, so the system runs on its own. The generator
+  ///   implements it from the parameters of <c>Execute</c>.
+  /// </summary>
+  virtual static void DeclareAccess(ScheduleAccess access)
+    => access.Unknown();
 }

@@ -8,9 +8,13 @@ namespace Roxy.Entities.Scheduling;
 ///   before any system is prepared, so a schedule whose order cannot be satisfied prepares nothing.
 /// </summary>
 internal static class ScheduleSorter {
+  /// <summary>
+  ///   Sorts every group. <paramref name="declared" /> receives the order each system type declared, which batching
+  ///   uses too, so a type is asked once per build.
+  /// </summary>
   internal static List<(string Name, List<ScheduleEntry> Entries)> Sort(
-    IReadOnlyList<(string Name, List<ScheduleEntry> Entries)> groups) {
-    var declared = Declare(groups);
+    IReadOnlyList<(string Name, List<ScheduleEntry> Entries)> groups, out Dictionary<Type, ScheduleOrder> declared) {
+    declared = Declare(groups);
     RejectSelfConstraints(groups, declared);
     RejectContradictedGroups(groups, declared);
     var sorted = new List<(string Name, List<ScheduleEntry> Entries)>(groups.Count);
