@@ -48,7 +48,7 @@ public sealed partial class World {
     var column = chunk.Archetype.Layout.GetColumn(component.Id);
     if (requiredKind == AccessKind.Write) {
       // Handing out a mutable reference counts as a change, whether or not anything is assigned through it.
-      chunk.Stamp(column, ChangeVersion);
+      chunk.Stamp(column, token.Version);
     }
 
     return chunk.AddressOf(column, row);

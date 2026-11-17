@@ -44,7 +44,7 @@ internal sealed class AccessCoordinator {
       ChangeVersion++;
     }
 
-    return new AccessToken(index, lease.Generation);
+    return new AccessToken(index, lease.Generation) { Version = ChangeVersion };
   }
 
   internal void EnsureActive(AccessToken token, AccessKind requiredKind) {

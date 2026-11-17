@@ -38,20 +38,20 @@ public sealed class PreparedQuery {
 
   public QueryReadScope Read() {
     var token = _owner.AcquireQuery(_plan, AccessKind.Read);
-    return new QueryReadScope(_owner, _plan, token, Remember(), _dispatch);
+    return new QueryReadScope(_owner, _plan, token, Remember(token), _dispatch);
   }
 
   public QueryWriteScope Write() {
     var token = _owner.AcquireQuery(_plan, AccessKind.Write);
-    return new QueryWriteScope(_owner, _plan, token, Remember(), _dispatch);
+    return new QueryWriteScope(_owner, _plan, token, Remember(token), _dispatch);
   }
 
   // Called once access is held. The traversal that begins now filters against the previous one, and from here on
-  // this one is the previous: what it writes itself carries the version it remembers, so it will not see it again,
-  // and a traversal cut short by an exception still counts.
-  private ulong Remember() {
+  // this one is the previous: what it writes itself carries the version it remembers, which is the version of its
+  // own acquisition, so it will not see it again, and a traversal cut short by an exception still counts.
+  private ulong Remember(AccessToken token) {
     var since = _lastTraversal;
-    _lastTraversal = _owner.ChangeVersion;
+    _lastTraversal = token.Version;
     return since;
   }
 }

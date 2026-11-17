@@ -71,7 +71,7 @@ public readonly ref struct QueryWriteChunk {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
     var component = owner.ResolveQueryComponent<T>();
-    return Borrow<T>(owner, _binding!.GetColumn(component.Id, QueryAccessMode.Write));
+    return Borrow<T>(_binding!.GetColumn(component.Id, QueryAccessMode.Write));
   }
 
   /// <summary>Borrows a declared RO or RW column through a handle of this query.</summary>
@@ -83,10 +83,8 @@ public readonly ref struct QueryWriteChunk {
 
   /// <summary>Borrows a declared RW column through a handle of this query.</summary>
   public Span<T> Write<T>(QueryColumn<T> column) where T : unmanaged, IComponent {
-    var owner = Owner;
-    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
-    return Borrow<T>(owner,
-      _binding!.GetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Write));
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    return Borrow<T>(_binding!.GetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Write));
   }
 
   /// <summary>Whether the entities of this chunk have <typeparamref name="T" />, declared by the query or not.</summary>
@@ -126,7 +124,7 @@ public readonly ref struct QueryWriteChunk {
       return false;
     }
 
-    values = Borrow<T>(owner, column);
+    values = Borrow<T>(column);
     return true;
   }
 
@@ -145,15 +143,14 @@ public readonly ref struct QueryWriteChunk {
 
   /// <summary>Like <see cref="TryWrite{T}(out Span{T})" />, through a handle of this query.</summary>
   public bool TryWrite<T>(QueryColumn<T> column, out Span<T> values) where T : unmanaged, IComponent {
-    var owner = Owner;
-    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
     if (!_binding!.TryGetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Write,
           out var layout)) {
       values = default;
       return false;
     }
 
-    values = Borrow<T>(owner, layout);
+    values = Borrow<T>(layout);
     return true;
   }
 
@@ -205,8 +202,8 @@ public readonly ref struct QueryWriteChunk {
 
   // Handing out a mutable span counts as a change of the column in this chunk, whether or not anything is written:
   // the runtime does not compare values. It is one store per borrowed span, never one per row.
-  private unsafe Span<T> Borrow<T>(World owner, ColumnLayout column) where T : unmanaged, IComponent {
-    _chunk!.Stamp(column, owner.ChangeVersion);
+  private unsafe Span<T> Borrow<T>(ColumnLayout column) where T : unmanaged, IComponent {
+    _chunk!.Stamp(column, _token.Version);
     return new Span<T>((byte*)_chunk.Payload.Address + column.Offset, _chunk.Count);
   }
 

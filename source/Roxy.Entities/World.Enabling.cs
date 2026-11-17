@@ -19,7 +19,7 @@ public sealed partial class World {
     var column = RequireEnableColumn(chunk, component);
     chunk.SetEnabled(column, row, enabled);
     // Setting the state counts as a change of the component, whether or not the state is a new one.
-    chunk.Stamp(column, ChangeVersion);
+    chunk.Stamp(column, token.Version);
   }
 
   /// <summary>
@@ -33,7 +33,7 @@ public sealed partial class World {
     var chunk = _chunks.Resolve(location.ChunkId);
     var column = RequireEnableColumn(chunk, component);
     chunk.SetEnabled(column, checked((int)location.Row), enabled);
-    chunk.Stamp(column, ChangeVersion);
+    chunk.Stamp(column, token.Version);
   }
 
   private static EnableColumnLayout RequireEnableColumn(ChunkDescriptor chunk, RegisteredComponent component)
