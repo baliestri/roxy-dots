@@ -66,6 +66,9 @@ public sealed partial class CommandBuffer {
     ReserveCreated(checked(_deferredCount + segment.CreatedCount));
     Storage.AppendRange(source.Storage, segment, _deferredCount - segment.Created);
     _deferredCount += segment.CreatedCount;
-    Owner.OnCommandsRecorded(segment.RecordCount);
+    // Commands handed between staging buffers are counted when they finally reach a buffer of the World.
+    if (!_staging) {
+      Owner.OnCommandsRecorded(segment.RecordCount);
+    }
   }
 }

@@ -4,48 +4,47 @@
 namespace Roxy.Entities.Dispatch;
 
 /// <summary>
-///   The command buffers the threads of a parallel run record into, one per slot, for the World whose buffer the
-///   run was given. They are kept between runs, so a warmed-up run allocates nothing, and one run uses them at a
-///   time.
+///   The command buffers parallel runs record into before their commands reach a buffer of the World. A run rents
+///   a set, with one buffer per thread that takes part, and returns it when it is done, so runs that record for
+///   the World at the same time never share a buffer. Sets are kept between runs, so a warmed-up run allocates
+///   nothing.
 /// </summary>
 internal sealed class CommandStaging(World owner) : IDisposable {
-  private CommandBuffer[] _buffers = [];
-  private bool _held;
-
-  /// <summary>The buffer of one slot. Only the thread that was given the slot records into it.</summary>
-  internal CommandBuffer this[int slot] => _buffers[slot];
+  private readonly List<StagingSet> _all = [];
+  private readonly Stack<StagingSet> _free = new();
+  private readonly Lock _gate = new();
 
   public void Dispose() {
-    foreach (var buffer in _buffers) buffer.Dispose();
-    _buffers = [];
+    lock (_gate) {
+      foreach (var set in _all) set.Dispose();
+      _all.Clear();
+      _free.Clear();
+    }
+  }
+
+  /// <summary>A set with at least <paramref name="slots" /> empty buffers, for one run.</summary>
+  internal StagingSet Rent(int slots) {
+    StagingSet set;
+    lock (_gate) {
+      if (!_free.TryPop(out set!)) {
+        set = new StagingSet(owner);
+        _all.Add(set);
+      }
+    }
+
+    // Only the thread that rented the set touches it until every thread of the run is given its buffer.
+    set.Ensure(slots);
+    return set;
   }
 
   /// <summary>
-  ///   Takes the buffers for one run and makes sure there is one for each of <paramref name="slots" />. Called by
-  ///   the thread that starts the run, before any other thread sees them.
-  /// </summary>
-  internal void Hold(int slots) {
-    if (_held) {
-      throw new InvalidOperationException(
-        "A parallel run is already recording commands for this World; one cannot be started from inside another.");
-    }
-
-    if (slots > _buffers.Length) {
-      var buffers = new CommandBuffer[slots];
-      _buffers.CopyTo(buffers, 0);
-      for (var slot = _buffers.Length; slot < slots; slot++) buffers[slot] = owner.CreateStagingBuffer();
-      _buffers = buffers;
-    }
-
-    _held = true;
-  }
-
-  /// <summary>
-  ///   Gives the buffers back empty. Starting them over is what makes every deferred entity they issued during
+  ///   Gives a set back empty. Starting its buffers over is what makes every deferred entity they issued during
   ///   the run invalid from here on.
   /// </summary>
-  internal void Release() {
-    foreach (var buffer in _buffers) buffer.Reset();
-    _held = false;
+  internal void Return(StagingSet set) {
+    set.Reset();
+    lock (_gate) {
+      _free.Push(set);
+    }
   }
 }

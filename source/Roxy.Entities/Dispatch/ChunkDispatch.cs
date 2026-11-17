@@ -23,6 +23,11 @@ internal sealed class ChunkDispatch : IPoolWork {
   /// </summary>
   internal const int CHUNKS_PER_THREAD = 8;
 
+  // Set on a thread while it runs the work of a chunk. A traversal that records commands cannot start then: its
+  // buffer would be handed the commands of every chunk of the outer traversal, from several threads at once.
+  [ThreadStatic]
+  private static bool _inChunk;
+
   private readonly Lock _faultGate = new();
   private bool _active;
   private int _count;
@@ -33,7 +38,8 @@ internal sealed class ChunkDispatch : IPoolWork {
   private World? _owner;
   private QueryPlan? _plan;
   private IReadChunkWork? _read;
-  private CommandStaging? _staging;
+  private StagingSet? _staging;
+  private CommandStaging? _stagingPool;
   private volatile bool _stopped;
   private AccessToken _token;
   private IWriteChunkWork? _write;
@@ -73,6 +79,12 @@ internal sealed class ChunkDispatch : IPoolWork {
       throw new InvalidOperationException("This prepared query is already running a parallel traversal.");
     }
 
+    if (commands is not null &&
+        _inChunk) {
+      throw new InvalidOperationException(
+        "A traversal that records commands cannot start inside the work of another parallel traversal.");
+    }
+
     _active = true;
     try {
       Collect(plan, since);
@@ -85,10 +97,10 @@ internal sealed class ChunkDispatch : IPoolWork {
       var workers = threads > 1 ? owner.Workers : null;
       threads = workers is null ? 1 : Math.Min(threads, workers.Workers + 1);
       if (commands is not null) {
-        // The staging buffers belong to the World the commands are for, which need not be the one traversed.
-        var staging = commands.Owner.Staging;
-        staging.Hold(threads);
-        _staging = staging;
+        // The staging buffers belong to the World the commands are for, which need not be the one traversed, and
+        // are this traversal's alone until it returns them.
+        _stagingPool = commands.Owner.Staging;
+        _staging = _stagingPool.Rent(threads);
       }
 
       _owner = owner;
@@ -111,19 +123,27 @@ internal sealed class ChunkDispatch : IPoolWork {
       }
     }
     finally {
-      // Nothing of the traversal outlives it: neither the chunks nor the caller's work, nor what was recorded
-      // and not delivered.
-      _staging?.Release();
-      _staging = null;
-      Array.Clear(_entries, 0, _count);
-      _count = 0;
-      _owner = null;
-      _plan = null;
-      _read = null;
-      _write = null;
-      TakeFault();
-      _active = false;
+      Clear();
     }
+  }
+
+  // Nothing of a traversal outlives it: neither the chunks nor the caller's work, nor what was recorded and not
+  // delivered.
+  private void Clear() {
+    if (_staging is not null) {
+      _stagingPool!.Return(_staging);
+    }
+
+    _staging = null;
+    _stagingPool = null;
+    Array.Clear(_entries, 0, _count);
+    _count = 0;
+    _owner = null;
+    _plan = null;
+    _read = null;
+    _write = null;
+    TakeFault();
+    _active = false;
   }
 
   // The calling thread walks the plan once. Chunks without rows, unchanged or without a selected row are left
@@ -141,17 +161,24 @@ internal sealed class ChunkDispatch : IPoolWork {
 
   private void Execute(int index, int slot) {
     ref var entry = ref _entries[index];
-    if (_staging is not { } staging) {
-      Execute(in entry, null);
-      return;
-    }
+    var outer = _inChunk;
+    _inChunk = true;
+    try {
+      if (_staging is not { } staging) {
+        Execute(in entry, null);
+        return;
+      }
 
-    // What this chunk records is one run of the buffer of its thread. Only this thread writes this entry.
-    var commands = staging[slot];
-    var mark = commands.BeginSegment();
-    Execute(in entry, commands);
-    entry.Slot = slot;
-    entry.Recorded = commands.Since(mark);
+      // What this chunk records is one run of the buffer of its thread. Only this thread writes this entry.
+      var commands = staging[slot];
+      var mark = commands.BeginSegment();
+      Execute(in entry, commands);
+      entry.Slot = slot;
+      entry.Recorded = commands.Since(mark);
+    }
+    finally {
+      _inChunk = outer;
+    }
   }
 
   private void Execute(in Entry entry, CommandBuffer? commands) {

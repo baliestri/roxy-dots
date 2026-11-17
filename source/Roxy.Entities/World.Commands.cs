@@ -18,14 +18,20 @@ public sealed partial class World {
   internal long ExecutedCommandCount { get; private set; }
 
   /// <summary>
-  ///   The buffers parallel runs record into before their commands reach a buffer of this World. Created when the
-  ///   first such run needs them.
+  ///   The staging buffers parallel runs rent before their commands reach a buffer of this World. Created when the
+  ///   first such run needs them; several runs may hold sets at the same time.
   /// </summary>
   internal CommandStaging Staging {
     get
     {
       EnsureAlive();
-      return _staging ??= new CommandStaging(this);
+      // Two runs of a batch may ask first at the same time; one of them creates it.
+      if (Volatile.Read(ref _staging) is { } staging) {
+        return staging;
+      }
+
+      var created = new CommandStaging(this);
+      return Interlocked.CompareExchange(ref _staging, created, null) ?? created;
     }
   }
 
