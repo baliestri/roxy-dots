@@ -28,6 +28,24 @@ internal static partial class BenchmarkSystems {
       => position.Value += velocity.Value;
   }
 
+  /// <summary>Records one command with a value for every row: what a system that only records costs.</summary>
+  [System]
+  internal readonly partial struct MarkSystem : ISystem {
+    public void Execute(Entity entity, in Position position, CommandBuffer commands)
+      => commands.Set(entity, in position);
+  }
+
+  /// <summary>
+  ///   The same recording as <see cref="MarkSystem" /> with the chunks spread over the workers of the runtime.
+  ///   Each thread records into a buffer of its own, and the commands are handed over in chunk order afterwards.
+  /// </summary>
+  [System]
+  [Parallel]
+  internal readonly partial struct MarkParallelSystem : ISystem {
+    public void Execute(Entity entity, in Position position, CommandBuffer commands)
+      => commands.Set(entity, in position);
+  }
+
   /// <summary>
   ///   The same work as <see cref="MoveSystem" /> over a column that can be disabled, so its runner asks for every
   ///   row whether it is selected. With every row enabled the results are identical.
