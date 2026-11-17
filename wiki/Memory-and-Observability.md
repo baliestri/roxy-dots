@@ -25,6 +25,10 @@
   until the first parallel traversal, grown when a traversal selects more chunks than any before it, and
   cleared after each one. Each parallel runner also keeps one object with its copies of the system, the inputs,
   and the resources.
+- A World whose buffers are recorded into by parallel runs keeps one internal command buffer per thread that
+  took part, created when the first such run needs them and reused by every run. They grow like any buffer,
+  keep their capacity, are emptied after each run, and are released with the World. They appear in no
+  statistics: a command is counted when it reaches the buffer the run was given.
 
 ## Resources
 
@@ -45,8 +49,9 @@ Tests measure zero managed allocation, after warm-up, for:
   traversals with a change filter and with row checks for components that can be disabled;
 - generated system runners, with and without resources, with optional components, with a change filter, and
   over components that can be disabled;
-- parallel traversal of a query and parallel system runners, with and without workers, measured on the calling
-  thread; what the worker threads allocate is not measured;
+- parallel traversal of a query and parallel system runners, with and without workers, including the ones that
+  record commands into a buffer with capacity, measured on the calling thread; what the worker threads
+  allocate is not measured;
 - reading and writing a resource through a scope;
 - reading and setting whether a component is enabled through a scope;
 - recording into reserved command buffer capacity, including creations, commands on deferred entities, and

@@ -27,6 +27,9 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   several sizes: the plain runner as the reference, the parallel runner without workers, which shows what it
   costs on the calling thread alone, and the parallel runner with one worker per remaining logical processor.
   The work per row is light and bound by memory, so this is close to the least a parallel system gains.
+- **Commands from parallel runners.** One command with a value recorded for every row, by a sequential system
+  as the reference, by the parallel one without workers, and by the parallel one with workers. The second shows
+  what recording through the buffer of a thread and handing the commands over costs on its own.
 - **Random lookup** through a write scope, against sequential traversal.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural

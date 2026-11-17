@@ -151,7 +151,8 @@ public readonly partial struct CensusSystem : ISystem
   to `ISchedulable<T>`. Such a system still works outside a schedule, with its runner called by hand.
 - A query written by hand is not a system and cannot be added.
 - A [parallel system](Parallel-Systems.md) is added like any other. Its chunks run on several threads, but the
-  systems of a group still run one after another: the next one starts when it finished.
+  systems of a group still run one after another: the next one starts when it finished. What it records goes
+  into the buffer of its group, in the place and order a sequential system would leave it.
 
 ## Order
 

@@ -27,7 +27,8 @@ An ECS foundation, usable end to end:
   plays back the commands its systems recorded. A system can declare which systems it runs before and after,
   and the schedule orders each group accordingly.
 - **Parallel systems.** A system can declare that its chunks may run at the same time, on threads the
-  application lends to the runtime. The run still ends when the call returns.
+  application lends to the runtime. The run still ends when the call returns, and the commands it records
+  reach their buffer in the order a single thread would have recorded them.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
@@ -41,7 +42,7 @@ ownership, and predictability come before performance, and performance before co
 
 Not built yet, roughly in the direction of travel:
 
-- recording commands from parallel systems, and running different systems of a group at the same time;
+- running different systems of a group at the same time;
 - a public job API for parallel work that is not a system;
 - native collections and allocators as public libraries;
 - serialization and snapshots;

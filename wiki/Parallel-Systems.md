@@ -143,6 +143,121 @@ public sealed class Total : IReadChunkWork
 
 ## Recording commands
 
+This complete `Program.cs` has a parallel system that destroys and creates entities in a schedule, and then
+records from a traversal written by hand:
+
+```csharp
+using System;
+using Roxy.Entities;
+
+using var workers = new WorkerPool(3);
+var runtime = new RuntimeBuilder().AddModule<GameModule>().UseWorkers(workers).Build();
+using var world = runtime.CreateWorld();
+
+// Thirty thousand entities with a health of zero, one, or two.
+for (var index = 0; index < 30_000; index++)
+{
+  world.Add(world.Create(), new Health { Value = index % 3 });
+}
+
+world.SetResource(new Census());
+
+// The parallel system records into the buffer of its group, and the group plays it back when it ends.
+using var schedule = world.Schedule()
+  .Group("Renewal", group => group.Add<RenewSystem>())
+  .Group("Census", group => group.Add<CensusSystem>())
+  .Build();
+
+schedule.Run();
+Report(); // 30000 120000 (ten thousand were destroyed, each replaced by one with a health of nine)
+
+// By hand: the work records into the buffer of each chunk, and the commands end in the buffer it was given.
+var healthy = world.Query().Read<Health>().Prepare();
+using var commands = world.CreateCommandBuffer();
+using (var scope = healthy.Read())
+{
+  scope.ForEachParallel(new Halve(), commands);
+}
+
+Console.WriteLine(commands.GetStatistics().Count); // 10000 (one for each health of nine)
+commands.Playback();
+
+world.SetResource(new Census());
+schedule.Run("Census");
+Report(); // 30000 70000
+
+void Report()
+{
+  using var read = world.Read();
+  var census = read.Resource<Census>();
+  Console.WriteLine($"{census.Count} {census.Total}");
+}
+
+[Module]
+public partial struct GameModule;
+
+[Component]
+public struct Health : IComponent
+{
+  public int Value;
+}
+
+public struct Census
+{
+  public int Count;
+  public long Total;
+}
+
+// Runs on several threads and records as a sequential system does: the commands reach the buffer in the order
+// the same system records them without [Parallel].
+[System]
+[Parallel]
+public readonly partial struct RenewSystem : ISystem
+{
+  public void Execute(Entity entity, in Health health, CommandBuffer commands)
+  {
+    if (health.Value != 0)
+    {
+      return;
+    }
+
+    commands.Destroy(entity);
+    // The creation is a target here, inside the call that recorded it, and nowhere else.
+    var renewed = commands.Create();
+    commands.Add(renewed, new Health { Value = 9 });
+  }
+}
+
+// It writes a resource, so it is not parallel.
+[System]
+public readonly partial struct CensusSystem : ISystem
+{
+  public void Execute(in Health health, [Resource] ref Census census)
+  {
+    census.Count++;
+    census.Total += health.Value;
+  }
+}
+
+public sealed class Halve : IReadChunkWork
+{
+  public void Execute(QueryReadChunk chunk)
+  {
+    // Not the buffer the traversal was given, but the one this thread records into for this chunk.
+    var commands = chunk.Commands;
+    var entities = chunk.Entities;
+    var health = chunk.Read<Health>();
+    for (var row = 0; row < health.Length; row++)
+    {
+      if (health[row].Value == 9)
+      {
+        commands.Set(entities[row], new Health { Value = 4 });
+      }
+    }
+  }
+}
+```
+
 - A parallel system declares a `CommandBuffer` in `Execute` and records into it like any other system. `Run`
   takes the buffer in the same place, and a [schedule](Schedules.md) hands it the buffer of its group.
 - Each thread records into a buffer of its own. When every chunk is done, what they recorded is added to the
@@ -157,6 +272,11 @@ public sealed class Total : IReadChunkWork
   sequential system leaves in the buffer what it recorded up to the row that failed, which has no stable
   meaning across threads.
 - Every command is counted once in the [statistics](Memory-and-Observability.md#statistics).
+- Recording this way always goes through the buffers of the threads, even when the run ends up on one thread,
+  so that it behaves the same however it runs. On one thread that makes it cost more than a sequential system,
+  which records straight into its buffer; whether the threads pay for it is something to
+  [measure](Benchmarks.md).
+- `Playback` is still not allowed from `Execute`, parallel or not.
 
 ## What a parallel system must not do
 
@@ -209,3 +329,10 @@ The generated runner uses a public form that also works with a query written by 
   returns.
 - Nothing checks what the work shares. The diagnostics above apply to generated systems only.
 - The work cannot start another parallel traversal of the same prepared query.
+- To record commands, pass a buffer as well: `ForEachParallel(work, commands)`. The work does not record into
+  that buffer. It asks each chunk for its `Commands` and records there, and what it recorded reaches the buffer
+  that was passed when every chunk is done, with the [rules above](#recording-commands). The buffer must be
+  recording and may belong to another World than the one traversed.
+- `Commands` throws for a chunk of a traversal that was given no buffer, which includes every sequential
+  traversal.
+- The work cannot start another traversal that records commands for the same World.

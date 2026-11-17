@@ -111,7 +111,9 @@ public readonly struct Player : IComponent
 
 ## Recording
 
-- A buffer is bound to the World that created it and has a single producer. It is not thread-safe.
+- A buffer is bound to the World that created it and has a single producer. It is not thread-safe. Recording
+  from several threads goes through a [parallel system](Parallel-Systems.md#recording-commands), which gives
+  each thread a buffer of its own and hands the commands over in a fixed order.
 - Recording is allowed at any time, including inside read, write, and query scopes. It validates the World,
   the handle shape, the registered type, and that tags carry no value. Entity liveness and component
   presence are decided at playback, so stale handles and conflicting commands are recorded.
@@ -137,6 +139,10 @@ public readonly struct Player : IComponent
   `Run`, and the caller plays it back.
 - In a [schedule](Schedules.md), each group owns one buffer, hands it to every system of the group that asks,
   and plays it back when the group ends. There is nothing to create, play back, or reset by hand.
+- A [parallel system](Parallel-Systems.md#recording-commands) records the same way. Its commands reach the
+  buffer in the order a sequential system records them, with two differences: a `DeferredEntity` it creates is
+  only a target inside the `Execute` call that created it, and if `Execute` throws, nothing the run recorded
+  reaches the buffer.
 
 ## Creating entities
 
@@ -158,6 +164,7 @@ public readonly struct Player : IComponent
   | Playback failed after the creation was applied | the entity | true |
   | Playback failed before reaching the creation | throws | false |
   | After `Reset`, or a value of another buffer | throws | false |
+  | A value created inside a parallel system | throws | false |
 
 - There is no rollback. When playback fails, the entities created by the applied prefix stay in the World, and
   they still resolve so the application can clean them up.
