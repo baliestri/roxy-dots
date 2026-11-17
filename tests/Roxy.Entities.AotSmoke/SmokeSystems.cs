@@ -195,6 +195,42 @@ internal static partial class SmokeSystems {
     }
   }
 
+  internal struct Speedometer {
+    public long Rows;
+  }
+
+  /// <summary>Raises positions; in a concurrent group it shares a batch with the two that follow.</summary>
+  [System]
+  internal readonly partial struct RiseSystem : ISystem {
+    public void Execute(ref Position position)
+      => position.Value.X += 1;
+  }
+
+  /// <summary>Mends health, and records a new entity for every tenth health it mends.</summary>
+  [System]
+  internal readonly partial struct MendSystem : ISystem {
+    public void Execute(ref Health health, CommandBuffer commands) {
+      health.Value++;
+      if (health.Value % 10 == 0) {
+        commands.Add(commands.Create(), new Value<int>(health.Value));
+      }
+    }
+  }
+
+  /// <summary>Counts velocities into a resource; it touches nothing the others write.</summary>
+  [System]
+  internal readonly partial struct ClockSystem : ISystem {
+    public void Execute(in Velocity velocity, [Resource] ref Speedometer speedometer)
+      => speedometer.Rows += velocity.Value.X > 0 ? 1 : 0;
+  }
+
+  /// <summary>Writes positions too, so it runs in a batch of its own after the rise.</summary>
+  [System]
+  internal readonly partial struct StretchSystem : ISystem {
+    public void Execute(ref Position position)
+      => position.Value.X *= 2;
+  }
+
   /// <summary>Counts the entities that have a position; it has no column and only writes a resource.</summary>
   [System]
   [WithAll<Position>]
