@@ -8,12 +8,15 @@
     pwsh -NoProfile -File ./tools/dev.ps1 -List
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Test
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Test -Project Roxy.Entities.Tests -Configuration Release
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Test -Changed          # only the test classes changed since HEAD
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Test -Verbose
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Build -Configuration Release
     pwsh -NoProfile -File ./tools/dev.ps1 -Task CleanupCode            # only shows what it would do
-    pwsh -NoProfile -File ./tools/dev.ps1 -Task CleanupCode -Apply     # modifies solution files
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task CleanupCode -Apply     # C# files changed since HEAD
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task CleanupCode -Apply -All
     pwsh -NoProfile -File ./tools/dev.ps1 -Task InspectCode
-    pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply        # full validation cycle
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply        # cycle over what changed since HEAD
+    pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply -All   # cycle over the whole solution
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Benchmark              # quick benchmark pass (--quick)
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Benchmark -Full        # full benchmark run; takes minutes
     pwsh -NoProfile -File ./tools/dev.ps1 -Task Pack                   # packs the runtime and verifies the package
@@ -45,7 +48,15 @@ param(
 
   # Runs the full benchmark mode instead of --quick.
   [Parameter(ParameterSetName = 'Run')]
-  [switch] $Full
+  [switch] $Full,
+
+  # Test: runs only the test classes whose files changed since HEAD (staged, unstaged or untracked).
+  [Parameter(ParameterSetName = 'Run')]
+  [switch] $Changed,
+
+  # CleanupCode and Validate: the whole solution and every test, instead of what changed since HEAD.
+  [Parameter(ParameterSetName = 'Run')]
+  [switch] $All
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,8 +69,8 @@ $BenchmarkProject = 'benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 $FullOutput = [bool]$PSBoundParameters['Verbose']
 
 $Tasks = [ordered]@{
-  Test        = 'Runs dotnet test on the solution or on the project given by -Project (-Configuration).'
-  CleanupCode = 'jb cleanupcode (Full Cleanup) on the solution; requires -Apply, otherwise only shows what it would do.'
+  Test        = 'Runs dotnet test on the solution, on -Project, or on the test classes changed since HEAD (-Changed).'
+  CleanupCode = 'jb cleanupcode (Full Cleanup) on the C# files changed since HEAD, or the solution with -All; requires -Apply.'
   InspectCode = 'jb inspectcode on the solution; shows the last 40 non-empty lines and counts the findings.'
   Restore     = 'dotnet restore of the solution.'
   Build       = 'dotnet build of the solution (-Configuration).'
@@ -68,7 +79,7 @@ $Tasks = [ordered]@{
   AotPublish  = 'Publishes the smoke test with NativeAOT (Release) to artifacts/aot/<rid> and runs the binary.'
   Benchmark   = 'Runs Roxy.Entities.Benchmarks in Release with --quick, or the full mode with -Full.'
   Pack        = 'Packs Roxy.Entities (Release) into artifacts/packages and verifies the generator ships inside it.'
-  Validate    = 'Validation cycle: cleanup (with -Apply), inspection, build, Debug and Release tests, diff check.'
+  Validate    = 'Inspection (stops on findings), cleanup (with -Apply), build, Debug and Release tests, diff check; over what changed since HEAD, or everything with -All.'
 }
 
 # Runs an external command, capturing its output and exit code before any filtering.
@@ -163,16 +174,81 @@ function Invoke-Test {
   Assert-Success $result
 }
 
+# The C# files changed since HEAD: staged, unstaged and untracked, that still exist. Paths are relative to the
+# repository root, with forward slashes.
+function Get-ChangedCSharpFiles {
+  $tracked = Invoke-Native git @('diff', '--name-only', '--diff-filter=d', 'HEAD')
+  Assert-Success $tracked
+  $untracked = Invoke-Native git @('ls-files', '--others', '--exclude-standard')
+  Assert-Success $untracked
+  @($tracked.Output) + @($untracked.Output) |
+    Where-Object { $_ -like '*.cs' -and (Test-Path -LiteralPath (Join-Path $RepoRoot $_) -PathType Leaf) } |
+    Sort-Object -Unique
+}
+
+# Runs, project by project, the test classes whose files changed since HEAD. A class is matched by the name of
+# its file, so a changed file that holds no test class (a fixture) selects nothing; that is reported, not failed.
+function Invoke-ChangedTests {
+  param([string] $TestConfiguration = $Configuration)
+
+  $byProject = [ordered]@{}
+  foreach ($file in Get-ChangedCSharpFiles) {
+    if ($file -notmatch '^tests/([^/]+)/(.+)$' -or $Matches[2] -match '^(bin|obj)/') {
+      continue
+    }
+
+    $project = "tests/$($Matches[1])/$($Matches[1]).csproj"
+    $projectPath = Join-Path $RepoRoot $project
+    if (-not (Test-Path -LiteralPath $projectPath -PathType Leaf) -or
+        -not (Select-String -LiteralPath $projectPath -Pattern '<IsTestProject>true</IsTestProject>' -Quiet)) {
+      continue
+    }
+
+    if (-not $byProject.Contains($project)) {
+      $byProject[$project] = [System.Collections.Generic.List[string]]::new()
+    }
+
+    $byProject[$project].Add('*.' + [System.IO.Path]::GetFileNameWithoutExtension($file))
+  }
+
+  if ($byProject.Count -eq 0) {
+    Write-Step "Changed tests ($TestConfiguration)"
+    Write-Host 'No test file changed since HEAD; nothing to run. Use -All to run every test.' -ForegroundColor Yellow
+    return
+  }
+
+  foreach ($entry in $byProject.GetEnumerator()) {
+    Write-Step "Changed tests ($($entry.Key), $TestConfiguration)"
+    $arguments = @('test', '--project', $entry.Key, '-c', $TestConfiguration, '--')
+    foreach ($class in $entry.Value) { $arguments += @('--filter-class', $class) }
+    # Exit code 8 means that no test ran: every changed file of the project was a fixture.
+    $arguments += @('--ignore-exit-code', '8')
+    $result = Invoke-Native dotnet $arguments
+    Write-CommandOutput $result {
+      $input | Where-Object { $_ -match 'error|failed|total:|succeeded:|skipped:|Assert|Passed!|Failed!|Zero tests' }
+    }
+    Assert-Success $result
+  }
+}
+
 function Invoke-CleanupCode {
-  Write-Step 'Code cleanup (jb cleanupcode)'
+  # @() keeps a single file an array; a function's output is unrolled on return.
+  $files = @(if (-not $All) { Get-ChangedCSharpFiles })
+  $scope = if ($All) { 'solution' } else { "$($files.Count) changed C# file(s)" }
+  Write-Step "Code cleanup (jb cleanupcode, $scope)"
+  if (-not $All -and $files.Count -eq 0) {
+    Write-Host 'No C# file changed since HEAD; nothing to clean up. Use -All for the whole solution.' -ForegroundColor Yellow
+    return
+  }
+
   $arguments = @('cleanupcode', '--profile=Built-in: Full Cleanup', $Solution)
+  if (-not $All) {
+    $arguments += '--include=' + ($files -join ';')
+  }
+
   if (-not $Apply) {
-    Write-Host 'Dry run: no files were changed. Use -Apply to run:' -ForegroundColor Yellow
-    Write-Host '  jb cleanupcode "--profile=Built-in: Full Cleanup" Roxy.slnx'
-    Write-Host 'The cleanup reformats every C# file in the solution. Current working tree state:'
-    $status = Invoke-Native git @('status', '--short')
-    Assert-Success $status
-    if ($status.Output.Count -eq 0) { Write-Host '  (clean working tree)' } else { $status.Output | ForEach-Object { Write-Host "  $_" } }
+    Write-Host 'Dry run: no files were changed. Use -Apply to clean up:' -ForegroundColor Yellow
+    if ($All) { Write-Host '  every C# file of the solution' } else { $files | ForEach-Object { Write-Host "  $_" } }
     return
   }
 
@@ -197,6 +273,7 @@ function Invoke-InspectCode {
   $issues = @($result.Output | Where-Object { $_ -match '^\s+\S.*:\d+\s' }).Count
   $color = if ($issues -eq 0) { 'Green' } else { 'Yellow' }
   Write-Host "Findings: $issues" -ForegroundColor $color
+  $issues
 }
 
 function Invoke-Restore {
@@ -351,11 +428,23 @@ function Invoke-Validate {
     Write-Host 'Validate without -Apply: the cleanup step is only simulated.' -ForegroundColor Yellow
   }
 
+  # Inspection comes first: its findings are what gets fixed before the cleanup formats the result.
+  $findings = Invoke-InspectCode
+  if ($findings -ne 0) {
+    throw "The inspection reported $findings finding(s). Fix or justify them, then validate again."
+  }
+
   Invoke-CleanupCode
-  Invoke-InspectCode
   Invoke-Build
-  Invoke-Test -TestConfiguration Debug
-  Invoke-Test -TestConfiguration Release
+  if ($All) {
+    Invoke-Test -TestConfiguration Debug
+    Invoke-Test -TestConfiguration Release
+  }
+  else {
+    Invoke-ChangedTests -TestConfiguration Debug
+    Invoke-ChangedTests -TestConfiguration Release
+  }
+
   Invoke-DiffCheck
 }
 
@@ -366,7 +455,7 @@ function Show-TaskList {
   }
 
   Write-Host ''
-  Write-Host 'Options: -Configuration Debug|Release, -Project <csproj or name under tests/>, -Apply, -Full, -Verbose.'
+  Write-Host 'Options: -Configuration Debug|Release, -Project <csproj or name under tests/>, -Apply, -All, -Changed, -Full, -Verbose.'
 }
 
 if ($PSCmdlet.ParameterSetName -eq 'List') {
@@ -377,9 +466,9 @@ if ($PSCmdlet.ParameterSetName -eq 'List') {
 Push-Location $RepoRoot
 try {
   switch ($Task) {
-    'Test' { Invoke-Test -TargetProject $Project }
+    'Test' { if ($Changed) { Invoke-ChangedTests } else { Invoke-Test -TargetProject $Project } }
     'CleanupCode' { Invoke-CleanupCode }
-    'InspectCode' { Invoke-InspectCode }
+    'InspectCode' { Invoke-InspectCode | Out-Null }
     'Restore' { Invoke-Restore }
     'Build' { Invoke-Build }
     'DiffCheck' { Invoke-DiffCheck }

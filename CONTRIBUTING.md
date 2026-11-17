@@ -38,7 +38,9 @@ pwsh -NoProfile -File ./tools/dev.ps1 -List              # every task and option
 pwsh -NoProfile -File ./tools/dev.ps1 -Task Build
 pwsh -NoProfile -File ./tools/dev.ps1 -Task Test         # the whole solution
 pwsh -NoProfile -File ./tools/dev.ps1 -Task Test -Project Roxy.Entities.Tests -Configuration Release
+pwsh -NoProfile -File ./tools/dev.ps1 -Task Test -Changed # only the test classes changed since HEAD
 pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply
+pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply -All
 ```
 
 The plain commands work too:
@@ -53,15 +55,28 @@ Tests run on **Microsoft.Testing.Platform**, not VSTest, with xUnit v3. VSTest f
 
 ## Before you submit
 
-Run the full validation cycle after any C# change:
+Run the validation cycle after any C# change:
 
 ```powershell
-pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply
+pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply        # what changed since HEAD
+pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply -All   # everything, before submitting
 ```
 
-It runs, in order: `jb cleanupcode` with the Full Cleanup profile, `jb inspectcode`, a build, the tests in
-Debug and Release, and `git diff --check`. `-Apply` is required because the cleanup rewrites files; without it
-the cleanup step is only simulated.
+It runs, in order:
+
+1. `jb inspectcode` on the solution. If it reports findings, the cycle stops there: fix or justify them first,
+   so the cleanup formats the corrected code.
+2. `jb cleanupcode` with the Full Cleanup profile, on the C# files changed since `HEAD` (staged, unstaged, or
+   untracked), or on the whole solution with `-All`.
+3. A build.
+4. The tests in Debug and Release: only the test classes whose files changed since `HEAD`, matched by file
+   name, or every test with `-All`. A changed file that holds no test class, such as a fixture, selects
+   nothing.
+5. `git diff --check`.
+
+`-Apply` is required because the cleanup rewrites files; without it the cleanup step only lists what it would
+clean up. While working on a change, the default keeps the cycle short; run it with `-All` once before you
+submit, since a change can break tests whose files it did not touch.
 
 - **The inspection must report no findings.** Fix real problems and apply style suggestions that preserve the
   code's intent. When a finding flags a deliberate choice, suppress it with `[SuppressMessage]` at the smallest
