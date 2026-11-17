@@ -66,6 +66,14 @@ public readonly ref struct QueryWriteScope {
   public ref T Resource<T>() where T : unmanaged
     => ref Owner.GetResource<T>(_token, AccessKind.Write);
 
+  /// <summary>
+  ///   Borrows the World resource of type <typeparamref name="T" /> for reading only, until this acquisition is
+  ///   disposed. When systems run together, a resource only read by several of them is no conflict, while one
+  ///   borrowed through <see cref="Resource{T}" /> counts as written.
+  /// </summary>
+  public ref readonly T ReadResource<T>() where T : unmanaged
+    => ref Owner.GetResource<T>(_token, AccessKind.Read);
+
   public void Dispose()
     => _owner?.Release(_token);
 

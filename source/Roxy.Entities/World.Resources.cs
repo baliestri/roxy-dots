@@ -44,6 +44,7 @@ public sealed partial class World {
   internal ref T GetResource<T>(AccessToken token, AccessKind requiredKind) where T : unmanaged {
     EnsureAlive();
     _access.EnsureActive(token, requiredKind);
+    _access.Claim(token, typeof(T), requiredKind != AccessKind.Read);
     return ref _resources.Get<T>();
   }
 }

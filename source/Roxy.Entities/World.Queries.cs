@@ -24,7 +24,16 @@ public sealed partial class World {
   internal AccessToken AcquireQuery(QueryPlan plan, AccessKind kind) {
     EnsureAlive();
     ValidateQueryPlan(plan, kind);
-    return _access.Acquire(kind);
+    return _access.Acquire(kind, plan.Definition);
+  }
+
+  /// <summary>
+  ///   Opens a batch: until it is disposed, acquisitions that do not conflict may be held at the same time and
+  ///   from several threads, and structural changes are refused. Requires no active access.
+  /// </summary>
+  internal AccessBatch OpenBatch(int slots) {
+    EnsureAlive();
+    return new AccessBatch(_access, _access.OpenBatch(slots));
   }
 
   internal void ValidateQueryAccess(QueryPlan plan, AccessToken token, AccessKind kind) {

@@ -1,12 +1,26 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Numerics;
+using Roxy.Entities.Queries;
+using Roxy.Entities.Registration;
+
 namespace Roxy.Entities.Access;
 
+/// <summary>
+///   Decides which acquisitions of a World may be held at the same time. Outside a batch, any number of reads or
+///   one acquisition that can write, all on one thread. Inside a batch, opened while systems run together, any
+///   acquisitions whose declared components and requested resources do not conflict, from any thread.
+/// </summary>
 internal sealed class AccessCoordinator {
   private const int INITIAL_CAPACITY = 8;
   private readonly ulong _firstGeneration;
+
+  // Taken only inside a batch. Outside one every call comes from the single thread that owns the World.
+  private readonly Lock _gate = new();
   private int _activeCount;
+  private int _batch;
+  private int _batchSerial;
   private bool _hasExclusiveAccess;
   private Lease[] _leases;
 
@@ -19,12 +33,25 @@ internal sealed class AccessCoordinator {
   internal bool IsDisposed { get; private set; }
 
   /// <summary>
-  ///   Advances with every acquisition that can write. Such access is exclusive, so while it is held this value
-  ///   identifies it, and everything it writes is stamped with it.
+  ///   Advances with every acquisition that can write. Each one carries the version it advanced to, and what it
+  ///   writes is stamped with that version.
   /// </summary>
   internal ulong ChangeVersion { get; private set; } = 1;
 
-  internal AccessToken Acquire(AccessKind kind) {
+  /// <summary>Whether a batch is open, so acquisitions are checked against each other and may come from any thread.</summary>
+  private bool InBatch => Volatile.Read(ref _batch) != 0;
+
+  /// <summary>
+  ///   Acquires access. <paramref name="footprint" /> is the query the acquisition is for; null stands for access
+  ///   to the whole World, which declares nothing and so conflicts inside a batch with anything but other reads.
+  /// </summary>
+  internal AccessToken Acquire(AccessKind kind, QueryDefinition? footprint = null) {
+    if (InBatch) {
+      lock (_gate) {
+        return AcquireInBatch(kind, footprint);
+      }
+    }
+
     ObjectDisposedException.ThrowIf(IsDisposed, this);
     ValidateKind(kind);
     if (_activeCount != 0 &&
@@ -47,6 +74,43 @@ internal sealed class AccessCoordinator {
     return new AccessToken(index, lease.Generation) { Version = ChangeVersion };
   }
 
+  /// <summary>
+  ///   Records that an acquisition uses a resource. Inside a batch it fails when another held acquisition uses
+  ///   the same resource and either of them writes it; outside a batch it does nothing.
+  /// </summary>
+  internal void Claim(AccessToken token, Type resource, bool write) {
+    if (!InBatch) {
+      return;
+    }
+
+    lock (_gate) {
+      ref var lease = ref _leases[token.Slot];
+      for (var index = 0; index < lease.ResourceCount; index++) {
+        if (lease.Resources![index].Type != resource) {
+          continue;
+        }
+
+        if (lease.Resources[index].Write ||
+            !write) {
+          return;
+        }
+
+        // Held for reading and now asked for writing: checked again below, then upgraded in place.
+        RejectResourceConflict(token.Slot, resource, write);
+        lease.Resources[index].Write = true;
+        return;
+      }
+
+      RejectResourceConflict(token.Slot, resource, write);
+      if (lease.Resources is null ||
+          lease.ResourceCount == lease.Resources.Length) {
+        Array.Resize(ref lease.Resources, Math.Max(4, lease.ResourceCount * 2));
+      }
+
+      lease.Resources[lease.ResourceCount++] = new ClaimedResource { Type = resource, Write = write };
+    }
+  }
+
   internal void EnsureActive(AccessToken token, AccessKind requiredKind) {
     ObjectDisposedException.ThrowIf(IsDisposed, this);
     ValidateKind(requiredKind);
@@ -62,6 +126,14 @@ internal sealed class AccessCoordinator {
   }
 
   internal void Release(AccessToken token) {
+    if (InBatch) {
+      lock (_gate) {
+        ReleaseHeld(token);
+      }
+
+      return;
+    }
+
     if (IsDisposed || !IsActive(token)) {
       return;
     }
@@ -71,6 +143,44 @@ internal sealed class AccessCoordinator {
     _activeCount--;
     if (lease.Kind != AccessKind.Read) {
       _hasExclusiveAccess = false;
+    }
+  }
+
+  /// <summary>
+  ///   Opens a batch with room for <paramref name="slots" /> acquisitions held at once, reserved now so that
+  ///   nothing grows while threads read the state of their acquisitions. Requires nothing to be held. Returns the
+  ///   identity of the batch, which closes it.
+  /// </summary>
+  internal int OpenBatch(int slots) {
+    ObjectDisposedException.ThrowIf(IsDisposed, this);
+    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(slots);
+    if (InBatch) {
+      throw new InvalidOperationException("A batch is already open on this World.");
+    }
+
+    EnsureIdle();
+    if (_leases.Length < slots) {
+      Array.Resize(ref _leases, (int)BitOperations.RoundUpToPowerOf2((uint)slots));
+    }
+
+    _batchSerial = _batchSerial == int.MaxValue ? 1 : _batchSerial + 1;
+    Volatile.Write(ref _batch, _batchSerial);
+    return _batchSerial;
+  }
+
+  /// <summary>Closes the batch with this identity, once everything acquired in it was released. Repeating does nothing.</summary>
+  internal void CloseBatch(int batch) {
+    lock (_gate) {
+      if (_batch != batch) {
+        return;
+      }
+
+      if (_activeCount != 0) {
+        throw new InvalidOperationException("Acquisitions held in a batch must be released before it closes.");
+      }
+
+      _hasExclusiveAccess = false;
+      Volatile.Write(ref _batch, 0);
     }
   }
 
@@ -88,6 +198,124 @@ internal sealed class AccessCoordinator {
 
     EnsureIdle();
     IsDisposed = true;
+  }
+
+  private AccessToken AcquireInBatch(AccessKind kind, QueryDefinition? footprint) {
+    ObjectDisposedException.ThrowIf(IsDisposed, this);
+    ValidateKind(kind);
+    if (kind == AccessKind.Structural) {
+      throw new InvalidOperationException(
+        "A structural change cannot start while systems run together on this World.");
+    }
+
+    for (var index = 0; index < _leases.Length; index++) {
+      ref var held = ref _leases[index];
+      if (held.Active &&
+          Conflicts(in held, kind, footprint, out var subject)) {
+        throw new InvalidOperationException(
+          $"Access to {subject} conflicts with an acquisition another system holds while they run together.");
+      }
+    }
+
+    var slot = -1;
+    for (var index = 0; index < _leases.Length && slot < 0; index++)
+      if (!_leases[index].Active &&
+          _leases[index].Generation != ulong.MaxValue) {
+        slot = index;
+      }
+
+    // The batch reserved its slots; growing now would move what other threads are reading.
+    if (slot < 0) {
+      throw new InvalidOperationException("The batch has no room for another acquisition held at the same time.");
+    }
+
+    ref var lease = ref _leases[slot];
+    lease.Generation = lease.Generation == 0 ? _firstGeneration : lease.Generation + 1;
+    lease.Kind = kind;
+    lease.Footprint = footprint;
+    lease.ResourceCount = 0;
+    lease.Active = true;
+    _activeCount++;
+    if (kind != AccessKind.Read) {
+      ChangeVersion++;
+    }
+
+    return new AccessToken(slot, lease.Generation) { Version = ChangeVersion };
+  }
+
+  private void ReleaseHeld(AccessToken token) {
+    if (IsDisposed || !IsActive(token)) {
+      return;
+    }
+
+    ref var lease = ref _leases[token.Slot];
+    lease.Active = false;
+    lease.Footprint = null;
+    lease.ResourceCount = 0;
+    _activeCount--;
+  }
+
+  // Two accesses conflict when one of them may write what the other touches. An access that declares nothing may
+  // touch anything, so only two reads are compatible with it.
+  private static bool Conflicts(in Lease held, AccessKind kind, QueryDefinition? footprint, out string subject) {
+    if (held.Footprint is null ||
+        footprint is null) {
+      subject = "the whole World";
+      return held.Kind != AccessKind.Read || kind != AccessKind.Read;
+    }
+
+    foreach (var entry in footprint.Access.Entries)
+      if (Conflicts(held.Footprint, entry.Id, entry.Mode == QueryAccessMode.Write)) {
+        subject = $"'{footprint.Components.Resolve(entry.Id).DisplayName}'";
+        return true;
+      }
+
+    foreach (var id in footprint.Changed)
+      if (Conflicts(held.Footprint, id, false)) {
+        subject = $"'{footprint.Components.Resolve(id).DisplayName}'";
+        return true;
+      }
+
+    subject = string.Empty;
+    return false;
+  }
+
+  private static bool Conflicts(QueryDefinition held, ComponentTypeId id, bool write) {
+    foreach (var entry in held.Access.Entries)
+      if (entry.Id == id) {
+        return write || entry.Mode == QueryAccessMode.Write;
+      }
+
+    // A change filter reads the versions of its component.
+    return write && held.Changed.Contains(id);
+  }
+
+  private void RejectResourceConflict(int slot, Type resource, bool write) {
+    for (var index = 0; index < _leases.Length; index++) {
+      ref var held = ref _leases[index];
+      if (index == slot ||
+          !held.Active) {
+        continue;
+      }
+
+      // An access to the whole World may use any resource.
+      var conflict = held.Footprint is null
+        ? write || held.Kind != AccessKind.Read
+        : HoldsResource(in held, resource, write);
+      if (conflict) {
+        throw new InvalidOperationException(
+          $"Access to the resource '{resource.Name}' conflicts with an acquisition another system holds while they run together.");
+      }
+    }
+  }
+
+  private static bool HoldsResource(in Lease held, Type resource, bool write) {
+    for (var index = 0; index < held.ResourceCount; index++)
+      if (held.Resources![index].Type == resource) {
+        return write || held.Resources[index].Write;
+      }
+
+    return false;
   }
 
   private int FindAvailableSlot() {
@@ -115,9 +343,20 @@ internal sealed class AccessCoordinator {
     }
   }
 
+  private struct ClaimedResource {
+    internal Type Type;
+    internal bool Write;
+  }
+
   private struct Lease {
     internal ulong Generation;
     internal bool Active;
     internal AccessKind Kind;
+
+    // Inside a batch only: the query the acquisition is for, or null for the whole World, and the resources it
+    // used. The array is kept between acquisitions of the slot.
+    internal QueryDefinition? Footprint;
+    internal ClaimedResource[]? Resources;
+    internal int ResourceCount;
   }
 }
