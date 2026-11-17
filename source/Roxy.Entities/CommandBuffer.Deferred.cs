@@ -19,7 +19,7 @@ public sealed partial class CommandBuffer {
   /// </summary>
   public DeferredEntity Create() {
     RequireRecording(State);
-    _owner.EnsureCommandRecording();
+    Owner.EnsureCommandRecording();
     // Reserved before the record exists, so a failure here records nothing.
     ReserveCreated(_deferredCount + 1);
     Append(new CommandRecord(CommandKind.Create, default, default, 0, 0) { Deferred = _deferredCount + 1 }, []);
@@ -67,7 +67,7 @@ public sealed partial class CommandBuffer {
       throw new ArgumentException("Create records carry a deferred position and no payload.", nameof(record));
     }
 
-    _created[record.Deferred - 1] = _owner.CreateUnderAccess(token);
+    _created[record.Deferred - 1] = Owner.CreateUnderAccess(token);
     return PlaybackError.None;
   }
 

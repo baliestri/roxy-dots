@@ -15,12 +15,29 @@ public readonly ref struct QueryWriteChunk {
   private readonly AccessToken _token;
 
   internal QueryWriteChunk(World owner, QueryPlan plan, AccessToken token, QueryArchetypeBinding binding,
-    ChunkDescriptor chunk) {
+    ChunkDescriptor chunk, CommandBuffer? commands = null) {
     Owner = owner;
     _plan = plan;
     _token = token;
     _binding = binding;
     _chunk = chunk;
+    // Absent for every traversal that was not given a buffer; the property says so when it is asked.
+    Commands = commands!;
+  }
+
+  /// <summary>
+  ///   The buffer the work of a parallel traversal records into for this chunk. It is not the buffer the
+  ///   traversal was given: what is recorded here reaches that one when every chunk is done, in the order of the
+  ///   chunks. A deferred entity it creates is only a target while this chunk is being worked on. Fails for a
+  ///   traversal that was not given a buffer.
+  /// </summary>
+  public CommandBuffer Commands {
+    get
+    {
+      Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+      return field ?? throw new InvalidOperationException(
+        "This traversal has no command buffer; pass one to ForEachParallel to record commands from its chunks.");
+    }
   }
 
   public int Count {

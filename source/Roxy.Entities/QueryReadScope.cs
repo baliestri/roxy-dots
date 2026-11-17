@@ -38,6 +38,22 @@ public readonly ref struct QueryReadScope {
     (_dispatch ?? new ChunkDispatch()).Run(owner, _plan!, _token, _since, work, null);
   }
 
+  /// <summary>
+  ///   Like <see cref="ForEachParallel(IReadChunkWork)" />, for work that records commands. The work records into
+  ///   the <c>Commands</c> of each chunk it is given, and when every chunk is done <paramref name="commands" />
+  ///   holds what they recorded in the order of the chunks: what the same work would have recorded chunk after
+  ///   chunk on one thread, whatever the number of threads. If the work throws, nothing it recorded is added to
+  ///   <paramref name="commands" />. The buffer must be recording, and may belong to another World.
+  /// </summary>
+  public void ForEachParallel(IReadChunkWork work, CommandBuffer commands) {
+    ArgumentNullException.ThrowIfNull(work);
+    ArgumentNullException.ThrowIfNull(commands);
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    CommandBuffer.RequireRecording(commands.State);
+    (_dispatch ?? new ChunkDispatch()).Run(owner, _plan!, _token, _since, work, null, commands);
+  }
+
   public Enumerator GetEnumerator() {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);

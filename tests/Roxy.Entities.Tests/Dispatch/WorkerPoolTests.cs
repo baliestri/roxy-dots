@@ -90,6 +90,21 @@ public sealed class WorkerPoolTests {
     AssertAllTakePart(pool);
   }
 
+  [Theory]
+  [InlineData(WORKERS)]
+  [InlineData(2)]
+  public void Each_participation_is_told_its_own_slot_and_the_caller_is_slot_zero(int asked) {
+    using var pool = new WorkerPool(WORKERS);
+    var work = new SlotRecorder();
+
+    Assert.True(pool.TryRun(work, asked));
+
+    // The slots are dense: the caller and then the workers that were woken, with none skipped.
+    Assert.Equal(Enumerable.Range(0, asked + 1), work.Slots.Keys.Order());
+    Assert.Equal(Environment.CurrentManagedThreadId, work.Slots[0]);
+    Assert.Equal(asked + 1, work.Slots.Values.Distinct().Count());
+  }
+
   [Fact]
   public void Asking_for_more_workers_than_the_pool_has_uses_all_of_them() {
     using var pool = new WorkerPool(WORKERS);
@@ -360,7 +375,14 @@ public sealed class WorkerPoolTests {
   }
 
   private sealed class Callback(Action body) : IPoolWork {
-    public void Run()
+    public void Run(int slot)
       => body();
+  }
+
+  private sealed class SlotRecorder : IPoolWork {
+    internal ConcurrentDictionary<int, int> Slots { get; } = new();
+
+    public void Run(int slot)
+      => Slots[slot] = Environment.CurrentManagedThreadId;
   }
 }

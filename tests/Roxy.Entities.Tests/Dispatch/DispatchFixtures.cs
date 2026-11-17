@@ -51,6 +51,75 @@ internal static class DispatchFixtures {
     return sum;
   }
 
+  /// <summary>Compares two recordings record by record and byte by byte.</summary>
+  internal static void AssertSameRecording(CommandBuffer expected, CommandBuffer actual) {
+    Assert.Equal(expected.Storage.Count, actual.Storage.Count);
+    Assert.Equal(expected.Storage.PayloadBytes, actual.Storage.PayloadBytes);
+    for (var index = 0; index < expected.Storage.Count; index++) {
+      var expectedRecord = expected.Storage.GetRecord(index);
+      var actualRecord = actual.Storage.GetRecord(index);
+      Assert.Equal(expectedRecord, actualRecord);
+      Assert.True(expected.Storage.GetPayload(in expectedRecord)
+        .SequenceEqual(actual.Storage.GetPayload(in actualRecord)));
+    }
+  }
+
+  /// <summary>
+  ///   What the recording tests record for the rows of one chunk: every row spawns an entity with twice its
+  ///   health, every third row is destroyed, and the others have their health negated.
+  /// </summary>
+  private static void RecordRows(CommandBuffer commands, ReadOnlySpan<Entity> entities,
+    ReadOnlySpan<Health> health) {
+    for (var row = 0; row < entities.Length; row++) {
+      var spawned = commands.Create();
+      commands.Add(spawned, new Health(health[row].Value * 2));
+      if (health[row].Value % 3 == 0) {
+        commands.Destroy(entities[row]);
+      }
+      else {
+        commands.Set(entities[row], new Health(-health[row].Value));
+      }
+    }
+  }
+
+  /// <summary>Records the same commands as <see cref="Recording" />, one chunk after another, on this thread.</summary>
+  internal static void RecordSequentially(World world, CommandBuffer commands) {
+    var query = world.Query().Read<Health>().Prepare();
+    using var scope = query.Read();
+    foreach (var chunk in scope) RecordRows(commands, chunk.Entities, chunk.Read<Health>());
+  }
+
+  /// <summary>Records <see cref="RecordRows" /> for every chunk it is given, into the buffer of that chunk.</summary>
+  internal sealed class Recording(Rendezvous? rendezvous = null) : IReadChunkWork {
+    private int _chunks;
+    private int _missed;
+
+    internal int Chunks => _chunks;
+    internal int MissedRendezvous => _missed;
+
+    public void Execute(QueryReadChunk chunk) {
+      if (rendezvous is not null &&
+          !rendezvous.Arrive()) {
+        Interlocked.Increment(ref _missed);
+      }
+
+      RecordRows(chunk.Commands, chunk.Entities, chunk.Read<Health>());
+      Interlocked.Increment(ref _chunks);
+    }
+  }
+
+  /// <summary>Records like <see cref="Recording" /> and then fails, in the chunks whose first health it is told.</summary>
+  internal sealed class FailingRecording(Func<int, bool> fails, Rendezvous? rendezvous = null) : IReadChunkWork {
+    public void Execute(QueryReadChunk chunk) {
+      rendezvous?.Arrive();
+      var health = chunk.Read<Health>();
+      RecordRows(chunk.Commands, chunk.Entities, health);
+      if (fails(health[0].Value)) {
+        throw new ChunkFailure(health[0].Value);
+      }
+    }
+  }
+
   /// <summary>
   ///   Holds the first thread that arrives until a second one does, so a test that passes proves two threads were
   ///   inside the work at the same time. Later arrivals pass straight through.

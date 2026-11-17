@@ -2,7 +2,9 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using Roxy.Entities.Access;
+using Roxy.Entities.Commands;
 using Roxy.Entities.Queries;
 using Roxy.Entities.Storage;
 
@@ -31,6 +33,7 @@ internal sealed class ChunkDispatch : IPoolWork {
   private World? _owner;
   private QueryPlan? _plan;
   private IReadChunkWork? _read;
+  private CommandStaging? _staging;
   private volatile bool _stopped;
   private AccessToken _token;
   private IWriteChunkWork? _write;
@@ -39,7 +42,7 @@ internal sealed class ChunkDispatch : IPoolWork {
   ///   Takes chunks until none is left or one failed. Every participating thread runs this same loop, the caller
   ///   included, and so does a caller that works alone.
   /// </summary>
-  void IPoolWork.Run() {
+  void IPoolWork.Run(int slot) {
     while (!_stopped) {
       var index = Interlocked.Increment(ref _next) - 1;
       if (index >= _count) {
@@ -47,7 +50,7 @@ internal sealed class ChunkDispatch : IPoolWork {
       }
 
       try {
-        Execute(index);
+        Execute(index, slot);
       }
       catch (Exception exception) {
         // Not swallowed: the failure of the earliest chunk is thrown to the caller once every thread stopped.
@@ -59,10 +62,13 @@ internal sealed class ChunkDispatch : IPoolWork {
 
   /// <summary>
   ///   Runs the work on every chunk the plan selects. The caller holds the access the token stands for, and keeps
-  ///   holding it until this returns, which is only after every thread finished.
+  ///   holding it until this returns, which is only after every thread finished. With
+  ///   <paramref name="commands" />, each chunk records into a buffer of its thread, and what was recorded reaches
+  ///   <paramref name="commands" /> in the order of the chunks once all of them are done, or not at all if one of
+  ///   them failed.
   /// </summary>
   internal void Run(World owner, QueryPlan plan, AccessToken token, ulong since, IReadChunkWork? read,
-    IWriteChunkWork? write) {
+    IWriteChunkWork? write, CommandBuffer? commands = null) {
     if (_active) {
       throw new InvalidOperationException("This prepared query is already running a parallel traversal.");
     }
@@ -74,6 +80,17 @@ internal sealed class ChunkDispatch : IPoolWork {
         return;
       }
 
+      // A thread is only woken for a share of the chunks that is worth it; the caller is one of the threads.
+      var threads = Math.Max(1, _count / CHUNKS_PER_THREAD);
+      var workers = threads > 1 ? owner.Workers : null;
+      threads = workers is null ? 1 : Math.Min(threads, workers.Workers + 1);
+      if (commands is not null) {
+        // The staging buffers belong to the World the commands are for, which need not be the one traversed.
+        var staging = commands.Owner.Staging;
+        staging.Hold(threads);
+        _staging = staging;
+      }
+
       _owner = owner;
       _plan = plan;
       _token = token;
@@ -81,19 +98,23 @@ internal sealed class ChunkDispatch : IPoolWork {
       _write = write;
       _next = 0;
       _stopped = false;
-      // A thread is only woken for a share of the chunks that is worth it; the caller is one of the threads.
       // Without a pool, or with one that cannot take the work, the caller does all of it through the same loop.
-      var threads = _count / CHUNKS_PER_THREAD;
-      if (threads < 2 ||
-          owner.Workers is not { } workers ||
+      if (workers is null ||
+          threads < 2 ||
           !workers.TryRun(this, threads - 1)) {
-        ((IPoolWork)this).Run();
+        ((IPoolWork)this).Run(0);
       }
 
       TakeFault()?.Throw();
+      if (commands is not null) {
+        Deliver(commands);
+      }
     }
     finally {
-      // Nothing of the traversal outlives it: neither the chunks nor the caller's work.
+      // Nothing of the traversal outlives it: neither the chunks nor the caller's work, nor what was recorded
+      // and not delivered.
+      _staging?.Release();
+      _staging = null;
       Array.Clear(_entries, 0, _count);
       _count = 0;
       _owner = null;
@@ -114,18 +135,52 @@ internal sealed class ChunkDispatch : IPoolWork {
         Array.Resize(ref _entries, Math.Max(16, checked(_entries.Length * 2)));
       }
 
-      _entries[_count++] = new Entry(cursor.CurrentBinding, cursor.CurrentChunk);
+      _entries[_count++] = new Entry { Binding = cursor.CurrentBinding, Chunk = cursor.CurrentChunk };
     }
   }
 
-  private void Execute(int index) {
-    var entry = _entries[index];
-    if (_write is { } write) {
-      write.Execute(new QueryWriteChunk(_owner!, _plan!, _token, entry.Binding, entry.Chunk));
+  private void Execute(int index, int slot) {
+    ref var entry = ref _entries[index];
+    if (_staging is not { } staging) {
+      Execute(in entry, null);
       return;
     }
 
-    _read!.Execute(new QueryReadChunk(_owner!, _plan!, _token, entry.Binding, entry.Chunk));
+    // What this chunk records is one run of the buffer of its thread. Only this thread writes this entry.
+    var commands = staging[slot];
+    var mark = commands.BeginSegment();
+    Execute(in entry, commands);
+    entry.Slot = slot;
+    entry.Recorded = commands.Since(mark);
+  }
+
+  private void Execute(in Entry entry, CommandBuffer? commands) {
+    if (_write is { } write) {
+      write.Execute(new QueryWriteChunk(_owner!, _plan!, _token, entry.Binding!, entry.Chunk!, commands));
+      return;
+    }
+
+    _read!.Execute(new QueryReadChunk(_owner!, _plan!, _token, entry.Binding!, entry.Chunk!, commands));
+  }
+
+  // The calling thread hands over what the chunks recorded, in the order of the chunks, which is the order a
+  // sequential traversal would have recorded it in. Room is made first, so the handover cannot stop halfway.
+  private void Deliver(CommandBuffer commands) {
+    var records = 0;
+    var payload = 0;
+    var created = 0;
+    for (var index = 0; index < _count; index++) {
+      var recorded = _entries[index].Recorded;
+      records = checked(records + recorded.RecordCount);
+      payload = checked(payload + recorded.PayloadBytes);
+      created = checked(created + recorded.CreatedCount);
+    }
+
+    commands.Reserve(records, payload, created);
+    for (var index = 0; index < _count; index++) {
+      ref var entry = ref _entries[index];
+      commands.Append(_staging![entry.Slot], entry.Recorded);
+    }
   }
 
   private void Fail(int index, Exception exception) {
@@ -149,5 +204,12 @@ internal sealed class ChunkDispatch : IPoolWork {
     }
   }
 
-  private readonly record struct Entry(QueryArchetypeBinding Binding, ChunkDescriptor Chunk);
+  /// <summary>One selected chunk, and where the commands it recorded are once it ran.</summary>
+  [StructLayout(LayoutKind.Auto)]
+  private struct Entry {
+    internal QueryArchetypeBinding? Binding;
+    internal ChunkDescriptor? Chunk;
+    internal CommandSegment Recorded;
+    internal int Slot;
+  }
 }

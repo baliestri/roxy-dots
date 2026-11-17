@@ -287,16 +287,4 @@ public sealed class CommandStagingTests {
     buffer.Remove<EnableableComponents.Stunned>(entity);
     buffer.Destroy(created);
   }
-
-  private static void AssertSameRecording(CommandBuffer expected, CommandBuffer actual) {
-    Assert.Equal(expected.Storage.Count, actual.Storage.Count);
-    Assert.Equal(expected.Storage.PayloadBytes, actual.Storage.PayloadBytes);
-    for (var index = 0; index < expected.Storage.Count; index++) {
-      var expectedRecord = expected.Storage.GetRecord(index);
-      var actualRecord = actual.Storage.GetRecord(index);
-      Assert.Equal(expectedRecord, actualRecord);
-      Assert.True(expected.Storage.GetPayload(in expectedRecord)
-        .SequenceEqual(actual.Storage.GetPayload(in actualRecord)));
-    }
-  }
 }

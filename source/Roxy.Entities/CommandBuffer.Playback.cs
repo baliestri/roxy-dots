@@ -18,7 +18,7 @@ public sealed partial class CommandBuffer {
   /// </summary>
   public PlaybackResult Playback() {
     RequireRecording(State);
-    var token = _owner.AcquireStructural();
+    var token = Owner.AcquireStructural();
     var index = 0;
     var applied = 0;
     try {
@@ -32,7 +32,7 @@ public sealed partial class CommandBuffer {
           }
           else {
             var resolved = ResolveTarget(in record);
-            error = _owner.ApplyRecorded(token, in resolved, Storage.GetPayload(in resolved));
+            error = Owner.ApplyRecorded(token, in resolved, Storage.GetPayload(in resolved));
           }
         }
         catch (OutOfMemoryException) {
@@ -45,7 +45,7 @@ public sealed partial class CommandBuffer {
 
         applied++;
         _totalApplied = _totalApplied == long.MaxValue ? long.MaxValue : _totalApplied + 1;
-        _owner.OnCommandExecuted();
+        Owner.OnCommandExecuted();
       }
 
       return Finish(new PlaybackResult(applied, -1, PlaybackError.None), CommandBufferState.Completed);
@@ -55,7 +55,7 @@ public sealed partial class CommandBuffer {
       throw;
     }
     finally {
-      _owner.Release(token);
+      Owner.Release(token);
     }
   }
 

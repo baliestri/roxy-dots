@@ -58,7 +58,7 @@ public sealed partial class CommandBuffer {
   /// <summary>Validates the buffer state and an existing entity as the target of a command.</summary>
   private (Entity Entity, int Deferred) Target(Entity entity) {
     RequireRecording(State);
-    _owner.EnsureCommandRecording(entity);
+    Owner.EnsureCommandRecording(entity);
     return (entity, 0);
   }
 
@@ -68,7 +68,7 @@ public sealed partial class CommandBuffer {
   /// </summary>
   private (Entity Entity, int Deferred) Target(DeferredEntity deferred) {
     RequireRecording(State);
-    _owner.EnsureCommandRecording();
+    Owner.EnsureCommandRecording();
     if (deferred.Owner is null) {
       throw new InvalidOperationException("Deferred entity is invalid.");
     }
@@ -95,13 +95,13 @@ public sealed partial class CommandBuffer {
 
   private void RecordWithoutValue<T>(CommandKind kind, (Entity Entity, int Deferred) target)
     where T : unmanaged, IComponent {
-    var component = _owner.ResolveRecordedComponent<T>();
+    var component = Owner.ResolveRecordedComponent<T>();
     Append(Record(kind, target, component.Id, 0), []);
   }
 
   private void RecordValue<T>(CommandKind kind, (Entity Entity, int Deferred) target, in T value)
     where T : unmanaged, IComponent {
-    var component = _owner.ResolveRecordedComponent<T>();
+    var component = Owner.ResolveRecordedComponent<T>();
     if (component.IsTag) {
       throw new InvalidOperationException("Tags have no data storage.");
     }
@@ -120,7 +120,7 @@ public sealed partial class CommandBuffer {
     // A staging buffer is recorded into by one thread while others record into theirs; the World counts its
     // commands when they are appended to the buffer of the run.
     if (!_staging) {
-      _owner.OnCommandRecorded();
+      Owner.OnCommandRecorded();
     }
   }
 }

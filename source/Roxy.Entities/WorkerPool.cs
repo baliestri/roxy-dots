@@ -118,7 +118,7 @@ public sealed class WorkerPool : IDisposable {
 
     ExceptionDispatchInfo? fault;
     try {
-      work.Run();
+      work.Run(0);
     }
     finally {
       // The workers hold references into the caller's work, so nothing continues before they are done.
@@ -164,7 +164,8 @@ public sealed class WorkerPool : IDisposable {
 
   private void Serve(object? state) {
     _isWorkerThread = true;
-    var wake = _wake[(int)state!];
+    var index = (int)state!;
+    var wake = _wake[index];
     while (true) {
       Await(wake);
       if (_stopping) {
@@ -172,7 +173,8 @@ public sealed class WorkerPool : IDisposable {
       }
 
       try {
-        _work!.Run();
+        // Workers are woken in order, so the slots of one piece of work are the caller's zero and then these.
+        _work!.Run(index + 1);
       }
       catch (Exception exception) {
         // Not swallowed: the first one is handed to the thread that asked for the work.

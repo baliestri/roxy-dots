@@ -60,6 +60,7 @@ public sealed partial class World : IDisposable {
     }
 
     _access.MarkDisposed();
+    _staging?.Dispose();
     _chunks.Dispose();
     _resources.Dispose();
   }

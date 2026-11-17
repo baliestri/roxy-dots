@@ -3,16 +3,31 @@
 
 using Roxy.Entities.Access;
 using Roxy.Entities.Commands;
+using Roxy.Entities.Dispatch;
 using Roxy.Entities.Registration;
 
 namespace Roxy.Entities;
 
 public sealed partial class World {
+  private CommandStaging? _staging;
+
   /// <summary>Total commands recorded by every buffer of this World; saturates instead of overflowing.</summary>
   internal long RecordedCommandCount { get; private set; }
 
   /// <summary>Total recorded commands applied by playback in this World; saturates instead of overflowing.</summary>
   internal long ExecutedCommandCount { get; private set; }
+
+  /// <summary>
+  ///   The buffers parallel runs record into before their commands reach a buffer of this World. Created when the
+  ///   first such run needs them.
+  /// </summary>
+  internal CommandStaging Staging {
+    get
+    {
+      EnsureAlive();
+      return _staging ??= new CommandStaging(this);
+    }
+  }
 
   /// <summary>Creates a buffer bound to this World. Capacities are absolute totals and never shrink.</summary>
   public CommandBuffer CreateCommandBuffer(int commandCapacity = 0, int payloadByteCapacity = 0) {

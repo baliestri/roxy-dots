@@ -16,6 +16,19 @@ public sealed partial class CommandBuffer {
   // Creations before this position belong to an earlier chunk of the run and are no longer valid targets.
   private int _segmentCreated;
 
+  /// <summary>The World this buffer records for, which is where a parallel run finds its staging buffers.</summary>
+  internal World Owner { get; }
+
+  /// <summary>
+  ///   Makes room for what is about to be appended, so that appending it cannot fail halfway. The amounts are in
+  ///   addition to what the buffer holds.
+  /// </summary>
+  internal void Reserve(int records, int payloadBytes, int created) {
+    RequireRecording(State);
+    Storage.EnsureCapacity(checked(Storage.Count + records), checked(Storage.PayloadBytes + payloadBytes));
+    ReserveCreated(checked(_deferredCount + created));
+  }
+
   /// <summary>The current position of the recording.</summary>
   internal CommandMark Mark()
     => new(Storage.Count, Storage.PayloadBytes, _deferredCount);
@@ -41,7 +54,7 @@ public sealed partial class CommandBuffer {
   /// </summary>
   internal void Append(CommandBuffer source, CommandSegment segment) {
     RequireRecording(State);
-    if (!ReferenceEquals(source._owner, _owner)) {
+    if (!ReferenceEquals(source.Owner, Owner)) {
       throw new ArgumentException("The commands were recorded for another World.", nameof(source));
     }
 
@@ -53,6 +66,6 @@ public sealed partial class CommandBuffer {
     ReserveCreated(checked(_deferredCount + segment.CreatedCount));
     Storage.AppendRange(source.Storage, segment, _deferredCount - segment.Created);
     _deferredCount += segment.CreatedCount;
-    _owner.OnCommandsRecorded(segment.RecordCount);
+    Owner.OnCommandsRecorded(segment.RecordCount);
   }
 }

@@ -10,10 +10,8 @@ namespace Roxy.Entities;
 ///   state guards detect misuse, they do not synchronize threads.
 /// </summary>
 public sealed partial class CommandBuffer : IDisposable {
-  private readonly World _owner;
-
   internal CommandBuffer(World owner, CommandStorage storage, bool staging = false) {
-    _owner = owner;
+    Owner = owner;
     _staging = staging;
     Storage = storage;
     ReserveCreated(0);

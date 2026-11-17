@@ -4,7 +4,8 @@
 namespace Roxy.Entities;
 
 /// <summary>
-///   Work done on one chunk of a read traversal that <see cref="QueryReadScope.ForEachParallel" /> spreads over
+///   Work done on one chunk of a read traversal that <see cref="QueryReadScope.ForEachParallel(IReadChunkWork)" /> spreads
+///   over
 ///   several threads. <see cref="Execute" /> is called for different chunks at the same time, so whatever an
 ///   implementation keeps outside the chunk is shared between threads and is its own to protect.
 /// </summary>
