@@ -36,6 +36,8 @@ internal static class RunnerTemplateModel {
     foreach (var type in system.RunBefore) orderCalls.Add("Before<" + type + ">");
     model.SetValue("order_calls", orderCalls, true);
     model.SetValue("declares_order", orderCalls.Count != 0, true);
+    // A change filter reads the versions of its component, so it counts as a read of it.
+    foreach (var type in system.Changed) signature.DeclareRead(type);
     signature.WriteTo(model);
     // A parallel run shares one work object between threads, holding copies of what Execute receives besides
     // its row. A system that would need a reference into the World, or a buffer, is rejected before it gets here.
@@ -102,12 +104,16 @@ internal static class RunnerTemplateModel {
     resource.SetValue("index", index, true);
     resource.SetValue("type", parameter.TypeName, true);
     resource.SetValue("declaration", write ? "ref var" : "ref readonly var", true);
+    resource.SetValue("write", write, true);
     resources.Add(resource);
     return (write ? "ref __resource" : "in __resource") + index;
   }
 
   /// <summary>What the parameters of one Execute contribute to its runner, gathered in declaration order.</summary>
   private sealed class Signature {
+    // What a schedule is told the system reads and writes, as calls on the access it declares into.
+    private readonly ScriptArray _accessCalls = [];
+    private readonly HashSet<string> _accessed = new(StringComparer.Ordinal);
     private readonly List<string> _arguments = [];
     private readonly ScriptArray _columns = [];
     private readonly ScriptArray _inputs = [];
@@ -126,7 +132,9 @@ internal static class RunnerTemplateModel {
           break;
         case ParameterKind.WriteColumn or ParameterKind.ReadColumn or ParameterKind.OptionalRead
           or ParameterKind.OptionalWrite:
-          _writes |= parameter.Kind is ParameterKind.WriteColumn or ParameterKind.OptionalWrite;
+          var writesColumn = parameter.Kind is ParameterKind.WriteColumn or ParameterKind.OptionalWrite;
+          _writes |= writesColumn;
+          Declare(writesColumn ? "Write" : "Read", parameter.TypeName);
           _arguments.Add(AddColumn(parameter, _columns, BuilderCalls));
           break;
         case ParameterKind.Input:
@@ -138,8 +146,10 @@ internal static class RunnerTemplateModel {
           _arguments.Add("@" + parameter.Name);
           break;
         case ParameterKind.ReadResource or ParameterKind.WriteResource:
-          // Writing a resource needs exclusive access, like writing a column.
+          // Writing a resource needs a write scope, like writing a column.
           _writes |= parameter.Kind == ParameterKind.WriteResource;
+          Declare(parameter.Kind == ParameterKind.WriteResource ? "WriteResource" : "ReadResource",
+            parameter.TypeName);
           _arguments.Add(AddResource(parameter, _resources));
           break;
         default:
@@ -147,7 +157,24 @@ internal static class RunnerTemplateModel {
       }
     }
 
+    /// <summary>Declares a read of a component no parameter already declared, such as one a change filter watches.</summary>
+    internal void DeclareRead(string type) {
+      if (!_accessed.Contains("Read<" + type + ">") &&
+          !_accessed.Contains("Write<" + type + ">")) {
+        Declare("Read", type);
+      }
+    }
+
     internal void WriteTo(ScriptObject model) {
+      // Through a write scope, Resource borrows for writing; a resource that is only read is borrowed with
+      // ReadResource, so systems that only read it may run at the same time.
+      foreach (var resource in _resources)
+        if (resource is ScriptObject declared) {
+          var write = declared["write"] is true;
+          declared.SetValue("accessor", _writes && !write ? "ReadResource" : "Resource", true);
+        }
+
+      model.SetValue("access_calls", _accessCalls, true);
       model.SetValue("columns", _columns, true);
       model.SetValue("inputs", _inputs, true);
       model.SetValue("resources", _resources, true);
@@ -159,6 +186,13 @@ internal static class RunnerTemplateModel {
       // A schedule has no caller to supply per-run inputs, so only a system without them can be scheduled.
       model.SetValue("schedulable", _inputs.Count == 0, true);
       model.SetValue("arguments", string.Join(", ", _arguments), true);
+    }
+
+    private void Declare(string method, string type) {
+      var call = method + "<" + type + ">";
+      if (_accessed.Add(call)) {
+        _accessCalls.Add(call);
+      }
     }
   }
 }

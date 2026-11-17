@@ -13,6 +13,12 @@ partial struct Count : global::Roxy.Entities.ISchedulable<Count>
   static global::Roxy.Entities.IScheduledSystem global::Roxy.Entities.ISchedulable<Count>.Schedule(global::Roxy.Entities.World world, in Count system)
     => new __Scheduled(new Runner(world), in system);
 
+  static void global::Roxy.Entities.ISchedulable<Count>.DeclareAccess(global::Roxy.Entities.ScheduleAccess access)
+  {
+    access.Read<global::Game.Position>();
+    access.WriteResource<global::Game.Gravity>();
+  }
+
   /// <summary>A runner with the system value a schedule was built with.</summary>
   private sealed class __Scheduled : global::Roxy.Entities.IScheduledSystem
   {
@@ -85,6 +91,12 @@ partial struct Guard : global::Roxy.Entities.ISchedulable<Guard>
 
   static global::Roxy.Entities.IScheduledSystem global::Roxy.Entities.ISchedulable<Guard>.Schedule(global::Roxy.Entities.World world, in Guard system)
     => new __Scheduled(new Runner(world), in system);
+
+  static void global::Roxy.Entities.ISchedulable<Guard>.DeclareAccess(global::Roxy.Entities.ScheduleAccess access)
+  {
+    access.Write<global::Game.Shield>();
+    access.Read<global::Game.Velocity>();
+  }
 
   /// <summary>A runner with the system value a schedule was built with.</summary>
   private sealed class __Scheduled : global::Roxy.Entities.IScheduledSystem
@@ -224,6 +236,13 @@ partial struct Track : global::Roxy.Entities.ISchedulable<Track>
     order.After<global::Game.Systems.Count>();
   }
 
+  static void global::Roxy.Entities.ISchedulable<Track>.DeclareAccess(global::Roxy.Entities.ScheduleAccess access)
+  {
+    access.Read<global::Game.Position>();
+    access.Write<global::Game.Shield>();
+    access.ReadResource<global::Game.Gravity>();
+  }
+
   /// <summary>A runner with the system value a schedule was built with.</summary>
   private sealed class __Scheduled : global::Roxy.Entities.IScheduledSystem
   {
@@ -268,7 +287,7 @@ partial struct Track : global::Roxy.Entities.ISchedulable<Track>
       global::System.ArgumentNullException.ThrowIfNull(@commands);
       var __kernel = system;
       using var __scope = __query.Write();
-      ref readonly var __resource0 = ref __scope.Resource<global::Game.Gravity>();
+      ref readonly var __resource0 = ref __scope.ReadResource<global::Game.Gravity>();
       foreach (var __chunk in __scope)
       {
         var __span0 = __chunk.Read(__column0);
@@ -296,6 +315,11 @@ partial struct Global : global::Roxy.Entities.ISchedulable<Global>
 
   static global::Roxy.Entities.IScheduledSystem global::Roxy.Entities.ISchedulable<Global>.Schedule(global::Roxy.Entities.World world, in Global system)
     => new __Scheduled(new Runner(world), in system);
+
+  static void global::Roxy.Entities.ISchedulable<Global>.DeclareAccess(global::Roxy.Entities.ScheduleAccess access)
+  {
+    access.Read<global::Game.Position>();
+  }
 
   /// <summary>A runner with the system value a schedule was built with.</summary>
   private sealed class __Scheduled : global::Roxy.Entities.IScheduledSystem

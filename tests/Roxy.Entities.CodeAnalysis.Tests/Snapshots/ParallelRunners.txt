@@ -11,6 +11,12 @@ partial struct Guard : global::Roxy.Entities.ISchedulable<Guard>
   static global::Roxy.Entities.IScheduledSystem global::Roxy.Entities.ISchedulable<Guard>.Schedule(global::Roxy.Entities.World world, in Guard system)
     => new __Scheduled(new Runner(world), in system);
 
+  static void global::Roxy.Entities.ISchedulable<Guard>.DeclareAccess(global::Roxy.Entities.ScheduleAccess access)
+  {
+    access.Write<global::Game.Shield>();
+    access.Write<global::Game.Velocity>();
+  }
+
   /// <summary>A runner with the system value a schedule was built with.</summary>
   private sealed class __Scheduled : global::Roxy.Entities.IScheduledSystem
   {
@@ -125,7 +131,7 @@ partial struct Move
       __work.__kernel = system;
       __work.__input0 = @step;
       using var __scope = __query.Write();
-      __work.__resource0 = __scope.Resource<global::Game.Gravity>();
+      __work.__resource0 = __scope.ReadResource<global::Game.Gravity>();
       __scope.ForEachParallel(__work);
     }
 
@@ -175,6 +181,12 @@ partial struct Watch : global::Roxy.Entities.ISchedulable<Watch>
   static void global::Roxy.Entities.ISchedulable<Watch>.DeclareOrder(global::Roxy.Entities.ScheduleOrder order)
   {
     order.After<global::Game.Move>();
+  }
+
+  static void global::Roxy.Entities.ISchedulable<Watch>.DeclareAccess(global::Roxy.Entities.ScheduleAccess access)
+  {
+    access.Read<global::Game.Position>();
+    access.Read<global::Game.Shield>();
   }
 
   /// <summary>A runner with the system value a schedule was built with.</summary>

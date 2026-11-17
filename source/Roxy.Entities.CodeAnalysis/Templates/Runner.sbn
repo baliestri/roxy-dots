@@ -26,6 +26,13 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
   }
 {{~ end ~}}
 
+  static void global::Roxy.Entities.ISchedulable<{{ name }}>.DeclareAccess(global::Roxy.Entities.ScheduleAccess access)
+  {
+{{~ for call in access_calls ~}}
+    access.{{ call }}();
+{{~ end ~}}
+  }
+
   /// <summary>A runner with the system value a schedule was built with.</summary>
   private sealed class __Scheduled : global::Roxy.Entities.IScheduledSystem
   {
@@ -106,7 +113,7 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
 {{~ end ~}}
       using var __scope = __query.{{ scope_method }}();
 {{~ for resource in resources ~}}
-      __work.__resource{{ resource.index }} = __scope.Resource<{{ resource.type }}>();
+      __work.__resource{{ resource.index }} = __scope.{{ resource.accessor }}<{{ resource.type }}>();
 {{~ end ~}}
       __scope.ForEachParallel(__work{{ if wants_commands }}, @{{ commands_name }}{{ end }});
     }
@@ -186,7 +193,7 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
 {{~ end ~}}
       using var __scope = __query.{{ scope_method }}();
 {{~ for resource in resources ~}}
-      {{ resource.declaration }} __resource{{ resource.index }} = ref __scope.Resource<{{ resource.type }}>();
+      {{ resource.declaration }} __resource{{ resource.index }} = ref __scope.{{ resource.accessor }}<{{ resource.type }}>();
 {{~ end ~}}
       foreach (var __chunk in __scope)
       {
