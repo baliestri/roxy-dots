@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using static Roxy.Entities.Benchmarks.BenchmarkComponents;
 
 namespace Roxy.Entities.Benchmarks;
@@ -26,6 +27,31 @@ internal static partial class BenchmarkSystems {
   internal readonly partial struct MoveParallelSystem : ISystem {
     public void Execute(ref Position position, in Velocity velocity)
       => position.Value += velocity.Value;
+  }
+
+  /// <summary>Four systems that each write a different component, so a concurrent group runs them together.</summary>
+  [System]
+  internal readonly partial struct NudgePositionSystem : ISystem {
+    public void Execute(ref Position position)
+      => position.Value += Vector3.UnitX;
+  }
+
+  [System]
+  internal readonly partial struct NudgeVelocitySystem : ISystem {
+    public void Execute(ref Velocity velocity)
+      => velocity.Value += Vector3.UnitY;
+  }
+
+  [System]
+  internal readonly partial struct NudgeDriveSystem : ISystem {
+    public void Execute(ref Drive drive)
+      => drive.Value += Vector3.UnitZ;
+  }
+
+  [System]
+  internal readonly partial struct NudgeHealthSystem : ISystem {
+    public void Execute(ref Health health)
+      => health = new Health(health.Value + 1);
   }
 
   /// <summary>Records one command with a value for every row: what a system that only records costs.</summary>

@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using static Roxy.Entities.Benchmarks.BenchmarkSystems;
 
 namespace Roxy.Entities.Benchmarks;
@@ -18,6 +19,54 @@ internal static class ScheduleBenchmarks {
     int[] sizes = quick ? [1025] : [1, 1025];
     var samples = Program.Samples(quick);
     foreach (var size in sizes) RunSystems(size, samples);
+
+    int[] concurrentSizes = quick ? [100_000] : [10_000, 100_000, 1_000_000];
+    using var pool = new WorkerPool(Math.Max(1, Environment.ProcessorCount - 1));
+    foreach (var size in concurrentSizes) RunConcurrent(size, samples, pool);
+  }
+
+  /// <summary>
+  ///   Four systems that each write a different component, as one group in sequence and as one concurrent group,
+  ///   where they form a single batch. Each World has the pool, so the only difference is the group.
+  /// </summary>
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before anything is disposed.")]
+  private static void RunConcurrent(int size, int samples, WorkerPool pool) {
+    const int NUDGES = 4;
+    var passes = Math.Clamp(2_000_000 / (size * NUDGES), 2, 200_000);
+    (string Name, bool Concurrent)[] variants = [
+      ("schedule/4-systems sequential", false),
+      (FormattableString.Invariant($"schedule/4-systems concurrent workers={pool.Workers}"), true)
+    ];
+    foreach (var (name, concurrent) in variants) {
+      using var world = BenchmarkComponents.CreateRuntime(pool).CreateWorld();
+      for (var index = 0; index < size; index++) {
+        var entity = world.Create();
+        world.Add(entity, new BenchmarkComponents.Position(Vector3.Zero));
+        world.Add(entity, new BenchmarkComponents.Velocity(Vector3.Zero));
+        world.Add(entity, new BenchmarkComponents.Drive(Vector3.Zero));
+        world.Add(entity, new BenchmarkComponents.Health(0));
+      }
+
+      using var schedule = world.Schedule()
+        .Group("Nudge", group =>
+        {
+          if (concurrent) {
+            group.RunConcurrently();
+          }
+
+          group.Add<NudgePositionSystem>().Add<NudgeVelocitySystem>().Add<NudgeDriveSystem>()
+            .Add<NudgeHealthSystem>();
+        })
+        .Build();
+      var update = world.Query().Write<BenchmarkComponents.Position>().Prepare();
+      var read = world.Query().Read<BenchmarkComponents.Position>().Prepare();
+      BenchmarkMeasurement.Run(FormattableString.Invariant($"{name} n={size} passes={passes}"),
+        size * passes * NUDGES, samples, () => QueryBenchmarks.ResetPositions(update),
+        () => SchedulePasses(schedule, passes), () => QueryBenchmarks.ChecksumQuery(read), (long)size * passes,
+        static () => { });
+    }
   }
 
   [SuppressMessage("ReSharper", "AccessToDisposedClosure",
