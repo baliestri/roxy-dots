@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Roxy.Entities.Access;
 
 namespace Roxy.Entities.Tests.Access;
@@ -12,11 +13,15 @@ namespace Roxy.Entities.Tests.Access;
 /// </summary>
 public sealed class AcquisitionVersionTests {
   [Fact]
+  public void A_token_stays_sixteen_bytes()
+    => Assert.Equal(16, Unsafe.SizeOf<AccessToken>());
+
+  [Fact]
   public void A_read_carries_the_current_version_and_does_not_advance_it() {
     var coordinator = new AccessCoordinator();
     var before = coordinator.ChangeVersion;
     var read = coordinator.Acquire(AccessKind.Read);
-    Assert.Equal(before, read.Version);
+    Assert.Equal(before, coordinator.VersionOf(read));
     Assert.Equal(before, coordinator.ChangeVersion);
     coordinator.Release(read);
   }
@@ -29,12 +34,13 @@ public sealed class AcquisitionVersionTests {
     var coordinator = new AccessCoordinator();
     var before = coordinator.ChangeVersion;
     var token = coordinator.Acquire(kind);
-    Assert.Equal(before + 1, token.Version);
-    Assert.Equal(token.Version, coordinator.ChangeVersion);
+    var version = coordinator.VersionOf(token);
+    Assert.Equal(before + 1, version);
+    Assert.Equal(version, coordinator.ChangeVersion);
     coordinator.Release(token);
     // Each one has a version of its own.
     var next = coordinator.Acquire(kind);
-    Assert.Equal(token.Version + 1, next.Version);
+    Assert.Equal(version + 1, coordinator.VersionOf(next));
     coordinator.Release(next);
   }
 

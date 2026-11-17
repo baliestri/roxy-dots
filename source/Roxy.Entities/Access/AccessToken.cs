@@ -6,11 +6,6 @@ using System.Runtime.InteropServices;
 namespace Roxy.Entities.Access;
 
 [StructLayout(LayoutKind.Sequential)]
-internal readonly record struct AccessToken(int Slot, ulong Generation) {
-  /// <summary>
-  ///   The change version of this acquisition: the one it advanced the World to if it can write, the current one
-  ///   otherwise. What it writes is stamped with it, and a query remembers it, so neither depends on what other
-  ///   acquisitions did to the World's version meanwhile.
-  /// </summary>
-  internal ulong Version { get; init; }
-}
+// Kept at sixteen bytes: a token is copied into every scope, enumerator and chunk, and validated on every
+// access. The change version of the acquisition lives with its lease, not here.
+internal readonly record struct AccessToken(int Slot, ulong Generation);

@@ -71,7 +71,8 @@ internal sealed class AccessCoordinator {
       ChangeVersion++;
     }
 
-    return new AccessToken(index, lease.Generation) { Version = ChangeVersion };
+    lease.Version = ChangeVersion;
+    return new AccessToken(index, lease.Generation);
   }
 
   /// <summary>
@@ -110,6 +111,14 @@ internal sealed class AccessCoordinator {
       lease.Resources[lease.ResourceCount++] = new ClaimedResource { Type = resource, Write = write };
     }
   }
+
+  /// <summary>
+  ///   The change version of an acquisition: the one it advanced the World to if it can write, the current one
+  ///   otherwise. What it writes is stamped with it, and a query remembers it, so neither depends on what other
+  ///   acquisitions did to the World's version meanwhile. The caller has checked that the token is active.
+  /// </summary>
+  internal ulong VersionOf(AccessToken token)
+    => _leases[token.Slot].Version;
 
   internal void EnsureActive(AccessToken token, AccessKind requiredKind) {
     ObjectDisposedException.ThrowIf(IsDisposed, this);
@@ -240,7 +249,8 @@ internal sealed class AccessCoordinator {
       ChangeVersion++;
     }
 
-    return new AccessToken(slot, lease.Generation) { Version = ChangeVersion };
+    lease.Version = ChangeVersion;
+    return new AccessToken(slot, lease.Generation);
   }
 
   private void ReleaseHeld(AccessToken token) {
@@ -350,6 +360,7 @@ internal sealed class AccessCoordinator {
 
   private struct Lease {
     internal ulong Generation;
+    internal ulong Version;
     internal bool Active;
     internal AccessKind Kind;
 

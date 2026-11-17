@@ -1,6 +1,8 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using Roxy.Entities.Access;
+
 namespace Roxy.Entities;
 
 public sealed partial class World {
@@ -9,6 +11,10 @@ public sealed partial class World {
   ///   version every write is stamped with.
   /// </summary>
   internal ulong ChangeVersion => _access.ChangeVersion;
+
+  /// <summary>The change version of a held acquisition, which is what it stamps and what a query remembers.</summary>
+  internal ulong VersionOf(AccessToken token)
+    => _access.VersionOf(token);
 
   /// <summary>The change version of the column of <typeparamref name="T" /> in the chunk that holds the entity.</summary>
   internal ulong GetColumnVersion<T>(Entity entity) where T : unmanaged, IComponent {

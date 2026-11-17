@@ -203,7 +203,7 @@ public readonly ref struct QueryWriteChunk {
   // Handing out a mutable span counts as a change of the column in this chunk, whether or not anything is written:
   // the runtime does not compare values. It is one store per borrowed span, never one per row.
   private unsafe Span<T> Borrow<T>(ColumnLayout column) where T : unmanaged, IComponent {
-    _chunk!.Stamp(column, _token.Version);
+    _chunk!.Stamp(column, Owner.VersionOf(_token));
     return new Span<T>((byte*)_chunk.Payload.Address + column.Offset, _chunk.Count);
   }
 

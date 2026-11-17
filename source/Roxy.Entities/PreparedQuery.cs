@@ -51,7 +51,7 @@ public sealed class PreparedQuery {
   // own acquisition, so it will not see it again, and a traversal cut short by an exception still counts.
   private ulong Remember(AccessToken token) {
     var since = _lastTraversal;
-    _lastTraversal = token.Version;
+    _lastTraversal = _owner.VersionOf(token);
     return since;
   }
 }
