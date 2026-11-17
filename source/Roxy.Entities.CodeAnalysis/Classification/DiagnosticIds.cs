@@ -33,8 +33,11 @@ internal static class DiagnosticIds {
   internal const string CONTRADICTORY_ORDER = "ROXY0119";
   internal const string DUPLICATE_ORDER = "ROXY0120";
   internal const string ORDER_WITHOUT_EFFECT = "ROXY0121";
+
   internal const string PARALLEL_WRITES_RESOURCE = "ROXY0122";
-  internal const string PARALLEL_RECORDS_COMMANDS = "ROXY0123";
+
+  // ROXY0123 was the rule against recording commands from a parallel system. It was retired when they became
+  // able to, and the number stays unused.
   internal const string PARALLEL_SHARES_REFERENCE = "ROXY0124";
   internal const string PARALLEL_WITHOUT_EFFECT = "ROXY0125";
   internal const string INVALID_MODULE_SHAPE = "ROXY0201";

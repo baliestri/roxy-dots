@@ -17,15 +17,11 @@ internal static class ParallelClassifier {
     => KnownTypes.HasAttribute(type, KnownTypes.PARALLEL_ATTRIBUTE);
 
   /// <summary>
-  ///   What a parameter of <c>Execute</c> would make every thread write to: a resource by reference, or the one
-  ///   command buffer of the run. Null when the parameter is fine.
+  ///   What a parameter of <c>Execute</c> would make every thread write to: a resource by reference. Null when
+  ///   the parameter is fine. A command buffer is fine, because each thread records into one of its own.
   /// </summary>
   internal static string? Rejects(ParameterKind kind)
-    => kind switch {
-      ParameterKind.WriteResource => DiagnosticIds.PARALLEL_WRITES_RESOURCE,
-      ParameterKind.Commands => DiagnosticIds.PARALLEL_RECORDS_COMMANDS,
-      var _ => null
-    };
+    => kind == ParameterKind.WriteResource ? DiagnosticIds.PARALLEL_WRITES_RESOURCE : null;
 
   /// <summary>
   ///   The state of the system that holds a reference. The system value is copied once per run, so every thread

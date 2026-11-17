@@ -49,9 +49,11 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0120](diagnostics/ROXY0120.md) | Suggestion | The same order constraint is repeated on a system |
 | [ROXY0121](diagnostics/ROXY0121.md) | Warning | An order constraint is where no schedule will ever use it |
 | [ROXY0122](diagnostics/ROXY0122.md) | Error | A `[Parallel]` system takes a `[Resource]` by `ref` |
-| [ROXY0123](diagnostics/ROXY0123.md) | Error | A `[Parallel]` system takes a `CommandBuffer` |
 | [ROXY0124](diagnostics/ROXY0124.md) | Warning | A `[Parallel]` system holds a reference, which every thread shares |
 | [ROXY0125](diagnostics/ROXY0125.md) | Warning | `[Parallel]` on a type that is not a system |
+
+ROXY0123 is retired and its number is not reused. It rejected a `CommandBuffer` in a `[Parallel]` system, which
+is now [supported](Parallel-Systems.md).
 
 Every invalid parameter of an `Execute` is reported, not only the first. A system whose signature uses an
 invalid component reports only the component's error. Warnings and suggestions are only reported for a system

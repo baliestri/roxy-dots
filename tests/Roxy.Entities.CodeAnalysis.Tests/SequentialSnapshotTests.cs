@@ -71,9 +71,57 @@ public sealed class SequentialSnapshotTests {
     }
     """;
 
+  // Parallel systems that record no commands. Their snapshot was taken before a parallel system could record
+  // any, so a change made for those that do shows up here if it leaks.
+  private const string PARALLEL_SOURCE = """
+    using Roxy.Entities;
+
+    namespace Game
+    {
+      [Component] public struct Position : IComponent { public float X; }
+      [Component] public struct Velocity : IComponent { public float X; }
+      [Component] public struct Shield : IEnableableComponent { public int Value; }
+      [Tag] public struct Player : IComponent;
+      public struct Step { public float Value; }
+      public struct Gravity { public float Value; }
+
+      [System]
+      [Parallel]
+      public readonly partial struct Move : ISystem
+      {
+        public void Execute(ref Position position, in Velocity velocity, [Input] in Step step,
+          [Resource] in Gravity gravity) { }
+      }
+
+      [System]
+      [Parallel]
+      [WithAll<Player>]
+      [WithChanged<Position>]
+      [RunAfter<Move>]
+      public readonly partial struct Watch : ISystem
+      {
+        public void Execute(Entity entity, in Position position, OptionalRead<Shield> shield) { }
+      }
+
+      [System]
+      [Parallel]
+      public readonly partial struct Guard : ISystem
+      {
+        public void Execute(ref Shield shield, OptionalWrite<Velocity> velocity) { }
+      }
+    }
+    """;
+
   [Fact]
-  public void Systems_that_are_not_parallel_generate_what_they_always_did() {
-    var (output, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(SOURCE));
+  public void Systems_that_are_not_parallel_generate_what_they_always_did()
+    => AssertSnapshot(SOURCE, SNAPSHOT);
+
+  [Fact]
+  public void Parallel_systems_that_record_no_commands_generate_what_they_did_before_they_could()
+    => AssertSnapshot(PARALLEL_SOURCE, "ParallelRunners.txt");
+
+  private static void AssertSnapshot(string source, string snapshot) {
+    var (output, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(source));
     Assert.Empty(GeneratorHarness.Errors(output));
     var text = new StringBuilder();
     foreach (var tree in result.GeneratedTrees.OrderBy(static tree => Path.GetFileName(tree.FilePath),
@@ -84,7 +132,7 @@ public sealed class SequentialSnapshotTests {
 
     // One newline ends the file, however the last generated tree ends.
     var actual = text.ToString().TrimEnd('\n') + "\n";
-    var path = Path.Combine(SnapshotDirectory(), SNAPSHOT);
+    var path = Path.Combine(SnapshotDirectory(), snapshot);
     if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable(REWRITE_VARIABLE))) {
       File.WriteAllText(path, actual);
     }

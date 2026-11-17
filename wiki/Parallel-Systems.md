@@ -141,12 +141,27 @@ public sealed class Total : IReadChunkWork
 - A warmed-up run allocates no managed memory on the calling thread.
 - `Run` of a parallel runner cannot be called again from inside its own `Execute`.
 
+## Recording commands
+
+- A parallel system declares a `CommandBuffer` in `Execute` and records into it like any other system. `Run`
+  takes the buffer in the same place, and a [schedule](Schedules.md) hands it the buffer of its group.
+- Each thread records into a buffer of its own. When every chunk is done, what they recorded is added to the
+  buffer the run was given in the order of the chunks, and inside each chunk in the order it was recorded: the
+  sequence the same system records without `[Parallel]`. The buffer ends the same with any number of threads,
+  so playing it back gives the same World.
+- What was in the buffer before the run stays before, and what is recorded afterwards comes after.
+- An entity created with `commands.Create()` is a target only for the `Execute` call that created it. Kept for
+  a later call, or passed to `Resolve` after playback, it is refused: the name it had belonged to a buffer of
+  one thread, and the run does not keep it. A sequential system has no such limit.
+- If `Execute` throws, nothing the run recorded is added to the buffer; what it held before is untouched. A
+  sequential system leaves in the buffer what it recorded up to the row that failed, which has no stable
+  meaning across threads.
+- Every command is counted once in the [statistics](Memory-and-Observability.md#statistics).
+
 ## What a parallel system must not do
 
 - **Write a resource.** A `[Resource] ref T` is one value for the World, and every thread would write it. It
   does not compile ([ROXY0122](diagnostics/ROXY0122.md)).
-- **Record commands.** A run has one `CommandBuffer`, and every thread would record into it. It does not compile
-  ([ROXY0123](diagnostics/ROXY0123.md)).
 - **Share an object without protecting it.** A field of the system that holds a reference points at the same
   object on every thread. This is reported as a warning ([ROXY0124](diagnostics/ROXY0124.md)), because the
   compiler cannot tell whether the object is safe to share; suppress it where the system is declared when it

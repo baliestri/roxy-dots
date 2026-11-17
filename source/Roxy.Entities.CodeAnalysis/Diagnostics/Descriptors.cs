@@ -108,8 +108,6 @@ internal static class Descriptors {
   private static void AddParallelRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
     Add(builder, DiagnosticIds.PARALLEL_WRITES_RESOURCE, "Parallel system writes a resource",
       "Resource parameter '{0}' is passed by ref, but a parallel system runs on several threads at once and can only read a resource; pass it by in or remove [Parallel]");
-    Add(builder, DiagnosticIds.PARALLEL_RECORDS_COMMANDS, "Parallel system records commands",
-      "Parameter '{0}' is a command buffer, but a parallel system runs on several threads at once and cannot record commands; remove the parameter or [Parallel]");
     Add(builder, DiagnosticIds.PARALLEL_SHARES_REFERENCE, "Parallel system shares a reference",
       "'{0}' holds a reference, so every thread of this parallel system shares what it refers to, and the runtime does not protect it",
       DiagnosticSeverity.Warning);

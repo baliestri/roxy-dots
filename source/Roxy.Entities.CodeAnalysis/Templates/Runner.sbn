@@ -95,8 +95,11 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
     /// The system, every input and every resource are copied once, before the first row. The run returns when
     /// every chunk finished, and access is released even if Execute throws.
     /// </summary>
-    public void Run(in {{ name }} {{ system_parameter }}{{ for input in inputs }}, in {{ input.type }} @{{ input.name }}{{ end }})
+    public void Run(in {{ name }} {{ system_parameter }}{{ if wants_commands }}, global::Roxy.Entities.CommandBuffer @{{ commands_name }}{{ end }}{{ for input in inputs }}, in {{ input.type }} @{{ input.name }}{{ end }})
     {
+{{~ if wants_commands ~}}
+      global::System.ArgumentNullException.ThrowIfNull(@{{ commands_name }});
+{{~ end ~}}
       __work.__kernel = {{ system_parameter }};
 {{~ for input in inputs ~}}
       __work.__input{{ input.index }} = @{{ input.name }};
@@ -105,7 +108,7 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
 {{~ for resource in resources ~}}
       __work.__resource{{ resource.index }} = __scope.Resource<{{ resource.type }}>();
 {{~ end ~}}
-      __scope.ForEachParallel(__work);
+      __scope.ForEachParallel(__work{{ if wants_commands }}, @{{ commands_name }}{{ end }});
     }
 
     /// <summary>What every thread of a run shares: copies of what Execute receives besides its row.</summary>
@@ -131,6 +134,9 @@ partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulab
 
       public void Execute(global::Roxy.Entities.Query{{ scope_method }}Chunk __chunk)
       {
+{{~ if wants_commands ~}}
+        var @{{ commands_name }} = __chunk.Commands;
+{{~ end ~}}
 {{ chunk_body ~}}
       }
     }

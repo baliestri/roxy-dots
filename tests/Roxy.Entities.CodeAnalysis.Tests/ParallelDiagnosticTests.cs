@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using Microsoft.CodeAnalysis;
+using Roxy.Entities.CodeAnalysis.Diagnostics;
 using Roxy.Entities.CodeAnalysis.Tests.Harness;
 
 namespace Roxy.Entities.CodeAnalysis.Tests;
@@ -28,7 +29,6 @@ public sealed class ParallelDiagnosticTests {
     => new() {
       // ID, severity, primary constructor and body prefix of S, parameters of Execute, text at the location.
       { "ROXY0122", DiagnosticSeverity.Error, "", "ref Position p, [Resource] ref Gravity gravity", "gravity" },
-      { "ROXY0123", DiagnosticSeverity.Error, "", "ref Position p, CommandBuffer commands", "commands" },
       { "ROXY0124", DiagnosticSeverity.Warning, "(Tally tally) | void Use() => _ = tally;", "ref Position p", "tally" }, {
         "ROXY0124", DiagnosticSeverity.Warning, "(int[] totals) | void Use() => _ = totals;", "ref Position p", "totals"
       }, {
@@ -87,6 +87,9 @@ public sealed class ParallelDiagnosticTests {
   [InlineData(" | private static readonly Tally Shared = new();", "ref Position p")]
   [InlineData("", "ref Position p, [Input] in Step step, [Resource] in Gravity gravity, Entity entity")]
   [InlineData("", "in Position p")]
+  // Each thread records into a buffer of its own, so the buffer of the run is not shared either.
+  [InlineData("", "in Position p, Entity entity, CommandBuffer commands")]
+  [InlineData("", "ref Position p, CommandBuffer commands, [Input] in Step step")]
   public async Task A_parallel_system_that_shares_nothing_reports_nothing(string declaration, string parameters) {
     var compilation = GeneratorHarness.Compile(PREAMBLE + System("[Parallel]", declaration, parameters));
     Assert.Empty(await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken));
@@ -95,12 +98,12 @@ public sealed class ParallelDiagnosticTests {
   }
 
   [Fact]
-  public async Task Both_errors_are_reported_and_the_warning_waits_for_a_system_without_errors() {
+  public async Task Every_error_is_reported_and_the_warning_waits_for_a_system_without_errors() {
     var compilation = GeneratorHarness.Compile(PREAMBLE + System("[Parallel]",
       "(Tally tally) | void Use() => _ = tally;",
-      "ref Position p, [Resource] ref Gravity gravity, CommandBuffer commands"));
+      "ref Position p, [Resource] ref Gravity gravity, [Resource] ref Step step, CommandBuffer commands"));
     var diagnostics = await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken);
-    Assert.Equal(["ROXY0122", "ROXY0123"],
+    Assert.Equal(["ROXY0122", "ROXY0122"],
       diagnostics.Select(static diagnostic => diagnostic.Id).Order(StringComparer.Ordinal), StringComparer.Ordinal);
     // Nothing is generated, and nothing cascades from that.
     var (output, result) = GeneratorHarness.RunGenerator(compilation);
@@ -140,6 +143,11 @@ public sealed class ParallelDiagnosticTests {
     Assert.Equal("Parallel", text.ToString(diagnostic.Location.SourceSpan));
     Assert.Contains("'Plain'", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
   }
+
+  [Fact]
+  public void The_rule_against_recording_commands_is_retired_and_its_number_is_not_reused()
+    => Assert.DoesNotContain(Descriptors.All, static descriptor
+      => string.Equals(descriptor.Id, "ROXY0123", StringComparison.Ordinal));
 
   // The declaration is "<primary constructor> | <first member>"; either side may be empty.
   private static string System(string attributes, string declaration, string parameters) {
