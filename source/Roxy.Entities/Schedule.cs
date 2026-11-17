@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using Roxy.Entities.Dispatch;
 using Roxy.Entities.Scheduling;
 
 namespace Roxy.Entities;
@@ -53,18 +54,18 @@ public sealed class Schedule : IDisposable {
     Run(_groups[index]);
   }
 
-  /// <summary>Prepares the systems of every group, which are already in the order they will run.</summary>
-  internal static Schedule Create(World world, List<(string Name, List<ScheduleEntry> Entries)> definitions) {
-    var groups = new Group[definitions.Count];
+  /// <summary>Prepares the systems of every group, which are already in the order and batches they will run in.</summary>
+  internal static Schedule Create(World world, List<ScheduleGroupPlan> plans) {
+    var groups = new Group[plans.Count];
     var created = 0;
     try {
-      foreach (var (name, entries) in definitions) {
-        var systems = new IScheduledSystem[entries.Count];
+      foreach (var plan in plans) {
+        var systems = new IScheduledSystem[plan.Entries.Count];
         for (var index = 0; index < systems.Length; index++)
-          systems[index] = entries[index].Factory(world) ??
+          systems[index] = plan.Entries[index].Factory(world) ??
                            throw new InvalidOperationException("A system was scheduled as null.");
 
-        groups[created] = new Group(name, systems, world.CreateCommandBuffer());
+        groups[created] = new Group(plan.Name, systems, plan.Batches, world.CreateCommandBuffer());
         created++;
       }
 
@@ -84,7 +85,7 @@ public sealed class Schedule : IDisposable {
     // Also clears what a failed playback of the previous run left behind.
     commands.Reset();
     try {
-      foreach (var system in group.Systems) system.Run(commands);
+      RunBatches(group, commands);
     }
     catch {
       // What the group recorded so far is discarded; the exception is the only trace of it.
@@ -103,11 +104,31 @@ public sealed class Schedule : IDisposable {
     }
   }
 
-  private sealed class Group(string name, IScheduledSystem[] systems, CommandBuffer commands) {
+  // A batch of one runs as every system of a group always ran, straight into the buffer of the group.
+  private void RunBatches(Group group, CommandBuffer commands) {
+    var start = 0;
+    foreach (var size in group.Batches) {
+      if (size == 1) {
+        group.Systems[start].Run(commands);
+      }
+      else {
+        group.Dispatch!.Run(_world, group.Systems, start, size, commands);
+      }
+
+      start += size;
+    }
+  }
+
+  private sealed class Group(string name, IScheduledSystem[] systems, int[] batches, CommandBuffer commands) {
     internal string Name { get; } = name;
 
     internal IScheduledSystem[] Systems { get; } = systems;
 
+    internal int[] Batches { get; } = batches;
+
     internal CommandBuffer Commands { get; } = commands;
+
+    /// <summary>Present only when a batch of the group has more than one system.</summary>
+    internal BatchDispatch? Dispatch { get; } = batches.Any(static size => size > 1) ? new BatchDispatch() : null;
   }
 }

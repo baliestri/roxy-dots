@@ -45,12 +45,8 @@ public sealed class ScheduleBuilder {
   ///   Orders the systems of every group, cuts the concurrent ones into batches, prepares the systems for the
   ///   World and creates the schedule. It fails like preparing a system does, and then nothing is created.
   /// </summary>
-  public Schedule Build() {
-    var plan = Plan();
-    var groups = new List<(string Name, List<ScheduleEntry> Entries)>(plan.Count);
-    foreach (var group in plan) groups.Add((group.Name, group.Entries));
-    return Schedule.Create(_world, groups);
-  }
+  public Schedule Build()
+    => Schedule.Create(_world, Plan());
 
   /// <summary>The groups as they will run, sorted and cut into batches, without preparing anything.</summary>
   internal List<ScheduleGroupPlan> Plan() {
