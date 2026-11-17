@@ -46,6 +46,8 @@ internal static class ParallelSmoke {
     Check(scheduled is { Rows: ENTITIES, Total: 5L * ENTITIES },
       "A scheduled parallel system did not run after the one it waits for.");
 
+    RecordCommands(world);
+
     // Without its workers the same runner does all the work on the calling thread.
     pool.Dispose();
     glide.Run(new GlideSystem(2));
@@ -53,6 +55,29 @@ internal static class ParallelSmoke {
     AuditSystem.Prepare(world).Run(new AuditSystem(alone));
     Check(alone is { Rows: ENTITIES, Total: 8L * ENTITIES },
       "A parallel system did not run on the calling thread once the pool was disposed.");
+  }
+
+  // Parallel systems that record: every position is at five by now, so each sprout has a health of five. The
+  // first group creates one entity per position, and the second, which sees them, destroys every one of them.
+  private static void RecordCommands(World world) {
+    var recorded = world.GetStatistics().CommandsRecorded;
+    using var schedule = world.Schedule()
+      .Group("Sprout", static group => group.Add<SproutSystem>())
+      .Group("Wilt", static group => group.Add(new WiltSystem(5)))
+      .Build();
+
+    schedule.Run("Sprout");
+    Check(world.EntityCount == 2 * ENTITIES, "A parallel system did not create one entity for each row.");
+    // A creation and an addition for each row, counted once although they were recorded on several threads.
+    Check(world.GetStatistics().CommandsRecorded == recorded + 2L * ENTITIES,
+      "Commands recorded by a parallel system were not counted once.");
+
+    schedule.Run("Wilt");
+    Check(world.EntityCount == ENTITIES, "A parallel system did not destroy the entities the previous group created.");
+
+    // Both groups in one run leave the World as it was: what the first records exists for the second.
+    schedule.Run();
+    Check(world.EntityCount == ENTITIES, "A schedule of parallel systems that record did not come full circle.");
   }
 
   private static void Populate(World world) {

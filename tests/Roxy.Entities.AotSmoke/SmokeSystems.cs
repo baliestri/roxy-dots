@@ -174,6 +174,27 @@ internal static partial class SmokeSystems {
       => audit.Add(position.Value.X);
   }
 
+  /// <summary>Records, on several threads, the creation of one entity for each position, with a health of its own.</summary>
+  [System]
+  [Parallel]
+  internal readonly partial struct SproutSystem : ISystem {
+    public void Execute(in Position position, CommandBuffer commands) {
+      var sprout = commands.Create();
+      commands.Add(sprout, new Health((int)position.Value.X));
+    }
+  }
+
+  /// <summary>Records, on several threads, the destruction of every entity whose health reached the threshold.</summary>
+  [System]
+  [Parallel]
+  internal readonly partial struct WiltSystem(int threshold) : ISystem {
+    public void Execute(Entity entity, in Health health, CommandBuffer commands) {
+      if (health.Value >= threshold) {
+        commands.Destroy(entity);
+      }
+    }
+  }
+
   /// <summary>Counts the entities that have a position; it has no column and only writes a resource.</summary>
   [System]
   [WithAll<Position>]
