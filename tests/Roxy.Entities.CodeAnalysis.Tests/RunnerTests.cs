@@ -5,6 +5,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using Roxy.Entities.CodeAnalysis.Tests.Fixtures;
+using Roxy.Entities.CodeAnalysis.Tests.Harness;
 using static Roxy.Entities.CodeAnalysis.Tests.Fixtures.GeneratedSystems;
 
 namespace Roxy.Entities.CodeAnalysis.Tests;
@@ -162,7 +163,7 @@ public sealed class RunnerTests {
     for (var iteration = 0; iteration < 128; iteration++) runner.Run(in system);
     // Retire unused allocation-context bytes outside the snapshot (dotnet/runtime#134724).
     GC.Collect(2, GCCollectionMode.Forced, true, false);
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var iteration = 0; iteration < 1000; iteration++) runner.Run(in system);
     var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
     Assert.Equal(0L, allocated);

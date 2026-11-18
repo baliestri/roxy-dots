@@ -3,6 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using Roxy.Entities.Tests.Fixtures;
 
 namespace Roxy.Entities.Tests.Access;
 
@@ -197,7 +198,7 @@ public sealed class AccessBatchTests {
     using var batch = world.OpenBatch(SLOTS);
     using var scope = query.Write();
     Touch(scope);
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var round = 0; round < 100; round++) Touch(scope);
     Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
   }

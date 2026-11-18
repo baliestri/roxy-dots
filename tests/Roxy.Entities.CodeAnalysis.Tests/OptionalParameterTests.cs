@@ -133,7 +133,7 @@ public sealed class OptionalParameterTests {
     for (var iteration = 0; iteration < 128; iteration++) runner.Run(in system);
     // Retire unused allocation-context bytes outside the snapshot (dotnet/runtime#134724).
     GC.Collect(2, GCCollectionMode.Forced, true, false);
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var iteration = 0; iteration < 1000; iteration++) runner.Run(in system);
     var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
     Assert.Equal(0L, allocated);

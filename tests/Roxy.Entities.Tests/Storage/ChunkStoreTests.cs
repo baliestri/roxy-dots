@@ -114,7 +114,7 @@ public sealed class ChunkStoreTests {
     using var aborted = store.PrepareAppend(empty);
     var copy = aborted;
     aborted.Dispose();
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     using var current = store.PrepareAppend(empty);
     copy.Dispose();
     current.Publish(new Entity(1, 1, 1));
@@ -133,7 +133,7 @@ public sealed class ChunkStoreTests {
     using var store = new ChunkStore(new TrackingNativeAllocator(), faults);
     using var append = store.PrepareAppend(Empty());
     faults.Arm(PreparationStage.TargetAppend);
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     append.Publish(new Entity(1, 0, 1));
     var after = GC.GetAllocatedBytesForCurrentThread();
     Assert.Equal(before, after);
@@ -152,7 +152,7 @@ public sealed class ChunkStoreTests {
     next.Publish(new Entity(1, 5000, 1));
     Assert.NotSame(full, next.Chunk);
     store.PrepareRemoval(full);
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     var moved = full.RemoveAt(0);
     store.PublishRemoval(full);
     var after = GC.GetAllocatedBytesForCurrentThread();

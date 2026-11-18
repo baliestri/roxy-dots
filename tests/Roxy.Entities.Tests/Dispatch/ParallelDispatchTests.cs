@@ -305,7 +305,7 @@ public sealed class ParallelDispatchTests {
     Run(query, work);
     Run(query, work);
 
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var round = 0; round < 10; round++) Run(query, work);
     var after = GC.GetAllocatedBytesForCurrentThread();
 

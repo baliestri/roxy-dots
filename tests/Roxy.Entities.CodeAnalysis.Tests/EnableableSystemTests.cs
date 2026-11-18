@@ -109,7 +109,7 @@ public sealed class EnableableSystemTests {
 
     // Retire unused allocation-context bytes outside the snapshot (dotnet/runtime#134724).
     GC.Collect(2, GCCollectionMode.Forced, true, false);
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var iteration = 0; iteration < 1000; iteration++) {
       runner.Run(default);
       peek.Run(default);

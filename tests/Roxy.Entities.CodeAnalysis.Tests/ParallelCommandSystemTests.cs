@@ -160,7 +160,7 @@ public sealed class ParallelCommandSystemTests {
       runner.Run(default, commands);
     }
 
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var round = 0; round < 10; round++) {
       commands.Reset();
       runner.Run(default, commands);

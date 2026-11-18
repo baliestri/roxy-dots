@@ -268,7 +268,7 @@ public sealed class EntityLifecycleTests {
     using var world = new RuntimeBuilder().Build().CreateWorld(allocator);
     var anchor = world.Create();
     world.Destroy(world.Create());
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var index = 0; index < 100; index++) world.Destroy(world.Create());
 
     var after = GC.GetAllocatedBytesForCurrentThread();

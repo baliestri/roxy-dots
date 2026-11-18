@@ -223,7 +223,7 @@ public sealed class CommandStagingTests {
     target.Append(staging, segment);
     target.Reset();
 
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     target.Append(staging, segment);
     target.Append(staging, segment);
     var after = GC.GetAllocatedBytesForCurrentThread();

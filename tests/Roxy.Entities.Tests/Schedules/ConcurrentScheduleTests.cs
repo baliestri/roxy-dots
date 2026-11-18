@@ -3,6 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using Roxy.Entities.Tests.Fixtures;
 using static Roxy.Entities.Tests.Schedules.ConcurrentSystems;
 
 namespace Roxy.Entities.Tests.Schedules;
@@ -144,7 +145,7 @@ public sealed class ConcurrentScheduleTests {
       .Build();
     for (var round = 0; round < 3; round++) schedule.Run();
 
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var round = 0; round < 10; round++) schedule.Run();
     Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
   }

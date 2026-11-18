@@ -25,7 +25,7 @@ public sealed class AccessAllocationTests {
         Assert.Equal(index, read.Get<Health>(entity).Value);
       }
 
-      var before = GC.GetAllocatedBytesForCurrentThread();
+      var before = AllocationMeasurement.Start();
       for (var index = 0; index < 1000; index++) {
         using var write = world.Write();
         write.Get<Health>(entity).Value = index;

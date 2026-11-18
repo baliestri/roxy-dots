@@ -173,7 +173,7 @@ public sealed class ParallelSystemTests {
     runner.Run(system, step);
     runner.Run(system, step);
 
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var round = 0; round < 10; round++) runner.Run(system, step);
     var after = GC.GetAllocatedBytesForCurrentThread();
 

@@ -3,6 +3,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using Roxy.Entities.Dispatch;
+using Roxy.Entities.Tests.Fixtures;
 using static Roxy.Entities.Tests.Dispatch.DispatchFixtures;
 
 namespace Roxy.Entities.Tests.Dispatch;
@@ -271,7 +272,7 @@ public sealed class ParallelCommandTests {
       Record(query, work, commands);
     }
 
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var round = 0; round < 10; round++) {
       commands.Reset();
       Record(query, work, commands);
@@ -312,7 +313,7 @@ public sealed class ParallelCommandTests {
       var work = new Recording();
       commands.Reset();
 
-      var before = GC.GetAllocatedBytesForCurrentThread();
+      var before = AllocationMeasurement.Start();
       Record(query, work, commands);
       var after = GC.GetAllocatedBytesForCurrentThread();
 

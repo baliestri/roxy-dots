@@ -167,7 +167,7 @@ public sealed class WorldLifetimeTests {
     using var world = CreateRuntime().CreateWorld();
     world.Read().Dispose();
     world.Write().Dispose();
-    var before = GC.GetAllocatedBytesForCurrentThread();
+    var before = AllocationMeasurement.Start();
     for (var index = 0; index < 100; index++) {
       world.Read().Dispose();
       world.Write().Dispose();
