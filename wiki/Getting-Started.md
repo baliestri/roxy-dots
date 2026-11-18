@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- .NET SDK **10.0.403** or a later patch of the same band. Projects target `net10.0`.
+- .NET SDK **10.0.404** or a later patch of the same band. Projects target `net10.0`.
 - Supported platforms: Windows x64 and Linux x64, under the JIT and under NativeAOT.
 - NativeAOT publishing needs a native toolchain:
   - Windows: Visual Studio Build Tools with the **Desktop development with C++** workload. If linking fails

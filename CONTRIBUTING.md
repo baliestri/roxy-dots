@@ -5,7 +5,7 @@ behaves, see the [wiki](wiki/Home.md).
 
 ## Prerequisites
 
-- .NET SDK **10.0.403**, pinned by `global.json` with `rollForward: latestPatch` and previews disabled.
+- .NET SDK **10.0.404**, pinned by `global.json` with `rollForward: latestPatch` and previews disabled.
 - PowerShell 7 (`pwsh`) for the task script.
 - JetBrains ReSharper command line tools, available as `jb`
   (`dotnet tool install -g JetBrains.ReSharper.GlobalTools`), for code cleanup and inspection.

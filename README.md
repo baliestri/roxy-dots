@@ -101,7 +101,7 @@ public readonly partial struct MovementSystem : ISystem
 
 ## Getting started
 
-Roxy needs the .NET SDK 10.0.403 or a later patch. It is not published to a package feed yet, so for now you
+Roxy needs the .NET SDK 10.0.404 or a later patch. It is not published to a package feed yet, so for now you
 reference the projects from source; [Getting started](wiki/Getting-Started.md) shows how.
 
 ```powershell

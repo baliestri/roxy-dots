@@ -332,7 +332,7 @@ public readonly partial struct ReportSystem : ISystem
 
 ## Compiler and IDE support
 
-The generator targets the compiler that ships with SDK 10.0.403; older compilers are not validated. It has been
+The generator targets the compiler that ships with SDK 10.0.404; older compilers are not validated. It has been
 validated with the SDK command line on Windows and Linux.
 
 Inside an IDE, the generator, the analyzers, and the [automatic fixes](Diagnostics.md#automatic-fixes) were
