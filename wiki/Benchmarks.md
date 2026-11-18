@@ -23,6 +23,9 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   so its cost shows as the difference of those scenarios from a run made before it existed.
 - **Schedules.** The same three systems run through a schedule and by calling their runners by hand. The
   difference is what a schedule adds per system.
+- **Concurrent groups.** Four systems that each write a different component, as one group in sequence and as
+  one [concurrent group](Schedules.md#concurrent-groups), where they form a single batch, at several sizes and
+  with one worker per remaining logical processor.
 - **Parallel runners.** The same work as the plain runner through a [parallel](Parallel-Systems.md) one, at
   several sizes: the plain runner as the reference, the parallel runner without workers, which shows what it
   costs on the calling thread alone, and the parallel runner with one worker per remaining logical processor.

@@ -298,9 +298,12 @@ public readonly partial struct ReportSystem : ISystem
   records changes for one.
 - A system with no `[Input]` can also be added to a [schedule](Schedules.md), which calls the runner itself and
   plays the commands back at the end of each group. For such a system the generator implements
-  `ISchedulable<TSystem>`: `Schedule`, which prepares the runner, and, when the system has order attributes,
-  `DeclareOrder`, which hands them to the schedule being built. A type that implements `ISchedulable<T>` by
-  hand can do the same, and must also implement `ISystem` to be named by a constraint.
+  `ISchedulable<TSystem>`: `Schedule`, which prepares the runner; `DeclareAccess`, which declares what the
+  system reads and writes, for [concurrent groups](Schedules.md#concurrent-groups); and, when the system has
+  order attributes, `DeclareOrder`, which hands them to the schedule being built. A type that implements
+  `ISchedulable<T>` by hand can do the same, and must also implement `ISystem` to be named by a constraint.
+- A runner whose `Execute` writes something but only reads a resource borrows that resource with
+  `ReadResource<T>()`, so it counts as a read.
 - Writes made before an exception are not rolled back.
 - Because the run holds access to the World, `Execute` cannot change its structure: creating or destroying
   entities, adding or removing components, setting or removing a resource, and playing back a command buffer

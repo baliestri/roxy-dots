@@ -108,6 +108,8 @@ public readonly partial struct FallSystem : ISystem
 
 - `Resource<T>()` is available on the scopes of `World.Read()` and `World.Write()` and on the scopes of a
   [prepared query](Queries.md). A read scope returns a read-only reference; a write scope returns a mutable one.
+  The scope of a prepared query for writing also has `ReadResource<T>()`, which returns a read-only reference
+  and counts as a read when systems run [together](Schedules.md#concurrent-groups).
 - The reference belongs to the scope. Do not keep it after the scope ends.
 - Asking for a resource that does not exist throws `InvalidOperationException`.
 - There is no access to a resource outside a scope.

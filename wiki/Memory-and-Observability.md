@@ -25,10 +25,15 @@
   until the first parallel traversal, grown when a traversal selects more chunks than any before it, and
   cleared after each one. Each parallel runner also keeps one object with its copies of the system, the inputs,
   and the resources.
-- A World whose buffers are recorded into by parallel runs keeps one internal command buffer per thread that
-  took part, created when the first such run needs them and reused by every run. They grow like any buffer,
-  keep their capacity, are emptied after each run, and are released with the World. They appear in no
-  statistics: a command is counted when it reaches the buffer the run was given.
+- A World whose buffers are recorded into by parallel runs or by [concurrent groups](Schedules.md#concurrent-groups)
+  keeps sets of internal command buffers: a run takes a set, with one buffer per thread or per system of a
+  batch, and returns it when it ends, so runs at the same time never share one. Sets are created when first
+  needed and reused. They grow like any buffer, keep their capacity, are emptied after each run, and are
+  released with the World. They appear in no statistics: a command is counted when it reaches the buffer the
+  run was given.
+- A concurrent group keeps one reusable object for running its batches. While a batch runs, the World keeps,
+  for each held acquisition, the query it is for and the resources it used, in arrays reused from one batch to
+  the next.
 
 ## Resources
 

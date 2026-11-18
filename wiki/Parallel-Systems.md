@@ -124,6 +124,8 @@ public sealed class Total : IReadChunkWork
   the slowest thread and can end up slower than on one thread.
 - A pool does one piece of work at a time. If two Worlds ask at the same moment from different threads, the
   second one does its work alone instead of waiting, and so does work started from a worker thread.
+- The same pool also runs, at the same time, systems of a [concurrent group](Schedules.md#concurrent-groups)
+  that do not conflict. A parallel system in such a batch goes through its chunks on its own thread.
 
 ## Marking a system
 
@@ -335,4 +337,5 @@ The generated runner uses a public form that also works with a query written by 
   recording and may belong to another World than the one traversed.
 - `Commands` throws for a chunk of a traversal that was given no buffer, which includes every sequential
   traversal.
-- The work cannot start another traversal that records commands for the same World.
+- The work cannot start a traversal that records commands, for any World: that traversal's buffer would be
+  handed commands from several threads at once.

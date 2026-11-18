@@ -277,6 +277,162 @@ system or cycle, and `Systems` lists the systems involved.
 | A system runs before a system of an earlier group, or after a system of a later group | The system that declares the constraint, then the one it names | The group of the named system |
 | The constraints of a group form a cycle | The path, starting at the member that was added first: each system runs before the next, and the last is the first again | null |
 
+## Concurrent groups
+
+A group can let systems that do not conflict run at the same time, on the workers the runtime was lent (see
+[parallel systems](Parallel-Systems.md#the-worker-pool)). This complete `Program.cs` has two systems that run
+together and a third that waits for them:
+
+```csharp
+using System;
+using Roxy.Entities;
+
+using var workers = new WorkerPool(3);
+var runtime = new RuntimeBuilder().AddModule<GameModule>().UseWorkers(workers).Build();
+using var world = runtime.CreateWorld();
+
+for (var index = 0; index < 10_000; index++)
+{
+  var entity = world.Create();
+  world.Add(entity, new Position { X = index });
+  world.Add(entity, new Hunger { Value = index % 10 });
+}
+
+world.SetResource(new Tick { Seconds = 1 });
+
+// Walk and Starve write different components and only read Tick, so they run at the same time. Settle writes
+// positions too, so it waits for the batch before it.
+using var schedule = world.Schedule()
+  .Group("Simulation", group => group
+    .RunConcurrently()
+    .Add<WalkSystem>()
+    .Add<StarveSystem>()
+    .Add<SettleSystem>())
+  .Build();
+
+schedule.Run();
+
+var query = world.Query().Read<Position>().Read<Hunger>().Prepare();
+using (var scope = query.Read())
+{
+  long positions = 0;
+  long hunger = 0;
+  foreach (var chunk in scope)
+  {
+    foreach (var position in chunk.Read<Position>())
+    {
+      positions += (long)position.X;
+    }
+
+    foreach (var value in chunk.Read<Hunger>())
+    {
+      hunger += value.Value;
+    }
+  }
+
+  Console.WriteLine(positions); // 100010000 (every position walked one and was then doubled)
+  Console.WriteLine(hunger);    // 55000 (every hunger grew by one)
+}
+
+Console.WriteLine(world.EntityCount); // 11000 (one entity recorded for every hunger that reached ten)
+
+[Module]
+public partial struct GameModule;
+
+[Component]
+public struct Position : IComponent
+{
+  public float X;
+}
+
+[Component]
+public struct Hunger : IComponent
+{
+  public int Value;
+}
+
+public struct Tick
+{
+  public float Seconds;
+}
+
+[System]
+public readonly partial struct WalkSystem : ISystem
+{
+  public void Execute(ref Position position, [Resource] in Tick tick)
+    => position.X += tick.Seconds;
+}
+
+[System]
+public readonly partial struct StarveSystem : ISystem
+{
+  public void Execute(ref Hunger hunger, [Resource] in Tick tick, CommandBuffer commands)
+  {
+    hunger.Value += (int)tick.Seconds;
+    if (hunger.Value == 10)
+    {
+      // Recorded into a buffer of its own while Walk runs, and handed to the group in the order of the group.
+      commands.Add(commands.Create(), new Hunger { Value = 0 });
+    }
+  }
+}
+
+[System]
+public readonly partial struct SettleSystem : ISystem
+{
+  public void Execute(ref Position position)
+    => position.X *= 2;
+}
+```
+
+### What runs together
+
+- `RunConcurrently()` on the group builder asks for it. A group that does not ask runs exactly as before.
+- Every system declares what it reads and writes. The generator writes that declaration from the parameters of
+  `Execute`:
+
+  | In the signature | Declared |
+  | --- | --- |
+  | `ref T`, `OptionalWrite<T>` | a write of `T` |
+  | `in T`, `OptionalRead<T>`, `[WithChanged<T>]` | a read of `T` |
+  | `[Resource] ref T` / `[Resource] in T` | a write / a read of the resource `T` |
+  | `Entity`, `CommandBuffer`, `[WithAll]`, `[WithAny]`, `[WithNone]` | nothing |
+
+- Two systems conflict when they touch the same component or resource and at least one writes it.
+- When the schedule is built, the group, already in its [final order](#order), is cut into consecutive batches.
+  A system joins the current batch when it conflicts with none of its systems and declares no order with any
+  of them, in either direction; otherwise it starts the next batch. A batch starts when the previous one
+  finished.
+- The same system added twice shares a batch with itself only when it writes nothing.
+
+### What stays the same
+
+- The result is the one of the same group run in sequence: inside a batch, no system writes what another reads
+  or writes.
+- The commands of every system reach the buffer of the group in the order of the group, and the buffer is still
+  played back when the group ends.
+- A `DeferredEntity` created by a system of a batch of several is only a target while that system runs.
+- A [parallel system](Parallel-Systems.md) in a batch with others goes through its chunks on its own thread.
+- Without workers, or when the pool is busy, a batch runs its systems one after another, with the same rules.
+
+### Systems written by hand
+
+- A type that implements `ISchedulable<T>` by hand declares what it touches in `DeclareAccess(ScheduleAccess)`,
+  with `Read<T>()`, `Write<T>()`, `ReadResource<T>()` and `WriteResource<T>()`. One that does not declare
+  anything is treated as touching everything, so it always runs on its own.
+- While a batch runs, the World checks every acquisition against the others that are held. A system that
+  touches more than it declared fails there with `InvalidOperationException`, naming the component or resource,
+  instead of racing with another system.
+- Through a write scope, `Resource<T>()` counts as writing the resource. Use `ReadResource<T>()` on the scope to
+  read one, so that systems that only read it can run together.
+
+### When a system of a batch fails
+
+- The other systems of the batch still run to the end, so the outcome does not depend on which thread was
+  faster. No later batch starts.
+- The exception that leaves `Run` is the one of the failed system that comes first in the group. The commands of
+  the group are discarded, as in any [failure](#failures).
+
 ## Running
 
 - `Run()` runs every group in order. `Run(name)` runs one group; an unknown name throws `ArgumentException`.
@@ -313,4 +469,6 @@ The discarded commands leave no record of their own; the exception that caused t
 ## Cost
 
 A schedule adds a small fixed cost per group and one interface call per system on top of what the runners
-cost. It is [measured](Benchmarks.md) against the same systems called by hand.
+cost. It is [measured](Benchmarks.md) against the same systems called by hand. A concurrent group adds, per
+batch of several systems, the handover of their commands and the wake-up of the workers; whether a group gains
+from running concurrently depends on how much work its systems do, and is something to measure.
