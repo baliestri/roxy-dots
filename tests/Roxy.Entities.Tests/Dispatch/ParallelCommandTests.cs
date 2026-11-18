@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Diagnostics.CodeAnalysis;
+using Roxy.Entities.Dispatch;
 using static Roxy.Entities.Tests.Dispatch.DispatchFixtures;
 
 namespace Roxy.Entities.Tests.Dispatch;
@@ -281,6 +282,50 @@ public sealed class ParallelCommandTests {
     Assert.Equal(3 * MANY, commands.GetStatistics().Count);
   }
 
+  [Fact]
+  public void The_calling_thread_does_not_allocate_when_it_records_more_chunks_than_while_warming_up() {
+    using var pool = new WorkerPool(WORKERS);
+    using var world = CreateDispatchRuntime(pool).CreateWorld();
+    CreateHealthy(world, MANY);
+    var chunks = ChunksOf(world);
+    Assert.True(chunks >= 16, "The traversal must have enough chunks to wake the workers.");
+    using var commands = world.CreateCommandBuffer();
+    var query = world.Query().Read<Health>().Prepare();
+    // While warming up, the calling thread records at most one chunk: it holds the first one it takes until the
+    // workers have recorded every other one.
+    for (var round = 0; round < 3; round++) {
+      commands.Reset();
+      using var warming = new CallerLast(Environment.CurrentManagedThreadId, chunks);
+      Record(query, warming, commands);
+      Assert.False(warming.TimedOut);
+      Assert.True(warming.CallerChunks <= 1);
+      Assert.Equal(3 * MANY, commands.GetStatistics().Count);
+    }
+
+    // With the pool busy, the calling thread records every chunk itself, more than it ever did before.
+    using var entered = new ManualResetEventSlim();
+    using var release = new ManualResetEventSlim();
+    var holder = new Thread(() => pool.TryRun(new Hold(entered, release)));
+    holder.Start();
+    try {
+      Assert.True(entered.Wait(Limit, TestContext.Current.CancellationToken));
+      var work = new Recording();
+      commands.Reset();
+
+      var before = GC.GetAllocatedBytesForCurrentThread();
+      Record(query, work, commands);
+      var after = GC.GetAllocatedBytesForCurrentThread();
+
+      Assert.Equal(before, after);
+      Assert.Equal(chunks, work.Chunks);
+      Assert.Equal(3 * MANY, commands.GetStatistics().Count);
+    }
+    finally {
+      release.Set();
+      Assert.True(holder.Join(Limit));
+    }
+  }
+
   private static WorkerPool? CreatePool(int workers)
     => workers < 0 ? null : new WorkerPool(workers);
 
@@ -350,6 +395,49 @@ public sealed class ParallelCommandTests {
   private sealed class Reuser(DeferredEntity stale) : IReadChunkWork {
     public void Execute(QueryReadChunk chunk)
       => chunk.Commands.Add(stale, new Position(default));
+  }
+
+  /// <summary>
+  ///   Records like <see cref="Recording" />, but the calling thread holds the first chunk it takes until the other
+  ///   threads recorded all the others, so it records at most one chunk of the run.
+  /// </summary>
+  private sealed class CallerLast(int caller, int chunks) : IReadChunkWork, IDisposable {
+    private readonly ManualResetEventSlim _othersDone = new();
+    private readonly Recording _recording = new();
+    private int _others;
+
+    internal int CallerChunks { get; private set; }
+
+    internal bool TimedOut { get; private set; }
+
+    public void Dispose()
+      => _othersDone.Dispose();
+
+    public void Execute(QueryReadChunk chunk) {
+      if (Environment.CurrentManagedThreadId == caller) {
+        CallerChunks++;
+        TimedOut |= !_othersDone.Wait(Limit);
+        _recording.Execute(chunk);
+        return;
+      }
+
+      _recording.Execute(chunk);
+      if (Interlocked.Increment(ref _others) == chunks - 1) {
+        _othersDone.Set();
+      }
+    }
+  }
+
+  /// <summary>Keeps a pool busy: the thread that runs it waits until it is released.</summary>
+  private sealed class Hold(ManualResetEventSlim entered, ManualResetEventSlim release) : IPoolWork {
+    public void Run(int slot) {
+      if (slot != 0) {
+        return;
+      }
+
+      entered.Set();
+      release.Wait(Limit);
+    }
   }
 
   private sealed class Nested(PreparedQuery other, CommandBuffer inner) : IReadChunkWork {

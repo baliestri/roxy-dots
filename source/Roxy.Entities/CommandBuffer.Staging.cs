@@ -29,6 +29,14 @@ public sealed partial class CommandBuffer {
     ReserveCreated(checked(_deferredCount + created));
   }
 
+  /// <summary>
+  ///   Gives the buffer room for this many commands, bytes of values and creations in all, counting what it holds.
+  /// </summary>
+  internal void KeepRoomFor(int records, int payloadBytes, int created) {
+    Storage.EnsureCapacity(records, payloadBytes);
+    ReserveCreated(created);
+  }
+
   /// <summary>The current position of the recording.</summary>
   internal CommandMark Mark()
     => new(Storage.Count, Storage.PayloadBytes, _deferredCount);

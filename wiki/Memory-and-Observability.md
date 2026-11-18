@@ -31,6 +31,9 @@
   needed and reused. They grow like any buffer, keep their capacity, are emptied after each run, and are
   released with the World. They appear in no statistics: a command is counted when it reaches the buffer the
   run was given.
+- The buffer the calling thread records into keeps room for everything a parallel run recorded, so it can hold
+  a whole run however the threads share the chunks next time, including when the pool is busy and the calling
+  thread does all of it. That costs, at most, the memory of one run more than the buffers of the threads need.
 - A concurrent group keeps one reusable object for running its batches. While a batch runs, the World keeps,
   for each held acquisition, the query it is for and the resources it used, in arrays reused from one batch to
   the next.

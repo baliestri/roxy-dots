@@ -208,6 +208,11 @@ internal sealed class ChunkDispatch : IPoolWork {
       ref var entry = ref _entries[index];
       commands.Append(_staging![entry.Slot], entry.Recorded);
     }
+
+    // The calling thread records into the buffer of slot 0 and can take any share of the chunks of a later run, up
+    // to all of them when the pool is busy. Room for the whole run, made here once, keeps a warmed-up run from
+    // growing that buffer on the calling thread however the chunks are shared.
+    _staging![0].KeepRoomFor(records, payload, created);
   }
 
   private void Fail(int index, Exception exception) {
