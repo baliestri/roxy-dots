@@ -214,9 +214,14 @@ public sealed class OptionalParameterTests {
     var resolved = text.IndexOf(perChunk, StringComparison.Ordinal);
     Assert.True(resolved >= 0, text);
     Assert.True(resolved < text.IndexOf("for (var __row", StringComparison.Ordinal), text);
-    // An optional component is never a required term of the query.
-    Assert.DoesNotContain(".Read<global::Armor>()", text, StringComparison.Ordinal);
-    Assert.DoesNotContain(".Write<global::Armor>()", text, StringComparison.Ordinal);
+    // An optional component is never a required term of the query. It is still declared to a schedule, so only
+    // the text that builds the query is searched.
+    var start = text.IndexOf("world.Query()", StringComparison.Ordinal);
+    Assert.True(start >= 0, text);
+    var query = text[start..text.IndexOf(".Prepare();", start, StringComparison.Ordinal)];
+    Assert.Contains(builder, query, StringComparison.Ordinal);
+    Assert.DoesNotContain(".Read<global::Armor>()", query, StringComparison.Ordinal);
+    Assert.DoesNotContain(".Write<global::Armor>()", query, StringComparison.Ordinal);
   }
 
   private static string System(string filter, string parameters, string body = "")

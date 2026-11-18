@@ -94,15 +94,18 @@ public sealed class ResourceDiagnosticTests {
   }
 
   [Theory]
-  [InlineData("in Position p, [Resource] in Gravity g", "__query.Read()", "ref readonly var __resource0")]
-  [InlineData("in Position p, [Resource] ref Gravity g", "__query.Write()", "ref var __resource0")]
-  [InlineData("ref Position p, [Resource] in Gravity g", "__query.Write()", "ref readonly var __resource0")]
+  [InlineData("in Position p, [Resource] in Gravity g", "__query.Read()", "ref readonly var __resource0",
+    "Resource")]
+  [InlineData("in Position p, [Resource] ref Gravity g", "__query.Write()", "ref var __resource0", "Resource")]
+  // A write scope borrows a resource it only reads as a read, so systems that only read it can run together.
+  [InlineData("ref Position p, [Resource] in Gravity g", "__query.Write()", "ref readonly var __resource0",
+    "ReadResource")]
   public void Runner_resolves_each_resource_once_before_the_chunk_loop(string parameters, string scope,
-    string declaration) {
+    string declaration, string accessor) {
     var compilation = GeneratorHarness.Compile(PREAMBLE + System(parameters));
     var text = Assert.Single(GeneratorHarness.RunGenerator(compilation).Result.GeneratedTrees).ToString();
     Assert.Contains(scope, text, StringComparison.Ordinal);
-    var resolution = text.IndexOf(declaration + " = ref __scope.Resource<global::Gravity>();",
+    var resolution = text.IndexOf(declaration + " = ref __scope." + accessor + "<global::Gravity>();",
       StringComparison.Ordinal);
     Assert.True(resolution >= 0, text);
     Assert.True(resolution < text.IndexOf("foreach (var __chunk", StringComparison.Ordinal), text);
