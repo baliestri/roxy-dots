@@ -22,7 +22,8 @@ internal static class ParallelSmoke {
   internal static void Run() {
     using var pool = new WorkerPool(WORKERS);
     var runtime = new RuntimeBuilder().AddModule<SmokeModule>().UseWorkers(pool).Build();
-    Check(ReferenceEquals(runtime.Workers, pool) && pool.Workers == WORKERS, "The runtime did not keep its pool.");
+    var expectedWorkers = WorkerPool.IsMultithreadingSupported ? WORKERS : 0;
+    Check(ReferenceEquals(runtime.Workers, pool) && pool.Workers == expectedWorkers, "The runtime did not keep its pool.");
     using var world = runtime.CreateWorld();
     Populate(world);
     Check(world.GetStatistics().ChunkCount > WORKERS + 1, "The World is too small to spread over the workers.");
