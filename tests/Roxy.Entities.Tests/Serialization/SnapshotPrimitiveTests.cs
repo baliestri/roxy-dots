@@ -43,12 +43,14 @@ public sealed class SnapshotPrimitiveTests {
     var writer = new SnapshotWriter(buffer);
     writer.WriteInt32(-1);
 
-    Assert.Throws<InvalidDataException>(() => {
+    Assert.Throws<InvalidDataException>(() =>
+    {
       var reader = new SnapshotReader(buffer.WrittenSpan);
       _ = reader.ReadString();
     });
 
-    Assert.Throws<InvalidDataException>(() => {
+    Assert.Throws<InvalidDataException>(() =>
+    {
       var reader = new SnapshotReader([1, 2]);
       _ = reader.ReadInt32();
     });

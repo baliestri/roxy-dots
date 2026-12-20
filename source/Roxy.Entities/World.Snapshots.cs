@@ -87,7 +87,7 @@ public sealed partial class World {
     out int archetypeCount) {
     var componentCount = 0;
     archetypeCount = 0;
-    var archetypes = _archetypes.Archetypes;
+    var archetypes = _archetypes.PublishedSpan;
     foreach (var archetype in archetypes) {
       if (CountNonEmptyChunks(archetype) == 0) {
         continue;
@@ -159,7 +159,7 @@ public sealed partial class World {
   }
 
   private void WriteArchetypeBlocks(SnapshotWriter writer, ReadOnlySpan<int> componentToSnapshot) {
-    var archetypes = _archetypes.Archetypes;
+    var archetypes = _archetypes.PublishedSpan;
     foreach (var archetype in archetypes) {
       var chunkCount = CountNonEmptyChunks(archetype);
       if (chunkCount == 0) {
@@ -234,12 +234,8 @@ public sealed partial class World {
     ReadEntityTable(ref reader, header.EntitySlotCount, header.FreeHead);
     ReadArchetypeBlocks(ref reader, header.ArchetypeCount, components, header.SourceWorldId, remapper);
     _entities.ValidateRestoredTable();
-    ReadResourcesSection(
-      ref reader,
-      header.ResourceCount,
-      includeResources && (header.Flags & FLAG_INCLUDE_RESOURCES) != 0,
-      header.SourceWorldId,
-      remapper);
+    ReadResourcesSection(ref reader, header.ResourceCount,
+      includeResources && (header.Flags & FLAG_INCLUDE_RESOURCES) != 0, header.SourceWorldId, remapper);
 
     if (reader.Remaining != 0) {
       throw new InvalidDataException("Unexpected trailing bytes in snapshot.");
@@ -455,6 +451,5 @@ public sealed partial class World {
     uint EntitySlotCount,
     uint FreeHead,
     int ArchetypeCount,
-    int ResourceCount
-  );
+    int ResourceCount);
 }

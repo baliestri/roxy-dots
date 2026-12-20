@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Buffers;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Roxy.Entities.Serialization;
 
@@ -138,6 +139,8 @@ public sealed class WorldSnapshotTests {
       .RegisterComponent<WidePosition>("Position")
       .RegisterResource<SimConfig>("SimConfig")
       .Build();
+    var wideSample = new WidePosition { X = 1, Y = 2 };
+    Assert.Equal(3L, wideSample.X + wideSample.Y);
     using (var mismatchTarget = mismatchedSizeRuntime.CreateWorld()) {
       Assert.Throws<InvalidOperationException>(() => WorldSnapshot.Read(mismatchTarget, snapshot));
     }
@@ -161,6 +164,10 @@ public sealed class WorldSnapshotTests {
 
     source.SetResource(new SimConfig { Tick = 99 });
     source.SetResource(new UnregisteredScratch { Temp = 777 });
+    using (var read = source.Read()) {
+      Assert.Equal(777, read.Resource<UnregisteredScratch>().Temp);
+    }
+
     return (e0, e1, e2);
   }
 
@@ -212,10 +219,8 @@ public sealed class WorldSnapshotTests {
 
   [StructLayout(LayoutKind.Sequential)]
   private struct WidePosition : IComponent {
-    public long X = 0;
-    public long Y = 0;
-
-    public WidePosition() { }
+    public long X;
+    public long Y;
   }
 
   [StructLayout(LayoutKind.Sequential)]
@@ -224,11 +229,11 @@ public sealed class WorldSnapshotTests {
     public int Dy;
   }
 
-  private struct Stunned : IComponent, IEnableableComponent {
+  private struct Stunned : IEnableableComponent {
     public int Frames;
   }
 
-  private struct Visible : IComponent, IEnableableComponent;
+  private struct Visible : IEnableableComponent;
 
   private struct Player : IComponent;
 
@@ -249,23 +254,18 @@ public sealed class WorldSnapshotTests {
   }
 
   private sealed class LinkRemapper : IEntityRemapper {
-    public void RemapComponent(
-      string displayName,
-      Span<byte> rawData,
-      int count,
-      int stride,
-      ulong sourceWorldId,
+    public void RemapComponent(string displayName, Span<byte> rawData, int count, int stride, ulong sourceWorldId,
       ulong targetWorldId) {
       if (!string.Equals(displayName, "ParentLink", StringComparison.Ordinal)) {
         return;
       }
 
+      Assert.Equal(Unsafe.SizeOf<ParentLink>(), stride);
       var links = MemoryMarshal.Cast<byte, ParentLink>(rawData);
-      for (var index = 0; index < count; index++) {
+      for (var index = 0; index < count; index++)
         if (links[index].Target.WorldId == sourceWorldId) {
           links[index].Target = RebindWorldId(links[index].Target, targetWorldId);
         }
-      }
     }
 
     public void RemapResource(string displayName, Span<byte> rawData, ulong sourceWorldId, ulong targetWorldId) {

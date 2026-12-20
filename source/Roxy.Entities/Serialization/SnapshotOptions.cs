@@ -5,9 +5,9 @@ namespace Roxy.Entities.Serialization;
 
 /// <summary>Configures binary snapshot serialization and restoration behavior.</summary>
 public sealed class SnapshotOptions {
-  /// <summary>Gets or sets whether registered resources are written to or restored from the snapshot. Defaults to true.</summary>
-  public bool IncludeResources { get; set; } = true;
+  /// <summary>Gets whether registered resources are written to or restored from the snapshot. Defaults to true.</summary>
+  public bool IncludeResources { get; init; } = true;
 
-  /// <summary>Gets or sets an optional remapper that patches embedded <see cref="Entity" /> handles during restore.</summary>
-  public IEntityRemapper? EntityRemapper { get; set; }
+  /// <summary>Gets an optional remapper that patches embedded <see cref="Entity" /> handles during restore.</summary>
+  public IEntityRemapper? EntityRemapper { get; init; }
 }

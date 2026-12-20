@@ -38,13 +38,13 @@ internal sealed class AccessCoordinator {
   /// </summary>
   internal ulong ChangeVersion { get; private set; } = 1;
 
+  /// <summary>Whether a batch is open, so acquisitions are checked against each other and may come from any thread.</summary>
+  private bool InBatch => Volatile.Read(ref _batch) != 0;
+
   internal void RestoreChangeVersion(ulong version) {
     ArgumentOutOfRangeException.ThrowIfZero(version);
     ChangeVersion = version;
   }
-
-  /// <summary>Whether a batch is open, so acquisitions are checked against each other and may come from any thread.</summary>
-  private bool InBatch => Volatile.Read(ref _batch) != 0;
 
   /// <summary>
   ///   Acquires access. <paramref name="footprint" /> is the query the acquisition is for; null stands for access

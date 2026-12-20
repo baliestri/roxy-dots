@@ -29,9 +29,5 @@ public sealed class ResourceRegistrationTests {
     public int Seed;
   }
 
-  private struct OtherConfig {
-    public int Value = 0;
-
-    public OtherConfig() { }
-  }
+  private struct OtherConfig;
 }
