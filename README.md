@@ -30,6 +30,12 @@ An ECS foundation, usable end to end:
 - **Parallel systems.** A system can declare that its chunks may run at the same time, on threads the
   application lends to the runtime. The run still ends when the call returns, and the commands it records
   reach their buffer in the order a single thread would have recorded them.
+- **Jobs.** `IJob`, `IJobParallelFor`, `IJobParallelForBatch`, and `JobHandle` for scheduling
+  zero-allocation parallel work outside of systems with explicit dependency chains on a `WorkerPool`.
+- **Native collections & allocators.** `INativeAllocator`, `NativeAllocators.Persistent`, and
+  `ArenaAllocator` for custom unmanaged memory ownership (including `Runtime.CreateWorld(INativeAllocator)`),
+  alongside `NativeArray<T>`, `NativeList<T>`, `NativeHashMap<TKey, TValue>`, and `NativeQueue<T>` with
+  job-safe deferred `Dispose(JobHandle)`.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
@@ -43,8 +49,6 @@ ownership, and predictability come before performance, and performance before co
 
 Not built yet, roughly in the direction of travel:
 
-- a public job API for parallel work that is not a system;
-- native collections and allocators as public libraries;
 - serialization and snapshots;
 - more platforms, such as ARM64.
 
