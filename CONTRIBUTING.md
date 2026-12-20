@@ -6,9 +6,8 @@ behaves, see the [wiki](wiki/Home.md).
 ## Prerequisites
 
 - .NET SDK **10.0.404**, pinned by `global.json` with `rollForward: latestPatch` and previews disabled.
-- PowerShell 7 (`pwsh`) for the task script.
-- JetBrains ReSharper command line tools, available as `jb`
-  (`dotnet tool install -g JetBrains.ReSharper.GlobalTools`), for code cleanup and inspection.
+- `mise` (configured via `mise.toml`), which pins the .NET SDK (`lts`) and provides all repository tasks.
+- JetBrains ReSharper command line tools (`dotnet jb`), pinned in `dotnet-tools.json` (run `dotnet tool restore`).
 - For NativeAOT: the native toolchain listed in [Getting started](wiki/Getting-Started.md#requirements).
 
 ## Repository layout
@@ -24,23 +23,20 @@ tests/
   Roxy.Entities.AotSmoke        standalone consumer, run under the JIT and published with NativeAOT
 benchmarks/
   Roxy.Entities.Benchmarks      self-contained benchmark executable
-tools/
-  dev.ps1                       development tasks
 wiki/                           reference documentation
 ```
 
 ## Building and testing
 
-`tools/dev.ps1` wraps the usual command sequences as named tasks:
+`mise` wraps the usual command sequences as named tasks in `mise.toml`:
 
-```powershell
-pwsh -NoProfile -File ./tools/dev.ps1 -List              # every task and option
-pwsh -NoProfile -File ./tools/dev.ps1 -Task Build
-pwsh -NoProfile -File ./tools/dev.ps1 -Task Test         # the whole solution
-pwsh -NoProfile -File ./tools/dev.ps1 -Task Test -Project Roxy.Entities.Tests -Configuration Release
-pwsh -NoProfile -File ./tools/dev.ps1 -Task Test -Changed # only the test classes changed since HEAD
-pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply
-pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply -All
+```bash
+mise tasks ls
+mise run build
+mise run build:release
+mise run test
+mise run test:release
+mise run validate
 ```
 
 The plain commands work too:
@@ -57,26 +53,16 @@ Tests run on **Microsoft.Testing.Platform**, not VSTest, with xUnit v3. VSTest f
 
 Run the validation cycle after any C# change:
 
-```powershell
-pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply        # what changed since HEAD
-pwsh -NoProfile -File ./tools/dev.ps1 -Task Validate -Apply -All   # everything, before submitting
+```bash
+mise run validate
 ```
 
 It runs, in order:
 
-1. `jb inspectcode` on the solution. If it reports findings, the cycle stops there: fix or justify them first,
-   so the cleanup formats the corrected code.
-2. `jb cleanupcode` with the Full Cleanup profile, on the C# files changed since `HEAD` (staged, unstaged, or
-   untracked), or on the whole solution with `-All`.
-3. A build.
-4. The tests in Debug and Release: only the test classes whose files changed since `HEAD`, matched by file
-   name, or every test with `-All`. A changed file that holds no test class, such as a fixture, selects
-   nothing.
-5. `git diff --check`.
-
-`-Apply` is required because the cleanup rewrites files; without it the cleanup step only lists what it would
-clean up. While working on a change, the default keeps the cycle short; run it with `-All` once before you
-submit, since a change can break tests whose files it did not touch.
+1. `dotnet jb inspectcode` on the solution.
+2. `dotnet jb cleanupcode` with the Full Cleanup profile on the solution.
+3. `dotnet build` in Debug and Release.
+4. `dotnet test` in Debug and Release.
 
 - **The inspection must report no findings.** Fix real problems and apply style suggestions that preserve the
   code's intent. When a finding flags a deliberate choice, suppress it with `[SuppressMessage]` at the smallest
@@ -89,11 +75,11 @@ Depending on what you touched, also run:
 
 | Change | Task |
 | --- | --- |
-| Runtime, generator, or the smoke itself | `-Task AotSmoke`, then `-Task AotPublish` |
-| A hot path, or the benchmarks | `-Task Benchmark` (add `-Full` for the full mode) |
-| Project files or packaging | `-Task Pack`, which packs the runtime and verifies the generator and the code fixes are inside |
+| Runtime, generator, or the smoke itself | `mise run aot:smoke`, then `mise run aot:publish:linux` or `mise run aot:publish:win` |
+| A hot path, or the benchmarks | `mise run benchmark` (or `mise run benchmark:full` for the full mode) |
+| Project files or packaging | `mise run pack` |
 
-`AotPublish` changes lock files for the target runtime; run `-Task Restore` afterwards to restore them.
+`aot:publish:*` changes lock files for the target runtime; run `mise run restore` afterwards to restore them.
 
 ## Conventions
 
