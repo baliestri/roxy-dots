@@ -170,11 +170,10 @@ public sealed class WorkerPool : IDisposable {
   }
 
   private void WakeAllWorkers() {
-    foreach (var wake in _wake) {
+    foreach (var wake in _wake)
       if (wake.CurrentCount == 0) {
         wake.Release();
       }
-    }
   }
 
   // Waking a blocked thread costs far more than a short spin, and work tends to come in bursts: the systems of

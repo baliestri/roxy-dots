@@ -14,12 +14,13 @@ public static class JobExtensions {
   /// <summary>Schedules <paramref name="job" /> to execute after <paramref name="dependsOn" /> completes.</summary>
   public static JobHandle Schedule<TJob>(this TJob job, WorkerPool? workers, JobHandle dependsOn = default)
     where TJob : struct, IJob {
-    if (workers is null || workers.Workers == 0) {
+    if (workers is null ||
+        workers.Workers == 0) {
       dependsOn.Complete();
       job.Execute();
       return default;
     }
 
-    return workers.ScheduleSingle(in job, JobRunner<TJob>.Single, 1, dependsOn);
+    return workers.ScheduleSingle(in job, JobRunner.Single<TJob>(), 1, dependsOn);
   }
 }

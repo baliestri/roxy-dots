@@ -65,7 +65,8 @@ public sealed class JobExtensionsTests {
     Assert.Equal(9, output[0]);
 
     Assert.Throws<ArgumentOutOfRangeException>(() => new WriteIndexJob { Values = output }.Run(-1));
-    Assert.Throws<ArgumentOutOfRangeException>(() => new WriteParallelIndexJob { Values = output }.Schedule(pool, 4, 0));
+    Assert.Throws<ArgumentOutOfRangeException>(()
+      => new WriteParallelIndexJob { Values = output }.Schedule(pool, 4, 0));
     Assert.Throws<ArgumentOutOfRangeException>(() => new WriteBatchJob { Values = output }.Schedule(pool, 4, -2));
   }
 
@@ -77,7 +78,7 @@ public sealed class JobExtensionsTests {
     var failing = new ThrowAtIndexJob { FailIndex = 17 }.Schedule(pool, 200, 4);
     var dependent = new SetJob { Output = dependentRan, Value = 1 }.Schedule(pool, failing);
 
-    var error = Assert.Throws<InvalidOperationException>(() => dependent.Complete());
+    var error = Assert.Throws<InvalidOperationException>(dependent.Complete);
     Assert.Equal("bad index 17", error.Message);
     Assert.Equal(0, dependentRan[0]);
   }

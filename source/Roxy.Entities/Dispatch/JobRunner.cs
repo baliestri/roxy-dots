@@ -3,17 +3,24 @@
 
 namespace Roxy.Entities.Dispatch;
 
-internal static class JobRunner<TJob> where TJob : struct {
-  internal static IJobRunner Single => SingleRunner.Instance;
-  internal static IJobRunner For => ForRunner.Instance;
-  internal static IJobRunner ParallelFor => ParallelForRunner.Instance;
-  internal static IJobRunner ParallelForBatch => ParallelForBatchRunner.Instance;
+internal static class JobRunner {
+  internal static IJobRunner Single<TJob>() where TJob : struct, IJob
+    => SingleRunner<TJob>.Instance;
 
-  private sealed class SingleRunner : IJobRunner {
-    internal static SingleRunner Instance { get; } = new();
+  internal static IJobRunner For<TJob>() where TJob : struct, IJobFor
+    => ForRunner<TJob>.Instance;
+
+  internal static IJobRunner ParallelFor<TJob>() where TJob : struct, IJobParallelFor
+    => ParallelForRunner<TJob>.Instance;
+
+  internal static IJobRunner ParallelForBatch<TJob>() where TJob : struct, IJobParallelForBatch
+    => ParallelForBatchRunner<TJob>.Instance;
+
+  private sealed class SingleRunner<TJob> : IJobRunner where TJob : struct, IJob {
+    internal static SingleRunner<TJob> Instance { get; } = new();
 
     public void ExecuteSingle(object storage, int slot, int count)
-      => ((IJob)((JobPayloadStorage<TJob>)storage).GetRef(slot)).Execute();
+      => ((JobPayloadStorage<TJob>)storage).GetRef(slot).Execute();
 
     public void ExecuteRange(object storage, int slot, int start, int count)
       => throw new NotSupportedException();
@@ -22,12 +29,12 @@ internal static class JobRunner<TJob> where TJob : struct {
       => ((JobPayloadStorage<TJob>)storage).Release(slot);
   }
 
-  private sealed class ForRunner : IJobRunner {
-    internal static ForRunner Instance { get; } = new();
+  private sealed class ForRunner<TJob> : IJobRunner where TJob : struct, IJobFor {
+    internal static ForRunner<TJob> Instance { get; } = new();
 
     public void ExecuteSingle(object storage, int slot, int count) {
       ref var job = ref ((JobPayloadStorage<TJob>)storage).GetRef(slot);
-      for (var index = 0; index < count; index++) ((IJobFor)job).Execute(index);
+      for (var index = 0; index < count; index++) job.Execute(index);
     }
 
     public void ExecuteRange(object storage, int slot, int start, int count)
@@ -37,30 +44,30 @@ internal static class JobRunner<TJob> where TJob : struct {
       => ((JobPayloadStorage<TJob>)storage).Release(slot);
   }
 
-  private sealed class ParallelForRunner : IJobRunner {
-    internal static ParallelForRunner Instance { get; } = new();
+  private sealed class ParallelForRunner<TJob> : IJobRunner where TJob : struct, IJobParallelFor {
+    internal static ParallelForRunner<TJob> Instance { get; } = new();
 
     public void ExecuteSingle(object storage, int slot, int count)
       => throw new NotSupportedException();
 
     public void ExecuteRange(object storage, int slot, int start, int count) {
       var job = ((JobPayloadStorage<TJob>)storage).GetRef(slot);
-      for (var index = 0; index < count; index++) ((IJobParallelFor)job).Execute(start + index);
+      for (var index = 0; index < count; index++) job.Execute(start + index);
     }
 
     public void Release(object storage, int slot)
       => ((JobPayloadStorage<TJob>)storage).Release(slot);
   }
 
-  private sealed class ParallelForBatchRunner : IJobRunner {
-    internal static ParallelForBatchRunner Instance { get; } = new();
+  private sealed class ParallelForBatchRunner<TJob> : IJobRunner where TJob : struct, IJobParallelForBatch {
+    internal static ParallelForBatchRunner<TJob> Instance { get; } = new();
 
     public void ExecuteSingle(object storage, int slot, int count)
       => throw new NotSupportedException();
 
     public void ExecuteRange(object storage, int slot, int start, int count) {
       var job = ((JobPayloadStorage<TJob>)storage).GetRef(slot);
-      ((IJobParallelForBatch)job).Execute(start, count);
+      job.Execute(start, count);
     }
 
     public void Release(object storage, int slot)

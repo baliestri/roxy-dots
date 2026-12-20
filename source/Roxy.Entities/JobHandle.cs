@@ -42,11 +42,10 @@ public readonly struct JobHandle : IEquatable<JobHandle> {
 
   /// <summary>Combines a span of dependencies into a single <see cref="JobHandle" />.</summary>
   public static JobHandle CombineDependencies(ReadOnlySpan<JobHandle> jobs) {
-    foreach (var candidate in jobs) {
+    foreach (var candidate in jobs)
       if (candidate is { IsCompleted: false, Pool: not null }) {
         return candidate.Pool.CombineJobDependencies(jobs);
       }
-    }
 
     return default;
   }

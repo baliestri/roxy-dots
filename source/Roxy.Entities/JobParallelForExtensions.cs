@@ -29,6 +29,6 @@ public static class JobParallelForExtensions {
       return default;
     }
 
-    return workers.ScheduleParallel(in job, JobRunner<TJob>.ParallelFor, count, batchCount, dependsOn);
+    return workers.ScheduleParallel(in job, JobRunner.ParallelFor<TJob>(), count, batchCount, dependsOn);
   }
 }

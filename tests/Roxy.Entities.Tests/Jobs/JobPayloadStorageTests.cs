@@ -15,12 +15,12 @@ public sealed class JobPayloadStorageTests {
     var slotA = storage.Rent(new CounterJob { Output = firstLog, Delta = 7 });
     var slotB = storage.Rent(new CounterJob { Output = secondLog, Delta = 11 });
 
-    JobRunner<CounterJob>.Single.ExecuteSingle(storage, slotA, 1);
-    JobRunner<CounterJob>.Single.ExecuteSingle(storage, slotB, 1);
-    JobRunner<CounterJob>.Single.Release(storage, slotA);
+    JobRunner.Single<CounterJob>().ExecuteSingle(storage, slotA, 1);
+    JobRunner.Single<CounterJob>().ExecuteSingle(storage, slotB, 1);
+    JobRunner.Single<CounterJob>().Release(storage, slotA);
 
     var recycledSlot = storage.Rent(new CounterJob { Output = firstLog, Delta = 5 });
-    JobRunner<CounterJob>.Single.ExecuteSingle(storage, recycledSlot, 1);
+    JobRunner.Single<CounterJob>().ExecuteSingle(storage, recycledSlot, 1);
 
     Assert.Equal(slotA, recycledSlot);
     Assert.Equal(12, firstLog[0]);
@@ -33,10 +33,10 @@ public sealed class JobPayloadStorageTests {
     var values = new int[10];
     var slot = storage.Rent(new RangeJob { Values = values });
 
-    JobRunner<RangeJob>.For.ExecuteSingle(storage, slot, 3);
-    JobRunner<RangeJob>.ParallelFor.ExecuteRange(storage, slot, 3, 4);
-    JobRunner<RangeJob>.ParallelForBatch.ExecuteRange(storage, slot, 7, 3);
-    JobRunner<RangeJob>.For.Release(storage, slot);
+    JobRunner.For<RangeJob>().ExecuteSingle(storage, slot, 3);
+    JobRunner.ParallelFor<RangeJob>().ExecuteRange(storage, slot, 3, 4);
+    JobRunner.ParallelForBatch<RangeJob>().ExecuteRange(storage, slot, 7, 3);
+    JobRunner.For<RangeJob>().Release(storage, slot);
 
     Assert.Equal([1, 1, 1, 2, 2, 2, 2, 3, 3, 3], values);
   }

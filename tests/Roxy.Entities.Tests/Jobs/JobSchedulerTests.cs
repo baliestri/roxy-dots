@@ -12,9 +12,12 @@ public sealed class JobSchedulerTests {
     var log = new List<int>();
     var gate = new Lock();
 
-    var first = pool.ScheduleSingle(new AppendJob { Gate = gate, Log = log, Value = 1 }, JobRunner<AppendJob>.Single, 1, default);
-    var second = pool.ScheduleSingle(new AppendJob { Gate = gate, Log = log, Value = 2 }, JobRunner<AppendJob>.Single, 1, first);
-    var third = pool.ScheduleSingle(new AppendJob { Gate = gate, Log = log, Value = 3 }, JobRunner<AppendJob>.Single, 1, second);
+    var first = pool.ScheduleSingle(new AppendJob { Gate = gate, Log = log, Value = 1 }, JobRunner.Single<AppendJob>(),
+      1, default);
+    var second = pool.ScheduleSingle(new AppendJob { Gate = gate, Log = log, Value = 2 }, JobRunner.Single<AppendJob>(),
+      1, first);
+    var third = pool.ScheduleSingle(new AppendJob { Gate = gate, Log = log, Value = 3 }, JobRunner.Single<AppendJob>(),
+      1, second);
 
     third.Complete();
 
@@ -29,12 +32,12 @@ public sealed class JobSchedulerTests {
     using var pool = new WorkerPool(3);
     var flags = new int[3];
 
-    var a = pool.ScheduleSingle(new FlagJob { Flags = flags, Index = 0 }, JobRunner<FlagJob>.Single, 1, default);
-    var b = pool.ScheduleSingle(new FlagJob { Flags = flags, Index = 1 }, JobRunner<FlagJob>.Single, 1, default);
+    var a = pool.ScheduleSingle(new FlagJob { Flags = flags, Index = 0 }, JobRunner.Single<FlagJob>(), 1, default);
+    var b = pool.ScheduleSingle(new FlagJob { Flags = flags, Index = 1 }, JobRunner.Single<FlagJob>(), 1, default);
     var combined = JobHandle.CombineDependencies(a, b, a);
     var child = pool.ScheduleSingle(
       new AssertFlagsJob { Flags = flags, ExpectedSum = 2, TargetIndex = 2 },
-      JobRunner<AssertFlagsJob>.Single,
+      JobRunner.Single<AssertFlagsJob>(),
       1,
       combined);
 
@@ -48,10 +51,11 @@ public sealed class JobSchedulerTests {
     using var pool = new WorkerPool(2);
     var ran = new int[1];
 
-    var failing = pool.ScheduleSingle(new ThrowJob(), JobRunner<ThrowJob>.Single, 1, default);
-    var dependent = pool.ScheduleSingle(new FlagJob { Flags = ran, Index = 0 }, JobRunner<FlagJob>.Single, 1, failing);
+    var failing = pool.ScheduleSingle(new ThrowJob(), JobRunner.Single<ThrowJob>(), 1, default);
+    var dependent =
+      pool.ScheduleSingle(new FlagJob { Flags = ran, Index = 0 }, JobRunner.Single<FlagJob>(), 1, failing);
 
-    var error = Assert.Throws<InvalidOperationException>(() => dependent.Complete());
+    var error = Assert.Throws<InvalidOperationException>(dependent.Complete);
 
     Assert.Equal("boom", error.Message);
     Assert.Equal(0, ran[0]);
@@ -65,10 +69,11 @@ public sealed class JobSchedulerTests {
     using var poolB = new WorkerPool(2);
     var values = new int[2];
 
-    var first = poolA.ScheduleSingle(new FlagJob { Flags = values, Index = 0 }, JobRunner<FlagJob>.Single, 1, default);
+    var first = poolA.ScheduleSingle(new FlagJob { Flags = values, Index = 0 }, JobRunner.Single<FlagJob>(), 1,
+      default);
     var second = poolB.ScheduleSingle(
       new AssertFlagsJob { Flags = values, ExpectedSum = 1, TargetIndex = 1 },
-      JobRunner<AssertFlagsJob>.Single,
+      JobRunner.Single<AssertFlagsJob>(),
       1,
       first);
 
@@ -82,26 +87,26 @@ public sealed class JobSchedulerTests {
     var pool = new WorkerPool(2);
     using var entered = new ManualResetEventSlim(false);
     using var release = new ManualResetEventSlim(false);
-    var finished = 0;
+    var finished = new int[1];
 
     var handle = pool.ScheduleSingle(
-      new BlockingJob { Entered = entered, Release = release, OnFinish = () => Volatile.Write(ref finished, 1) },
-      JobRunner<BlockingJob>.Single,
+      new BlockingJob { Entered = entered, Release = release, Finished = finished },
+      JobRunner.Single<BlockingJob>(),
       1,
       default);
 
     Assert.True(entered.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
-    var disposeTask = Task.Run(() => pool.Dispose(), TestContext.Current.CancellationToken);
+    var disposeTask = Task.Run(pool.Dispose, TestContext.Current.CancellationToken);
     await Task.Delay(50, TestContext.Current.CancellationToken);
     Assert.False(disposeTask.IsCompleted);
 
     release.Set();
     await disposeTask;
-    Assert.Equal(1, Volatile.Read(ref finished));
+    Assert.Equal(1, Volatile.Read(ref finished[0]));
     Assert.True(handle.IsCompleted);
 
     Assert.Throws<ObjectDisposedException>(() =>
-      pool.ScheduleSingle(new FlagJob { Flags = new int[1], Index = 0 }, JobRunner<FlagJob>.Single, 1, default));
+      pool.ScheduleSingle(new FlagJob { Flags = new int[1], Index = 0 }, JobRunner.Single<FlagJob>(), 1, default));
   }
 
   private struct AppendJob : IJob {
@@ -110,7 +115,9 @@ public sealed class JobSchedulerTests {
     public int Value;
 
     public void Execute() {
-      lock (Gate) Log.Add(Value);
+      lock (Gate) {
+        Log.Add(Value);
+      }
     }
   }
 
@@ -145,12 +152,12 @@ public sealed class JobSchedulerTests {
   private struct BlockingJob : IJob {
     public ManualResetEventSlim Entered;
     public ManualResetEventSlim Release;
-    public Action OnFinish;
+    public int[] Finished;
 
     public void Execute() {
       Entered.Set();
       Release.Wait();
-      OnFinish();
+      Volatile.Write(ref Finished[0], 1);
     }
   }
 }

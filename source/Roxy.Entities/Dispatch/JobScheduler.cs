@@ -15,7 +15,7 @@ internal sealed class JobScheduler {
   private int _inFlightCount;
   private int _nodeCount;
   private JobNode[] _nodes = new JobNode[16];
-  private object[] _payloadStorages = new object[8];
+  private object?[] _payloadStorages = new object?[8];
   private int _readyCount;
   private int _readyHead;
   private int[] _readyQueue = new int[16];
@@ -23,8 +23,6 @@ internal sealed class JobScheduler {
 
   internal JobScheduler(Action wakeWorkers)
     => _wakeWorkers = wakeWorkers;
-
-  internal bool HasWork => Volatile.Read(ref _readyCount) > 0;
 
   internal JobHandle ScheduleSingle<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count,
     JobHandle dependsOn) where TJob : struct
@@ -402,6 +400,11 @@ internal sealed class JobScheduler {
           wakeWorkers = true;
         }
       }
+    }
+
+    if (fault is null) {
+      node.Observed = true;
+      RecycleIfObservedLocked(node);
     }
 
     Volatile.Write(ref _stateEpoch, _stateEpoch + 1);

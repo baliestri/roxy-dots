@@ -28,6 +28,6 @@ public static class JobForExtensions {
       return default;
     }
 
-    return workers.ScheduleSingle(in job, JobRunner<TJob>.For, count, dependsOn);
+    return workers.ScheduleSingle(in job, JobRunner.For<TJob>(), count, dependsOn);
   }
 }
