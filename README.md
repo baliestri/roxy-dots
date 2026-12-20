@@ -45,18 +45,14 @@ An ECS foundation, usable end to end:
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
 Throughout: no reflection on hot paths, no assembly scanning, NativeAOT-compatible, and explicit access rules
-instead of hidden global state. Windows x64 and Linux x64 are supported.
+instead of hidden global state. Windows (`win-x64`, `win-arm64`), Linux (`linux-x64`, `linux-arm64`), macOS
+(`osx-arm64`), and WebAssembly (`browser-wasm`, with automatic single-threaded fallback in `WorkerPool`) are
+supported.
 
-## Where it is going
+## Design principles
 
-Roxy starts smaller than DOTS on purpose and grows toward it one tested piece at a time. Correctness, memory
-ownership, and predictability come before performance, and performance before convenience.
-
-Not built yet, roughly in the direction of travel:
-
-- more platforms, such as ARM64.
-
-There are no dates, and the order may change. The project is early and its API is not stable.
+Roxy grows one tested piece at a time. Correctness, memory ownership, and predictability come before
+performance, and performance before convenience. The project is early and its API is not yet stable.
 
 ## A taste
 
