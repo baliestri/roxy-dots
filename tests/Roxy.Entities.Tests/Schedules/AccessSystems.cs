@@ -8,7 +8,7 @@ namespace Roxy.Entities.Tests.Schedules;
 ///   group is split into. Running them does nothing.
 /// </summary>
 internal static class AccessSystems {
-  private readonly static IScheduledSystem Nothing = new Idle();
+  private readonly static IScheduledSystem _nothing = new Idle();
 
   // Only their types matter: they are named in declarations, never stored.
   private readonly struct Gravity;
@@ -22,7 +22,7 @@ internal static class AccessSystems {
 
   internal readonly struct ReadsPosition : ISystem, ISchedulable<ReadsPosition> {
     public static IScheduledSystem Schedule(World world, in ReadsPosition system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.Read<Position>();
@@ -30,7 +30,7 @@ internal static class AccessSystems {
 
   internal readonly struct AlsoReadsPosition : ISystem, ISchedulable<AlsoReadsPosition> {
     public static IScheduledSystem Schedule(World world, in AlsoReadsPosition system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.Read<Position>().Read<Velocity>();
@@ -38,7 +38,7 @@ internal static class AccessSystems {
 
   internal readonly struct WritesPosition : ISystem, ISchedulable<WritesPosition> {
     public static IScheduledSystem Schedule(World world, in WritesPosition system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.Write<Position>();
@@ -46,7 +46,7 @@ internal static class AccessSystems {
 
   internal readonly struct WritesVelocity : ISystem, ISchedulable<WritesVelocity> {
     public static IScheduledSystem Schedule(World world, in WritesVelocity system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.Write<Velocity>().Read<Health>();
@@ -54,7 +54,7 @@ internal static class AccessSystems {
 
   internal readonly struct WritesHealth : ISystem, ISchedulable<WritesHealth> {
     public static IScheduledSystem Schedule(World world, in WritesHealth system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.Write<Health>();
@@ -62,7 +62,7 @@ internal static class AccessSystems {
 
   internal readonly struct ReadsGravity : ISystem, ISchedulable<ReadsGravity> {
     public static IScheduledSystem Schedule(World world, in ReadsGravity system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.ReadResource<Gravity>().Write<Constructed>();
@@ -70,7 +70,7 @@ internal static class AccessSystems {
 
   internal readonly struct AlsoReadsGravity : ISystem, ISchedulable<AlsoReadsGravity> {
     public static IScheduledSystem Schedule(World world, in AlsoReadsGravity system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.ReadResource<Gravity>();
@@ -78,7 +78,7 @@ internal static class AccessSystems {
 
   internal readonly struct WritesGravity : ISystem, ISchedulable<WritesGravity> {
     public static IScheduledSystem Schedule(World world, in WritesGravity system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.WriteResource<Gravity>();
@@ -86,7 +86,7 @@ internal static class AccessSystems {
 
   internal readonly struct WritesWind : ISystem, ISchedulable<WritesWind> {
     public static IScheduledSystem Schedule(World world, in WritesWind system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.WriteResource<Wind>();
@@ -95,13 +95,13 @@ internal static class AccessSystems {
   /// <summary>Declares nothing, so it keeps the default: unknown access.</summary>
   internal readonly struct Undeclared : ISystem, ISchedulable<Undeclared> {
     public static IScheduledSystem Schedule(World world, in Undeclared system)
-      => Nothing;
+      => _nothing;
   }
 
   /// <summary>Touches nothing a test cares about, and declares it runs after <see cref="ReadsPosition" />.</summary>
   internal readonly struct AfterReader : ISystem, ISchedulable<AfterReader> {
     public static IScheduledSystem Schedule(World world, in AfterReader system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.Read<Health>();
@@ -113,7 +113,7 @@ internal static class AccessSystems {
   /// <summary>Declares it runs before <see cref="ReadsPosition" />; the constraint is the reader's to keep.</summary>
   internal readonly struct BeforeReader : ISystem, ISchedulable<BeforeReader> {
     public static IScheduledSystem Schedule(World world, in BeforeReader system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access)
       => access.Read<Health>();
@@ -127,7 +127,7 @@ internal static class AccessSystems {
     internal static int Declarations { get; private set; }
 
     public static IScheduledSystem Schedule(World world, in Counted system)
-      => Nothing;
+      => _nothing;
 
     public static void DeclareAccess(ScheduleAccess access) {
       Declarations++;

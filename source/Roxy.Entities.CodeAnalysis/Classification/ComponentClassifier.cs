@@ -12,7 +12,7 @@ internal static class ComponentClassifier {
   /// <summary>The 16 KiB chunk payload minus the entity column of a single row.</summary>
   private const long MAX_COMPONENT_BYTES = 16_384 - 16;
 
-  private readonly static ComponentClassification NotAComponent = new(null, ImmutableArray<Violation>.Empty, false);
+  private readonly static ComponentClassification _notAComponent = new(null, ImmutableArray<Violation>.Empty, false);
 
   internal static ComponentClassification Classify(INamedTypeSymbol type) {
     var isComponent = KnownTypes.HasAttribute(type, KnownTypes.COMPONENT_ATTRIBUTE);
@@ -24,7 +24,7 @@ internal static class ComponentClassifier {
       // Only source declarations are asked to carry a marker; referenced types are judged by their exported contract.
       return implements && type.TypeKind == TypeKind.Struct && type.DeclaringSyntaxReferences.Length != 0
         ? Invalid(DiagnosticIds.MISSING_MARKER, location, type)
-        : NotAComponent;
+        : _notAComponent;
     }
 
     if (isComponent && isTag) {

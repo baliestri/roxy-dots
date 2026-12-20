@@ -12,22 +12,22 @@ namespace Roxy.Entities.CodeAnalysis.Tests;
 public sealed class CatalogTests {
   private const string HELP_LINK_BASE = "https://github.com/baliestri/roxy-dots/blob/main/wiki/diagnostics/";
 
-  private readonly static IReadOnlyList<DiagnosticPage> Pages = DiagnosticPage.LoadAll();
+  private readonly static IReadOnlyList<DiagnosticPage> _pages = DiagnosticPage.LoadAll();
 
   public static TheoryData<string> Ids => [.. Descriptors.All.Select(static descriptor => descriptor.Id)];
 
   [Fact]
   public void Every_descriptor_has_a_page_and_every_page_has_a_descriptor() {
     Assert.Equal(Descriptors.All.Select(static descriptor => descriptor.Id),
-      Pages.Select(static page => page.Id).Order(StringComparer.Ordinal), StringComparer.Ordinal);
-    Assert.Equal(34, Pages.Count);
-    Assert.All(Pages, static page => Assert.Equal(page.Id, page.FileName));
+      _pages.Select(static page => page.Id).Order(StringComparer.Ordinal), StringComparer.Ordinal);
+    Assert.Equal(34, _pages.Count);
+    Assert.All(_pages, static page => Assert.Equal(page.Id, page.FileName));
   }
 
   [Fact]
   public void Pages_state_the_descriptor_title_and_severity() {
-    Assert.NotEmpty(Pages);
-    foreach (var page in Pages) {
+    Assert.NotEmpty(_pages);
+    foreach (var page in _pages) {
       var descriptor = Descriptors.Get(page.Id);
       Assert.Equal(descriptor.Title.ToString(CultureInfo.InvariantCulture), page.Title);
       var severity = descriptor.DefaultSeverity switch {
@@ -49,7 +49,7 @@ public sealed class CatalogTests {
   [MemberData(nameof(Ids))]
   public async Task Triggering_example_reports_only_its_rule_and_fixed_example_reports_nothing(string id) {
     var token = TestContext.Current.CancellationToken;
-    var page = Pages.Single(candidate => string.Equals(candidate.Id, id, StringComparison.Ordinal));
+    var page = _pages.Single(candidate => string.Equals(candidate.Id, id, StringComparison.Ordinal));
     var triggers = GeneratorHarness.Compile(page.Triggers);
     Assert.Empty(GeneratorHarness.Errors(triggers));
     Assert.Equal([id],
@@ -69,7 +69,7 @@ public sealed class CatalogTests {
       ],
       CodeFixHarness.FixableIds, StringComparer.Ordinal);
     Assert.Equal(CodeFixHarness.FixableIds,
-      Pages.Where(static page => page.HasAutomaticFix).Select(static page => page.Id), StringComparer.Ordinal);
+      _pages.Where(static page => page.HasAutomaticFix).Select(static page => page.Id), StringComparer.Ordinal);
   }
 
   [Fact]

@@ -17,7 +17,7 @@ namespace Roxy.Entities.Tests.Dispatch;
                   "captured is disposed while a closure can still run.")]
 public sealed class WorkerPoolTests {
   private const int WORKERS = 3;
-  private readonly static TimeSpan Limit = TimeSpan.FromSeconds(30);
+  private readonly static TimeSpan _limit = TimeSpan.FromSeconds(30);
 
   [Fact]
   public void Workers_is_the_number_of_threads_asked_for() {
@@ -50,7 +50,7 @@ public sealed class WorkerPoolTests {
     var ran = pool.TryRun(new Callback(() =>
     {
       // Nobody passes until all four are here, so one thread cannot take part twice.
-      if (together.SignalAndWait(Limit)) {
+      if (together.SignalAndWait(_limit)) {
         Interlocked.Increment(ref arrived);
       }
 
@@ -79,7 +79,7 @@ public sealed class WorkerPoolTests {
 
     Assert.True(pool.TryRun(new Callback(() =>
     {
-      together.SignalAndWait(Limit);
+      together.SignalAndWait(_limit);
       threads[Environment.CurrentManagedThreadId] = true;
       Interlocked.Increment(ref runs);
     }), asked));
@@ -143,16 +143,16 @@ public sealed class WorkerPoolTests {
     var first = new Thread(() => firstRan = pool.TryRun(new Callback(() =>
     {
       entered.Set();
-      release.Wait(Limit);
+      release.Wait(_limit);
     })));
     first.Start();
-    Assert.True(entered.Wait(Limit, TestContext.Current.CancellationToken));
+    Assert.True(entered.Wait(_limit, TestContext.Current.CancellationToken));
 
     var runs = 0;
     var secondRan = pool.TryRun(new Callback(() => runs++));
     release.Set();
 
-    Assert.True(first.Join(Limit));
+    Assert.True(first.Join(_limit));
     Assert.False(secondRan);
     Assert.Equal(0, runs);
     Assert.True(firstRan);
@@ -168,7 +168,7 @@ public sealed class WorkerPoolTests {
 
     Assert.True(pool.TryRun(new Callback(() =>
     {
-      together.SignalAndWait(Limit);
+      together.SignalAndWait(_limit);
       if (pool.TryRun(inner)) {
         Interlocked.Increment(ref accepted);
       }
@@ -189,7 +189,7 @@ public sealed class WorkerPoolTests {
 
     Assert.True(pool.TryRun(new Callback(() =>
     {
-      together.SignalAndWait(Limit);
+      together.SignalAndWait(_limit);
       // The caller is an ordinary thread and may use the other pool; the worker may not.
       if (Environment.CurrentManagedThreadId != callerThread &&
           other.TryRun(inner)) {
@@ -228,11 +228,11 @@ public sealed class WorkerPoolTests {
     var running = new Thread(() => ran = pool.TryRun(new Callback(() =>
     {
       entered.Set();
-      release.Wait(Limit);
+      release.Wait(_limit);
       Interlocked.Increment(ref finished);
     })));
     running.Start();
-    Assert.True(entered.Wait(Limit, TestContext.Current.CancellationToken));
+    Assert.True(entered.Wait(_limit, TestContext.Current.CancellationToken));
 
     var finishedAtDisposal = -1;
     var disposing = new Thread(() =>
@@ -243,8 +243,8 @@ public sealed class WorkerPoolTests {
     disposing.Start();
     release.Set();
 
-    Assert.True(running.Join(Limit));
-    Assert.True(disposing.Join(Limit));
+    Assert.True(running.Join(_limit));
+    Assert.True(disposing.Join(_limit));
     Assert.True(ran);
     // Disposal only returned once all four participations were over.
     Assert.Equal(WORKERS + 1, finishedAtDisposal);
@@ -261,7 +261,7 @@ public sealed class WorkerPoolTests {
 
     Assert.True(pool.TryRun(new Callback(() =>
     {
-      together.SignalAndWait(Limit);
+      together.SignalAndWait(_limit);
       try {
         pool.Dispose();
       }
@@ -284,7 +284,7 @@ public sealed class WorkerPoolTests {
 
     var thrown = Assert.Throws<InvalidOperationException>(() => pool.TryRun(new Callback(() =>
     {
-      together.SignalAndWait(Limit);
+      together.SignalAndWait(_limit);
       // Exactly one worker fails: the first that claims the failure.
       if (Environment.CurrentManagedThreadId != callerThread &&
           Interlocked.CompareExchange(ref claimed, 1, 0) == 0) {
@@ -367,7 +367,7 @@ public sealed class WorkerPoolTests {
     var arrived = 0;
     Assert.True(pool.TryRun(new Callback(() =>
     {
-      if (together.SignalAndWait(Limit)) {
+      if (together.SignalAndWait(_limit)) {
         Interlocked.Increment(ref arrived);
       }
     })));

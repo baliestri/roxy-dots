@@ -17,7 +17,7 @@ internal static class TemplateRenderer {
 
   internal const string RUNNER = "Runner";
 
-  private readonly static ConcurrentDictionary<string, Template> Cache = new(StringComparer.Ordinal);
+  private readonly static ConcurrentDictionary<string, Template> _cache = new(StringComparer.Ordinal);
 
   internal static ImmutableArray<string> TemplateNames { get; } = ImmutableArray.Create(MODULE, RUNNER);
 
@@ -45,7 +45,7 @@ internal static class TemplateRenderer {
     => new(StringComparer.Ordinal);
 
   private static Template Load(string name)
-    => Cache.GetOrAdd(name, static key => Parse(key));
+    => _cache.GetOrAdd(name, static key => Parse(key));
 
   private static Template Parse(string name) {
     var resource = "Roxy.Entities.CodeAnalysis.Templates." + name + ".sbn";

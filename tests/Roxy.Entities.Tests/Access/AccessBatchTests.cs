@@ -16,7 +16,7 @@ namespace Roxy.Entities.Tests.Access;
   Justification = "Threads are joined before anything they capture is disposed.")]
 public sealed class AccessBatchTests {
   private const int SLOTS = 16;
-  private readonly static TimeSpan Limit = TimeSpan.FromSeconds(30);
+  private readonly static TimeSpan _limit = TimeSpan.FromSeconds(30);
 
   [Fact]
   public void Reads_of_the_same_component_are_held_together() {
@@ -289,7 +289,7 @@ public sealed class AccessBatchTests {
       workers[index] = new Thread(() =>
       {
         try {
-          start.SignalAndWait(Limit);
+          start.SignalAndWait(_limit);
           body(value);
         }
         catch (Exception exception) {
@@ -299,7 +299,7 @@ public sealed class AccessBatchTests {
       workers[index].Start();
     }
 
-    foreach (var worker in workers) Assert.True(worker.Join(Limit));
+    foreach (var worker in workers) Assert.True(worker.Join(_limit));
     Assert.Null(failure);
   }
 

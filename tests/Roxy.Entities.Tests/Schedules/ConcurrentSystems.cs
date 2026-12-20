@@ -171,7 +171,7 @@ internal static class ConcurrentSystems {
   ///   acquires and waits, the taker acquires only once the holder holds, and lets the holder go either way.
   /// </summary>
   internal sealed class Handshake : IDisposable {
-    private readonly static TimeSpan Limit = TimeSpan.FromSeconds(30);
+    private readonly static TimeSpan _limit = TimeSpan.FromSeconds(30);
 
     private ManualResetEventSlim Held { get; } = new();
 
@@ -184,11 +184,11 @@ internal static class ConcurrentSystems {
 
     internal void Hold() {
       Held.Set();
-      Release.Wait(Limit);
+      Release.Wait(_limit);
     }
 
     internal void AwaitHolder()
-      => Held.Wait(Limit);
+      => Held.Wait(_limit);
   }
 
   /// <summary>Declares that it only reads velocities, but holds positions for writing until it is let go.</summary>

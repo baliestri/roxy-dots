@@ -18,7 +18,7 @@ public sealed class WorkerPool : IDisposable {
   private const int SPIN_ITERATIONS = 32;
 
   // A tenth of a millisecond.
-  private readonly static long SpinTicks = Stopwatch.Frequency / 10_000;
+  private readonly static long _spinTicks = Stopwatch.Frequency / 10_000;
 
   [ThreadStatic]
   private static bool _isWorkerThread;
@@ -122,7 +122,7 @@ public sealed class WorkerPool : IDisposable {
     }
     finally {
       // The workers hold references into the caller's work, so nothing continues before they are done.
-      var deadline = Stopwatch.GetTimestamp() + SpinTicks;
+      var deadline = Stopwatch.GetTimestamp() + _spinTicks;
       while (Volatile.Read(ref _pending) != 0 &&
              Stopwatch.GetTimestamp() < deadline)
         Thread.SpinWait(SPIN_ITERATIONS);
@@ -151,7 +151,7 @@ public sealed class WorkerPool : IDisposable {
       return;
     }
 
-    var deadline = Stopwatch.GetTimestamp() + SpinTicks;
+    var deadline = Stopwatch.GetTimestamp() + _spinTicks;
     while (Stopwatch.GetTimestamp() < deadline) {
       Thread.SpinWait(SPIN_ITERATIONS);
       if (wake.Wait(0)) {

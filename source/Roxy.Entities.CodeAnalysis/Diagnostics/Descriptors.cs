@@ -17,13 +17,13 @@ internal static class Descriptors {
   /// <summary>Every rule has a page named after its identifier in <c>wiki/diagnostics</c>.</summary>
   private const string HELP_LINK_BASE = "https://github.com/baliestri/roxy-dots/blob/main/wiki/diagnostics/";
 
-  private readonly static ImmutableDictionary<string, DiagnosticDescriptor> ById = Create();
+  private readonly static ImmutableDictionary<string, DiagnosticDescriptor> _byId = Create();
 
-  internal static ImmutableArray<DiagnosticDescriptor> All { get; } = ById.Values
+  internal static ImmutableArray<DiagnosticDescriptor> All { get; } = _byId.Values
     .OrderBy(static descriptor => descriptor.Id, StringComparer.Ordinal).ToImmutableArray();
 
   internal static DiagnosticDescriptor Get(string id)
-    => ById[id];
+    => _byId[id];
 
   private static ImmutableDictionary<string, DiagnosticDescriptor> Create() {
     var builder = ImmutableDictionary.CreateBuilder<string, DiagnosticDescriptor>(StringComparer.Ordinal);

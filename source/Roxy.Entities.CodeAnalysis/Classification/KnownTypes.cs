@@ -33,7 +33,7 @@ internal static class KnownTypes {
   internal const string WORLD = "Roxy.Entities.World";
   internal const string COMMAND_BUFFER = "Roxy.Entities.CommandBuffer";
 
-  private readonly static SymbolDisplayFormat MetadataFormat = new(
+  private readonly static SymbolDisplayFormat _metadataFormat = new(
     typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
 
   /// <summary>Compares a type with a metadata name such as <c>Namespace.Type`1</c>, ignoring type arguments.</summary>
@@ -43,7 +43,7 @@ internal static class KnownTypes {
     }
 
     var definition = named.OriginalDefinition;
-    var name = definition.ToDisplayString(MetadataFormat);
+    var name = definition.ToDisplayString(_metadataFormat);
     if (definition.Arity != 0) {
       name += "`" + definition.Arity.ToString(CultureInfo.InvariantCulture);
     }

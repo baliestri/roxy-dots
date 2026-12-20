@@ -11,7 +11,7 @@ namespace Roxy.Entities.CodeAnalysis.Classification;
 internal static class SystemClassifier {
   private const long LARGE_INPUT_BYTES = 1024;
 
-  private readonly static SystemClassification NotASystem = new(null, ImmutableArray<Violation>.Empty,
+  private readonly static SystemClassification _notASystem = new(null, ImmutableArray<Violation>.Empty,
     ImmutableArray<Violation>.Empty);
 
   internal static SystemClassification Classify(INamedTypeSymbol type, CancellationToken cancellationToken) {
@@ -20,7 +20,7 @@ internal static class SystemClassifier {
       var misplaced = OrderClassifier.OutsideSystem(type, cancellationToken)
         .AddRange(ParallelClassifier.OutsideSystem(type, cancellationToken));
       return misplaced.IsEmpty
-        ? NotASystem
+        ? _notASystem
         : new SystemClassification(null, ImmutableArray<Violation>.Empty, misplaced);
     }
 
