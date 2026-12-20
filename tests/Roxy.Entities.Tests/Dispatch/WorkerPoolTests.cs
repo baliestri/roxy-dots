@@ -362,6 +362,20 @@ public sealed class WorkerPoolTests {
     AssertAllTakePart(pool);
   }
 
+  [Fact]
+  public void Single_threaded_fallback_runs_jobs_inline_without_spawning_threads() {
+    Assert.True(WorkerPool.IsMultithreadingSupported);
+
+    using var pool = new WorkerPool(4, true);
+    Assert.Equal(0, pool.Workers);
+    Assert.Equal(0, pool.LiveThreads);
+    Assert.False(pool.TryRun(new Callback(() => { })));
+
+    var values = new int[32];
+    new FillJob { Values = values }.Schedule(pool, values.Length, 8).Complete();
+    for (var index = 0; index < values.Length; index++) Assert.Equal(index * 2, values[index]);
+  }
+
   private static void AssertAllTakePart(WorkerPool pool) {
     using var together = new Barrier(pool.Workers + 1);
     var arrived = 0;
@@ -372,6 +386,13 @@ public sealed class WorkerPoolTests {
       }
     })));
     Assert.Equal(pool.Workers + 1, arrived);
+  }
+
+  private struct FillJob : IJobParallelFor {
+    public int[] Values;
+
+    public void Execute(int index)
+      => Values[index] = index * 2;
   }
 
   private sealed class Callback(Action body) : IPoolWork {

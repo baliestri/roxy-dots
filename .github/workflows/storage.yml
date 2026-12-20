@@ -12,6 +12,10 @@ jobs:
             rid: win-x64
           - os: ubuntu-24.04
             rid: linux-x64
+          - os: ubuntu-24.04-arm
+            rid: linux-arm64
+          - os: macos-15
+            rid: osx-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -25,6 +29,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang zlib1g-dev
+      - name: Install WebAssembly workload
+        run: dotnet workload install wasm-tools
       - name: Restore
         run: dotnet restore Roxy.slnx
       - name: Build
@@ -46,3 +52,31 @@ jobs:
           $executable = './artifacts/aot/${{ matrix.rid }}/Roxy.Entities.AotSmoke' + $extension
           & $executable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish win-arm64 cross-target smoke
+        if: matrix.rid == 'win-x64'
+        run: dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r win-arm64 -o artifacts/aot/win-arm64
+
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install WebAssembly workload
+        run: dotnet workload install wasm-tools
+      - name: Restore
+        run: dotnet restore tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj
+      - name: Publish and execute WASM smoke
+        run: |
+          dotnet publish tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj -c Release --no-restore -o artifacts/wasm/browser-wasm
+          node artifacts/wasm/browser-wasm/wwwroot/main.mjs
+      - name: Publish and execute WASM AOT smoke
+        run: |
+          dotnet publish tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj -c Release --no-restore -p:WasmAot=true -o artifacts/wasm/browser-wasm-aot
+          node artifacts/wasm/browser-wasm-aot/wwwroot/main.mjs

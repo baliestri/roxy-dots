@@ -40,21 +40,55 @@ public sealed class WorkerPool : IDisposable {
 
   /// <summary>Creates the worker threads. Zero is valid and creates none.</summary>
   /// <param name="workers">The number of threads, not counting the one that asks for work.</param>
-  public WorkerPool(int workers) {
+  public WorkerPool(int workers) : this(workers, !IsMultithreadingSupported) { }
+
+  internal WorkerPool(int workers, bool forceSingleThreaded) {
     ArgumentOutOfRangeException.ThrowIfNegative(workers);
-    Workers = workers;
+    var effectiveWorkers = forceSingleThreaded ? 0 : workers;
     _jobs = new JobScheduler(WakeAllWorkers);
-    _wake = new SemaphoreSlim[workers];
-    _threads = new Thread[workers];
-    _workerSync = new int[workers];
-    for (var index = 0; index < workers; index++) {
-      _wake[index] = new SemaphoreSlim(0);
-      _threads[index] = new Thread(Serve) { IsBackground = true, Name = $"Roxy worker {index + 1}" };
+
+    if (effectiveWorkers == 0) {
+      Workers = 0;
+      _wake = [];
+      _threads = [];
+      _workerSync = [];
+      return;
     }
 
-    // Every field a worker reads exists before the first one starts.
-    for (var index = 0; index < workers; index++) _threads[index].Start(index);
+    var wake = new SemaphoreSlim[effectiveWorkers];
+    var threads = new Thread[effectiveWorkers];
+    var workerSync = new int[effectiveWorkers];
+    var started = 0;
+    var created = 0;
+    try {
+      for (var index = 0; index < effectiveWorkers; index++) {
+        wake[index] = new SemaphoreSlim(0);
+        created++;
+        threads[index] = new Thread(Serve) { IsBackground = true, Name = $"Roxy worker {index + 1}" };
+      }
+
+      // Every field a worker reads exists before the first one starts.
+      _wake = wake;
+      _threads = threads;
+      _workerSync = workerSync;
+      for (; started < effectiveWorkers; started++) threads[started].Start(started);
+      Workers = effectiveWorkers;
+    }
+    catch (Exception exception) when (exception is PlatformNotSupportedException or NotSupportedException) {
+      _stopping = true;
+      for (var index = 0; index < started; index++) wake[index].Release();
+      for (var index = 0; index < started; index++) threads[index].Join();
+      for (var index = 0; index < created; index++) wake[index].Dispose();
+      _stopping = false;
+      Workers = 0;
+      _wake = [];
+      _threads = [];
+      _workerSync = [];
+    }
   }
+
+  /// <summary>Gets whether background OS/runtime worker threads can be spawned on the current platform.</summary>
+  public static bool IsMultithreadingSupported { get; } = DetectThreadSupport();
 
   /// <summary>The number of worker threads this pool was created with.</summary>
   public int Workers { get; }
@@ -97,6 +131,22 @@ public sealed class WorkerPool : IDisposable {
     foreach (var wake in _wake) wake.Release();
     foreach (var thread in _threads) thread.Join();
     foreach (var wake in _wake) wake.Dispose();
+  }
+
+  private static bool DetectThreadSupport() {
+    if (!OperatingSystem.IsBrowser() &&
+        !OperatingSystem.IsWasi()) {
+      return true;
+    }
+
+    try {
+      var probe = new Thread(static () => { }) { IsBackground = true };
+      probe.Start();
+      return true;
+    }
+    catch (Exception exception) when (exception is PlatformNotSupportedException or NotSupportedException) {
+      return false;
+    }
   }
 
   internal JobHandle ScheduleSingle<TJob>(in TJob job, IJobRunner runner, int count, JobHandle dependsOn)
