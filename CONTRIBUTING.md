@@ -5,7 +5,7 @@ behaves, see the [wiki](wiki/Home.md).
 
 ## Prerequisites
 
-- .NET SDK **10.0.404**, pinned by `global.json` with `rollForward: latestPatch` and previews disabled.
+- .NET SDK **10.0.405**, pinned by `global.json` with `rollForward: latestPatch` and previews disabled.
 - `mise` (configured via `mise.toml`), which pins the .NET SDK (`lts`) and provides all repository tasks.
 - JetBrains ReSharper command line tools (`dotnet jb`), pinned in `dotnet-tools.json` (run `dotnet tool restore`).
 - For NativeAOT: the native toolchain listed in [Getting started](wiki/Getting-Started.md#requirements).
