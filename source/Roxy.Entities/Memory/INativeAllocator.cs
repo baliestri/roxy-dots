@@ -3,8 +3,11 @@
 
 namespace Roxy.Entities.Memory;
 
-internal interface INativeAllocator {
+/// <summary>Provides aligned unmanaged memory allocation and deallocation.</summary>
+public interface INativeAllocator {
+  /// <summary>Allocates at least <paramref name="bytes" /> bytes aligned to <paramref name="alignment" />.</summary>
   nint Allocate(nuint bytes, nuint alignment);
 
+  /// <summary>Releases a block previously returned by <see cref="Allocate" />.</summary>
   void Free(nint address);
 }
