@@ -60,9 +60,11 @@ public sealed class WorkerPool : IDisposable {
     var threads = new Thread[effectiveWorkers];
     var workerSync = new int[effectiveWorkers];
     var started = 0;
+    var created = 0;
     try {
       for (var index = 0; index < effectiveWorkers; index++) {
         wake[index] = new SemaphoreSlim(0);
+        created++;
         threads[index] = new Thread(Serve) { IsBackground = true, Name = $"Roxy worker {index + 1}" };
       }
 
@@ -77,7 +79,7 @@ public sealed class WorkerPool : IDisposable {
       _stopping = true;
       for (var index = 0; index < started; index++) wake[index].Release();
       for (var index = 0; index < started; index++) threads[index].Join();
-      foreach (var item in wake) item?.Dispose();
+      for (var index = 0; index < created; index++) wake[index].Dispose();
       _stopping = false;
       Workers = 0;
       _wake = [];
