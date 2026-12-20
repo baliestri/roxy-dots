@@ -47,6 +47,41 @@ run = [
   "./artifacts/aot/win-x64/Roxy.Entities.AotSmoke.exe",
 ]
 
+[tasks."aot:publish:linux-arm64"]
+description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for linux-arm64"
+run = [
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r linux-arm64 -o artifacts/aot/linux-arm64",
+  "./artifacts/aot/linux-arm64/Roxy.Entities.AotSmoke",
+]
+
+[tasks."aot:publish:win-arm64"]
+description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for win-arm64"
+run = [
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r win-arm64 -o artifacts/aot/win-arm64",
+  "./artifacts/aot/win-arm64/Roxy.Entities.AotSmoke.exe",
+]
+
+[tasks."aot:publish:osx-arm64"]
+description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for osx-arm64"
+run = [
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r osx-arm64 -o artifacts/aot/osx-arm64",
+  "./artifacts/aot/osx-arm64/Roxy.Entities.AotSmoke",
+]
+
+[tasks."wasm:smoke"]
+description = "Publish and run Roxy.Entities.WasmSmoke for browser-wasm on Node.js"
+run = [
+  "dotnet publish tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj -c Release -o artifacts/wasm/browser-wasm",
+  "node artifacts/wasm/browser-wasm/wwwroot/main.mjs",
+]
+
+[tasks."wasm:smoke:aot"]
+description = "Publish and run Roxy.Entities.WasmSmoke with Emscripten AOT for browser-wasm on Node.js"
+run = [
+  "dotnet publish tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj -c Release -p:WasmAot=true -o artifacts/wasm/browser-wasm-aot",
+  "node artifacts/wasm/browser-wasm-aot/wwwroot/main.mjs",
+]
+
 [tasks.benchmark]
 description = "Run Roxy.Entities.Benchmarks in Release (--quick)"
 run = "dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj -c Release -- --quick"
