@@ -11,8 +11,8 @@ public sealed class NativeQueueTests {
   public void Enqueue_wrap_around_grow_and_dequeue_preserve_fifo_order() {
     using var queue = new NativeQueue<int>(4);
     Assert.True(queue.IsEmpty);
-    Assert.False(queue.TryDequeue(out _));
-    Assert.False(queue.TryPeek(out _));
+    Assert.False(queue.TryDequeue(out var _));
+    Assert.False(queue.TryPeek(out var _));
     Assert.Throws<InvalidOperationException>(() => queue.Dequeue());
 
     queue.Enqueue(1);
@@ -27,10 +27,10 @@ public sealed class NativeQueueTests {
     Assert.Equal(3, head);
     Assert.Equal(10, queue.Count);
 
-    for (var expected = 3; expected <= 12; expected++) {
-      Assert.Equal(expected, queue.Dequeue());
-    }
+    for (var expected = 3; expected <= 12; expected++) Assert.Equal(expected, queue.Dequeue());
 
+    queue.Enqueue(99);
+    queue.Clear();
     Assert.True(queue.IsEmpty);
   }
 

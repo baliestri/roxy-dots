@@ -17,11 +17,8 @@ public unsafe struct NativeQueue<T> : IDisposable where T : unmanaged {
   public NativeQueue(int initialCapacity = 0, INativeAllocator? allocator = null) {
     ArgumentOutOfRangeException.ThrowIfNegative(initialCapacity);
     _allocator = allocator ?? NativeAllocators.Persistent;
-    _header = (Header*)NativeMemoryHelper.AllocateOrThrow(
-      _allocator,
-      (nuint)Unsafe.SizeOf<Header>(),
-      NativeMemoryHelper.AlignmentOf<Header>(),
-      true);
+    _header = (Header*)NativeMemoryHelper.AllocateOrThrow(_allocator, (nuint)Unsafe.SizeOf<Header>(),
+      NativeMemoryHelper.AlignmentOf<Header>(), true);
 
     if (initialCapacity > 0) {
       Grow(initialCapacity);
@@ -134,10 +131,7 @@ public unsafe struct NativeQueue<T> : IDisposable where T : unmanaged {
 
   private readonly void Grow(int newCapacity) {
     var bytes = checked((nuint)newCapacity * (nuint)Unsafe.SizeOf<T>());
-    var next = (T*)NativeMemoryHelper.AllocateOrThrow(
-      _allocator!,
-      bytes,
-      NativeMemoryHelper.AlignmentOf<T>(),
+    var next = (T*)NativeMemoryHelper.AllocateOrThrow(_allocator!, bytes, NativeMemoryHelper.AlignmentOf<T>(),
       false);
 
     if (_header->Items is not null) {
@@ -154,7 +148,7 @@ public unsafe struct NativeQueue<T> : IDisposable where T : unmanaged {
   }
 
   private readonly void ThrowIfDisposed()
-    => ObjectDisposedException.ThrowIf(_allocator is null || _header is null, nameof(NativeQueue<T>));
+    => ObjectDisposedException.ThrowIf(_allocator is null || _header is null, nameof(NativeQueue<>));
 
   [StructLayout(LayoutKind.Auto)]
   private struct Header {

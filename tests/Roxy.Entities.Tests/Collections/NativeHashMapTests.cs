@@ -11,17 +11,13 @@ public sealed class NativeHashMapTests {
   public void Add_update_remove_and_rehash_handle_tombstones_and_collisions() {
     using var map = new NativeHashMap<int, int>(4);
 
-    for (var key = 0; key < 32; key++) {
-      Assert.True(map.TryAdd(key, key * 10));
-    }
+    for (var key = 0; key < 32; key++) Assert.True(map.TryAdd(key, key * 10));
 
     Assert.False(map.TryAdd(5, 999));
     Assert.Throws<ArgumentException>(() => map.Add(5, 999));
     Assert.Equal(32, map.Count);
 
-    for (var key = 0; key < 16; key++) {
-      Assert.True(map.Remove(key));
-    }
+    for (var key = 0; key < 16; key++) Assert.True(map.Remove(key));
 
     Assert.False(map.Remove(0));
     Assert.Equal(16, map.Count);
@@ -31,6 +27,7 @@ public sealed class NativeHashMapTests {
     Assert.Equal(555, updated);
     Assert.True(map.ContainsKey(25));
     Assert.False(map.ContainsKey(1));
+    Assert.True(map.Capacity >= 4);
     Assert.Throws<KeyNotFoundException>(() => _ = map[1]);
 
     map.Clear();
@@ -44,11 +41,13 @@ public sealed class NativeHashMapTests {
     var map = new NativeHashMap<int, int>(4, tracking);
     for (var key = 0; key < 16; key++) map.Add(key, key);
 
-    var job = new ReadJob { Map = map, Result = new int[1] }.Schedule(pool);
+    var result = new int[1];
+    var job = new ReadJob { Map = map, Result = result }.Schedule(pool);
     var disposed = map.Dispose(job);
     Assert.False(map.IsCreated);
 
     disposed.Complete();
+    Assert.Equal(10, result[0]);
     Assert.Equal(0, tracking.ActiveBlocks);
   }
 

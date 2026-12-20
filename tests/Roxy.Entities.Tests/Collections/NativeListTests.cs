@@ -26,8 +26,13 @@ public sealed class NativeListTests {
     list.RemoveAt(1);
     Assert.Equal([10, 30, 40], list.AsReadOnlySpan().ToArray());
 
-    list.Resize(5, clear: true);
+    list.Resize(5);
     Assert.Equal([10, 30, 40, 0, 0], list.AsReadOnlySpan().ToArray());
+
+    list.EnsureCapacity(8);
+    Assert.True(list.Capacity >= 8);
+    list.AsSpan()[0] = 100;
+    Assert.Equal(100, list[0]);
 
     list.Clear();
     Assert.True(list.IsEmpty);

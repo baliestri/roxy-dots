@@ -24,7 +24,7 @@ public sealed class Runtime {
   /// <summary>Creates a new world using the specified native allocator.</summary>
   public World CreateWorld(INativeAllocator allocator) {
     ArgumentNullException.ThrowIfNull(allocator);
-    return CreateWorld(allocator, faults: null);
+    return CreateWorld(allocator, null);
   }
 
   internal World CreateWorld(INativeAllocator allocator, PreparationFaults? faults)

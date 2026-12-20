@@ -32,9 +32,7 @@ public sealed class ArenaAllocator : INativeAllocator, IDisposable {
     {
       lock (_gate) {
         nuint total = 0;
-        for (var index = 0; index <= _currentChunk; index++) {
-          total += _chunks[index].Offset;
-        }
+        for (var index = 0; index <= _currentChunk; index++) total += _chunks[index].Offset;
 
         return total;
       }
@@ -47,12 +45,25 @@ public sealed class ArenaAllocator : INativeAllocator, IDisposable {
     {
       lock (_gate) {
         nuint total = 0;
-        for (var index = 0; index < _chunkCount; index++) {
-          total += _chunks[index].Capacity;
-        }
+        for (var index = 0; index < _chunkCount; index++) total += _chunks[index].Capacity;
 
         return total;
       }
+    }
+  }
+
+  /// <summary>Releases all retained native chunks to the backing allocator.</summary>
+  public void Dispose() {
+    lock (_gate) {
+      if (_disposed) {
+        return;
+      }
+
+      _disposed = true;
+      for (var index = 0; index < _chunkCount; index++) _backing.Free(_chunks[index].BaseAddress);
+
+      _chunkCount = 0;
+      _currentChunk = -1;
     }
   }
 
@@ -83,28 +94,9 @@ public sealed class ArenaAllocator : INativeAllocator, IDisposable {
   public void Reset() {
     lock (_gate) {
       ObjectDisposedException.ThrowIf(_disposed, this);
-      for (var index = 0; index < _chunkCount; index++) {
-        _chunks[index].Offset = 0;
-      }
+      for (var index = 0; index < _chunkCount; index++) _chunks[index].Offset = 0;
 
       _currentChunk = _chunkCount > 0 ? 0 : -1;
-    }
-  }
-
-  /// <summary>Releases all retained native chunks to the backing allocator.</summary>
-  public void Dispose() {
-    lock (_gate) {
-      if (_disposed) {
-        return;
-      }
-
-      _disposed = true;
-      for (var index = 0; index < _chunkCount; index++) {
-        _backing.Free(_chunks[index].BaseAddress);
-      }
-
-      _chunkCount = 0;
-      _currentChunk = -1;
     }
   }
 
@@ -139,7 +131,7 @@ public sealed class ArenaAllocator : INativeAllocator, IDisposable {
     }
 
     var requestCapacity = Math.Max(_chunkBytes, bytes);
-    var requestAlignment = Math.Max((nuint)16, alignment);
+    var requestAlignment = Math.Max(16, alignment);
     var baseAddress = _backing.Allocate(requestCapacity, requestAlignment);
     if (baseAddress == 0) {
 #pragma warning disable MA0012 // A null native allocation must preserve the allocation-failure contract.
@@ -158,7 +150,7 @@ public sealed class ArenaAllocator : INativeAllocator, IDisposable {
   }
 
   private static nuint AlignUp(nuint value, nuint alignment)
-    => (value + alignment - 1) & ~(alignment - 1);
+    => value + alignment - 1 & ~(alignment - 1);
 
   [StructLayout(LayoutKind.Auto)]
   private struct Chunk(nint baseAddress, nuint capacity, nuint offset) {

@@ -43,7 +43,7 @@ public sealed class ArenaAllocatorTests {
     arena.Dispose();
     Assert.Equal(0, tracking.ActiveBlocks);
     Assert.Throws<ObjectDisposedException>(() => arena.Allocate(16, 16));
-    Assert.Throws<ObjectDisposedException>(() => arena.Reset());
+    Assert.Throws<ObjectDisposedException>((Action)arena.Reset);
   }
 
   [Fact]

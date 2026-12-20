@@ -17,11 +17,8 @@ public unsafe struct NativeList<T> : IDisposable where T : unmanaged {
   public NativeList(int initialCapacity = 0, INativeAllocator? allocator = null) {
     ArgumentOutOfRangeException.ThrowIfNegative(initialCapacity);
     _allocator = allocator ?? NativeAllocators.Persistent;
-    _header = (Header*)NativeMemoryHelper.AllocateOrThrow(
-      _allocator,
-      (nuint)Unsafe.SizeOf<Header>(),
-      NativeMemoryHelper.AlignmentOf<Header>(),
-      clear: true);
+    _header = (Header*)NativeMemoryHelper.AllocateOrThrow(_allocator, (nuint)Unsafe.SizeOf<Header>(),
+      NativeMemoryHelper.AlignmentOf<Header>(), true);
 
     if (initialCapacity > 0) {
       EnsureCapacity(initialCapacity);
@@ -93,11 +90,8 @@ public unsafe struct NativeList<T> : IDisposable where T : unmanaged {
 
     var tailCount = _header->Length - index - 1;
     if (tailCount > 0) {
-      Buffer.MemoryCopy(
-        _header->Items + index + 1,
-        _header->Items + index,
-        (nuint)tailCount * (nuint)Unsafe.SizeOf<T>(),
-        (nuint)tailCount * (nuint)Unsafe.SizeOf<T>());
+      Buffer.MemoryCopy(_header->Items + index + 1, _header->Items + index,
+        (nuint)tailCount * (nuint)Unsafe.SizeOf<T>(), (nuint)tailCount * (nuint)Unsafe.SizeOf<T>());
     }
 
     _header->Length--;
@@ -145,11 +139,8 @@ public unsafe struct NativeList<T> : IDisposable where T : unmanaged {
     while (newCapacity < capacity) newCapacity *= 2;
 
     var bytes = checked((nuint)newCapacity * (nuint)Unsafe.SizeOf<T>());
-    var next = (T*)NativeMemoryHelper.AllocateOrThrow(
-      _allocator!,
-      bytes,
-      NativeMemoryHelper.AlignmentOf<T>(),
-      clear: false);
+    var next = (T*)NativeMemoryHelper.AllocateOrThrow(_allocator!, bytes, NativeMemoryHelper.AlignmentOf<T>(),
+      false);
 
     if (_header->Items is not null) {
       if (_header->Length > 0) {
@@ -189,7 +180,8 @@ public unsafe struct NativeList<T> : IDisposable where T : unmanaged {
     _allocator = null;
     _header = null;
 
-    if (allocator is null || header is null) {
+    if (allocator is null ||
+        header is null) {
       return;
     }
 
@@ -207,7 +199,8 @@ public unsafe struct NativeList<T> : IDisposable where T : unmanaged {
     _allocator = null;
     _header = null;
 
-    if (allocator is null || header is null) {
+    if (allocator is null ||
+        header is null) {
       return dependency;
     }
 
@@ -215,7 +208,7 @@ public unsafe struct NativeList<T> : IDisposable where T : unmanaged {
   }
 
   private readonly void ThrowIfDisposed()
-    => ObjectDisposedException.ThrowIf(_allocator is null || _header is null, nameof(NativeList<T>));
+    => ObjectDisposedException.ThrowIf(_allocator is null || _header is null, nameof(NativeList<>));
 
   [StructLayout(LayoutKind.Auto)]
   private struct Header {
