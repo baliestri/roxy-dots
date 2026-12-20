@@ -18,7 +18,7 @@ internal sealed class JobScheduler {
   private object?[] _payloadStorages = new object?[8];
   private int _readyCount;
   private int _readyHead;
-  private int[] _readyQueue = new int[16];
+  private JobRef[] _readyQueue = new JobRef[16];
   private long _stateEpoch;
 
   internal JobScheduler(Action wakeWorkers) {
@@ -296,7 +296,7 @@ internal sealed class JobScheduler {
     }
 
     node.State = JobState.Ready;
-    EnqueueReadyLocked(node.Slot);
+    EnqueueReadyLocked(node);
     shouldWake = true;
     return new JobHandle(pool, node.Slot, node.Version);
   }
@@ -398,7 +398,7 @@ internal sealed class JobScheduler {
         }
         else {
           dep.State = JobState.Ready;
-          EnqueueReadyLocked(dep.Slot);
+          EnqueueReadyLocked(dep);
           wakeWorkers = true;
         }
       }
@@ -409,6 +409,7 @@ internal sealed class JobScheduler {
       RecycleIfObservedLocked(node);
     }
 
+    PruneReadyHeadLocked();
     Volatile.Write(ref _stateEpoch, _stateEpoch + 1);
   }
 
@@ -420,31 +421,41 @@ internal sealed class JobScheduler {
 
   private JobNode? DequeueReadyLocked() {
     while (_readyCount > 0) {
-      var slot = _readyQueue[_readyHead];
-      var node = _nodes[slot];
-
-      if (!node.IsParallel) {
+      var entry = _readyQueue[_readyHead];
+      if (IsReadyEntryStale(entry)) {
         PopReadyHeadLocked();
-        if (node.State == JobState.Ready) {
-          node.State = JobState.Running;
-          node.ActiveWorkers = 1;
-          return node;
-        }
-
         continue;
       }
 
-      if (node.State is JobState.Ready or JobState.Running &&
-          Volatile.Read(ref node.NextIndex) < node.TotalCount) {
+      var node = _nodes[entry.Slot];
+      if (!node.IsParallel) {
+        PopReadyHeadLocked();
         node.State = JobState.Running;
-        Interlocked.Increment(ref node.ActiveWorkers);
+        node.ActiveWorkers = 1;
         return node;
       }
 
-      PopReadyHeadLocked();
+      node.State = JobState.Running;
+      Interlocked.Increment(ref node.ActiveWorkers);
+      return node;
     }
 
     return null;
+  }
+
+  private bool IsReadyEntryStale(JobRef entry) {
+    var node = _nodes[entry.Slot];
+    if (node.Version != entry.Version ||
+        node.State is not (JobState.Ready or JobState.Running)) {
+      return true;
+    }
+
+    return node.IsParallel && Volatile.Read(ref node.NextIndex) >= node.TotalCount;
+  }
+
+  private void PruneReadyHeadLocked() {
+    while (_readyCount > 0 &&
+           IsReadyEntryStale(_readyQueue[_readyHead])) PopReadyHeadLocked();
   }
 
   private void PopReadyHeadLocked() {
@@ -452,19 +463,54 @@ internal sealed class JobScheduler {
     Volatile.Write(ref _readyCount, _readyCount - 1);
   }
 
-  private void EnqueueReadyLocked(int slot) {
+  private void EnqueueReadyLocked(JobNode node) {
+    PruneReadyHeadLocked();
     if (_readyCount == _readyQueue.Length) {
-      var grown = new int[_readyQueue.Length * 2];
-      for (var index = 0; index < _readyCount; index++)
-        grown[index] = _readyQueue[(_readyHead + index) % _readyQueue.Length];
-
-      _readyQueue = grown;
-      _readyHead = 0;
+      CompactOrGrowReadyQueueLocked();
     }
 
     var tail = (_readyHead + _readyCount) % _readyQueue.Length;
-    _readyQueue[tail] = slot;
+    _readyQueue[tail] = new JobRef(node.Slot, node.Version);
     Volatile.Write(ref _readyCount, _readyCount + 1);
+  }
+
+  private void CompactOrGrowReadyQueueLocked() {
+    var liveCount = 0;
+    for (var index = 0; index < _readyCount; index++) {
+      var entry = _readyQueue[(_readyHead + index) % _readyQueue.Length];
+      if (!IsReadyEntryStale(entry)) {
+        liveCount++;
+      }
+    }
+
+    var targetLength = liveCount == _readyQueue.Length ? _readyQueue.Length * 2 : _readyQueue.Length;
+    var rebuilt = liveCount == _readyQueue.Length ? new JobRef[targetLength] : _readyQueue;
+    var writeIndex = 0;
+    if (ReferenceEquals(rebuilt, _readyQueue)) {
+      // Write compacted order starting from _readyHead when reusing _readyQueue in place.
+      var tempHead = _readyHead;
+      for (var index = 0; index < _readyCount; index++) {
+        var entry = _readyQueue[(tempHead + index) % _readyQueue.Length];
+        if (!IsReadyEntryStale(entry)) {
+          _readyQueue[(tempHead + writeIndex) % _readyQueue.Length] = entry;
+          writeIndex++;
+        }
+      }
+
+      Volatile.Write(ref _readyCount, writeIndex);
+      return;
+    }
+
+    for (var index = 0; index < _readyCount; index++) {
+      var entry = _readyQueue[(_readyHead + index) % _readyQueue.Length];
+      if (!IsReadyEntryStale(entry)) {
+        rebuilt[writeIndex++] = entry;
+      }
+    }
+
+    _readyQueue = rebuilt;
+    _readyHead = 0;
+    Volatile.Write(ref _readyCount, writeIndex);
   }
 
   private JobNode RentNodeLocked() {
