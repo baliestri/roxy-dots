@@ -26,8 +26,10 @@ public sealed class WorkerPool : IDisposable {
   // A plain monitor, not an event: waiting on it allocates nothing, the first time included, and a run that
   // allocates nothing is part of the contract.
   private readonly object _finished = new();
+  private readonly JobScheduler _jobs;
   private readonly Thread[] _threads;
   private readonly SemaphoreSlim[] _wake;
+  private readonly int[] _workerSync;
   private int _disposed;
   private ExceptionDispatchInfo? _fault;
   private int _owner = FREE;
@@ -41,8 +43,10 @@ public sealed class WorkerPool : IDisposable {
   public WorkerPool(int workers) {
     ArgumentOutOfRangeException.ThrowIfNegative(workers);
     Workers = workers;
+    _jobs = new JobScheduler(WakeAllWorkers);
     _wake = new SemaphoreSlim[workers];
     _threads = new Thread[workers];
+    _workerSync = new int[workers];
     for (var index = 0; index < workers; index++) {
       _wake[index] = new SemaphoreSlim(0);
       _threads[index] = new Thread(Serve) { IsBackground = true, Name = $"Roxy worker {index + 1}" };
@@ -83,6 +87,8 @@ public sealed class WorkerPool : IDisposable {
       return;
     }
 
+    _jobs.MarkDisposingAndWait();
+
     // Taking ownership and never giving it back is what makes the pool unavailable from now on.
     var wait = new SpinWait();
     while (Interlocked.CompareExchange(ref _owner, TAKEN, FREE) != FREE) wait.SpinOnce();
@@ -92,6 +98,23 @@ public sealed class WorkerPool : IDisposable {
     foreach (var thread in _threads) thread.Join();
     foreach (var wake in _wake) wake.Dispose();
   }
+
+  internal JobHandle ScheduleSingle<TJob>(in TJob job, IJobRunner runner, int count, JobHandle dependsOn)
+    where TJob : struct
+    => _jobs.ScheduleSingle(this, in job, runner, count, dependsOn);
+
+  internal JobHandle ScheduleParallel<TJob>(in TJob job, IJobRunner runner, int count, int batchCount,
+    JobHandle dependsOn) where TJob : struct
+    => _jobs.ScheduleParallel(this, in job, runner, count, batchCount, dependsOn);
+
+  internal JobHandle CombineJobDependencies(ReadOnlySpan<JobHandle> jobs)
+    => _jobs.CombineDependencies(this, jobs);
+
+  internal bool IsJobCompleted(int slot, int version)
+    => _jobs.IsCompleted(slot, version);
+
+  internal void CompleteJob(int slot, int version)
+    => _jobs.Complete(slot, version);
 
   /// <summary>
   ///   Runs <paramref name="work" /> on the calling thread and on up to <paramref name="workers" /> workers, and
@@ -114,7 +137,10 @@ public sealed class WorkerPool : IDisposable {
       _pending = woken;
     }
 
-    for (var index = 0; index < woken; index++) _wake[index].Release();
+    for (var index = 0; index < woken; index++) {
+      Volatile.Write(ref _workerSync[index], 1);
+      _wake[index].Release();
+    }
 
     ExceptionDispatchInfo? fault;
     try {
@@ -141,6 +167,13 @@ public sealed class WorkerPool : IDisposable {
     // An exception of the caller's own participation already left through the finally and wins.
     fault?.Throw();
     return true;
+  }
+
+  private void WakeAllWorkers() {
+    foreach (var wake in _wake)
+      if (wake.CurrentCount == 0) {
+        wake.Release();
+      }
   }
 
   // Waking a blocked thread costs far more than a short spin, and work tends to come in bursts: the systems of
@@ -172,20 +205,27 @@ public sealed class WorkerPool : IDisposable {
         return;
       }
 
-      try {
-        // Workers are woken in order, so the slots of one piece of work are the caller's zero and then these.
-        _work!.Run(index + 1);
-      }
-      catch (Exception exception) {
-        // Not swallowed: the first one is handed to the thread that asked for the work.
-        Interlocked.CompareExchange(ref _fault, ExceptionDispatchInfo.Capture(exception), null);
-      }
-      finally {
-        lock (_finished) {
-          if (--_pending == 0) {
-            Monitor.Pulse(_finished);
+      if (Interlocked.Exchange(ref _workerSync[index], 0) == 1) {
+        try {
+          // Workers are woken in order, so the slots of one piece of work are the caller's zero and then these.
+          _work!.Run(index + 1);
+        }
+        catch (Exception exception) {
+          // Not swallowed: the first one is handed to the thread that asked for the work.
+          Interlocked.CompareExchange(ref _fault, ExceptionDispatchInfo.Capture(exception), null);
+        }
+        finally {
+          lock (_finished) {
+            if (--_pending == 0) {
+              Monitor.Pulse(_finished);
+            }
           }
         }
+      }
+
+      while (!_stopping &&
+             Volatile.Read(ref _workerSync[index]) == 0 &&
+             _jobs.TryRunOneStep()) {
       }
     }
   }
