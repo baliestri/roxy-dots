@@ -23,7 +23,7 @@ run = "dotnet test --solution Roxy.slnx -c Release -- --minimum-expected-tests 1
 
 [tasks.inspectcode]
 description = "Run JetBrains InspectCode on the solution"
-run = "dotnet jb inspectcode Roxy.slnx --stdout --format=Text"
+run = "dotnet jb inspectcode Roxy.slnx --stdout --format=Text --no-build --properties:Configuration=Debug"
 
 [tasks.cleanupcode]
 description = "Run JetBrains CleanupCode (Full Cleanup) on the solution"
@@ -62,9 +62,9 @@ run = "dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artif
 [tasks.validate]
 description = "Run inspectcode, cleanupcode, builds, and tests"
 run = [
+  { task = "build" },
   { task = "inspectcode" },
   { task = "cleanupcode" },
-  { task = "build" },
   { task = "build:release" },
   { task = "test" },
   { task = "test:release" },
