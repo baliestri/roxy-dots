@@ -373,16 +373,7 @@ public sealed class WorkerPoolTests {
 
     var values = new int[32];
     new FillJob { Values = values }.Schedule(pool, values.Length, 8).Complete();
-    for (var index = 0; index < values.Length; index++) {
-      Assert.Equal(index * 2, values[index]);
-    }
-  }
-
-  private struct FillJob : IJobParallelFor {
-    public int[] Values;
-
-    public void Execute(int index)
-      => Values[index] = index * 2;
+    for (var index = 0; index < values.Length; index++) Assert.Equal(index * 2, values[index]);
   }
 
   private static void AssertAllTakePart(WorkerPool pool) {
@@ -395,6 +386,13 @@ public sealed class WorkerPoolTests {
       }
     })));
     Assert.Equal(pool.Workers + 1, arrived);
+  }
+
+  private struct FillJob : IJobParallelFor {
+    public int[] Values;
+
+    public void Execute(int index)
+      => Values[index] = index * 2;
   }
 
   private sealed class Callback(Action body) : IPoolWork {

@@ -19,7 +19,6 @@ public sealed class WorkerPool : IDisposable {
 
   // A tenth of a millisecond.
   private readonly static long _spinTicks = Stopwatch.Frequency / 10_000;
-  private readonly static bool _supportsThreads = DetectThreadSupport();
 
   [ThreadStatic]
   private static bool _isWorkerThread;
@@ -41,7 +40,7 @@ public sealed class WorkerPool : IDisposable {
 
   /// <summary>Creates the worker threads. Zero is valid and creates none.</summary>
   /// <param name="workers">The number of threads, not counting the one that asks for work.</param>
-  public WorkerPool(int workers) : this(workers, !_supportsThreads) { }
+  public WorkerPool(int workers) : this(workers, !IsMultithreadingSupported) { }
 
   internal WorkerPool(int workers, bool forceSingleThreaded) {
     ArgumentOutOfRangeException.ThrowIfNegative(workers);
@@ -89,26 +88,10 @@ public sealed class WorkerPool : IDisposable {
   }
 
   /// <summary>Gets whether background OS/runtime worker threads can be spawned on the current platform.</summary>
-  public static bool IsMultithreadingSupported => _supportsThreads;
+  public static bool IsMultithreadingSupported { get; } = DetectThreadSupport();
 
   /// <summary>The number of worker threads this pool was created with.</summary>
   public int Workers { get; }
-
-  private static bool DetectThreadSupport() {
-    if (!OperatingSystem.IsBrowser() &&
-        !OperatingSystem.IsWasi()) {
-      return true;
-    }
-
-    try {
-      var probe = new Thread(static () => { }) { IsBackground = true };
-      probe.Start();
-      return true;
-    }
-    catch (Exception exception) when (exception is PlatformNotSupportedException or NotSupportedException) {
-      return false;
-    }
-  }
 
   internal int LiveThreads {
     get
@@ -148,6 +131,22 @@ public sealed class WorkerPool : IDisposable {
     foreach (var wake in _wake) wake.Release();
     foreach (var thread in _threads) thread.Join();
     foreach (var wake in _wake) wake.Dispose();
+  }
+
+  private static bool DetectThreadSupport() {
+    if (!OperatingSystem.IsBrowser() &&
+        !OperatingSystem.IsWasi()) {
+      return true;
+    }
+
+    try {
+      var probe = new Thread(static () => { }) { IsBackground = true };
+      probe.Start();
+      return true;
+    }
+    catch (Exception exception) when (exception is PlatformNotSupportedException or NotSupportedException) {
+      return false;
+    }
   }
 
   internal JobHandle ScheduleSingle<TJob>(in TJob job, IJobRunner runner, int count, JobHandle dependsOn)
