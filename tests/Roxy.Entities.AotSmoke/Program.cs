@@ -22,6 +22,7 @@ internal static class Program {
       ConcurrentSmoke.Run();
       JobSmoke.Run();
       CollectionsSmoke.Run();
+      SerializationSmoke.Run();
       Console.WriteLine(
         "Native storage, query, command, generated consumer, deferred creation, resource, schedule, expressive query, parallel system and concurrent group workflows passed.");
       return 0;
