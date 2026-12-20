@@ -28,6 +28,8 @@ internal sealed class EntityTable {
 
   internal int PageCount => _pages.Count;
 
+  internal uint FreeHead => _freeHead;
+
   internal EntityReservation Reserve() {
     uint index;
     if (_freeHead != FREE_END) {
@@ -110,6 +112,77 @@ internal sealed class EntityTable {
   internal EntitySlot ReadSlot(uint index) {
     ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, AllocatedSlotCount);
     return GetSlot(index);
+  }
+
+  internal void RestoreTable(uint allocatedSlotCount, uint freeHead) {
+    if (allocatedSlotCount == uint.MaxValue) {
+      throw new InvalidDataException("Invalid entity slot count in snapshot.");
+    }
+
+    if (freeHead != FREE_END && freeHead >= allocatedSlotCount) {
+      throw new InvalidDataException("Invalid free-list head in snapshot.");
+    }
+
+    _pages.Clear();
+    var pagesNeeded = allocatedSlotCount == 0
+      ? 0
+      : checked((int)((allocatedSlotCount - 1 >> PAGE_SHIFT) + 1));
+    for (var page = 0; page < pagesNeeded; page++) _pages.Add(new EntitySlot[PAGE_SIZE]);
+
+    AllocatedSlotCount = allocatedSlotCount;
+    AliveCount = 0;
+    _freeHead = freeHead;
+  }
+
+  internal void RestoreSlotMetadata(uint index, uint generation, uint nextFree) {
+    if (index >= AllocatedSlotCount ||
+        generation == 0 ||
+        nextFree == index ||
+        (nextFree != FREE_END && nextFree >= AllocatedSlotCount)) {
+      throw new InvalidDataException("Invalid entity slot metadata in snapshot.");
+    }
+
+    ref var slot = ref GetSlot(index);
+    slot.Generation = generation;
+    slot.NextFree = nextFree;
+    slot.ChunkId = 0;
+    slot.Row = 0;
+  }
+
+  internal void BindRestoredEntity(uint index, uint generation, EntityLocation location) {
+    ValidateLocation(location);
+    if (index >= AllocatedSlotCount) {
+      throw new InvalidDataException("Entity index exceeds snapshot slot table.");
+    }
+
+    ref var slot = ref GetSlot(index);
+    if (slot.Generation != generation ||
+        slot.ChunkId != 0 ||
+        slot.NextFree != FREE_END) {
+      throw new InvalidDataException("Entity slot conflicts with snapshot slot table.");
+    }
+
+    slot.ChunkId = location.ChunkId;
+    slot.Row = location.Row;
+    AliveCount++;
+  }
+
+  internal void ValidateRestoredTable() {
+    var freeCount = 0u;
+    var cursor = _freeHead;
+    while (cursor != FREE_END) {
+      if (freeCount >= AllocatedSlotCount) {
+        throw new InvalidDataException("Cycle detected in snapshot entity free list.");
+      }
+
+      ref var slot = ref GetSlot(cursor);
+      if (slot.ChunkId != 0) {
+        throw new InvalidDataException("Live entity cannot appear in snapshot free list.");
+      }
+
+      cursor = slot.NextFree;
+      freeCount++;
+    }
   }
 
   private ref EntitySlot GetSlot(uint index) {

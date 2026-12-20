@@ -7,13 +7,15 @@ using Roxy.Entities.Resources;
 namespace Roxy.Entities.Registration;
 
 internal readonly unsafe struct RegisteredResource {
+  private readonly delegate*<ResourceStore, bool> _contains;
   private readonly delegate*<ResourceStore, byte*, int, bool> _tryCopy;
   private readonly delegate*<ResourceStore, byte*, int, void> _write;
 
-  private RegisteredResource(string displayName, int storageSize, delegate*<ResourceStore, byte*, int, bool> tryCopy,
-    delegate*<ResourceStore, byte*, int, void> write) {
+  private RegisteredResource(string displayName, int storageSize, delegate*<ResourceStore, bool> contains,
+    delegate*<ResourceStore, byte*, int, bool> tryCopy, delegate*<ResourceStore, byte*, int, void> write) {
     DisplayName = displayName;
     StorageSize = storageSize;
+    _contains = contains;
     _tryCopy = tryCopy;
     _write = write;
   }
@@ -23,7 +25,10 @@ internal readonly unsafe struct RegisteredResource {
   internal int StorageSize { get; }
 
   internal static RegisteredResource Create<T>(string displayName) where T : unmanaged
-    => new(displayName, Unsafe.SizeOf<T>(), &TryCopyImpl<T>, &WriteImpl<T>);
+    => new(displayName, Unsafe.SizeOf<T>(), &ContainsImpl<T>, &TryCopyImpl<T>, &WriteImpl<T>);
+
+  internal bool ExistsIn(ResourceStore store)
+    => _contains(store);
 
   internal bool TryCopy(ResourceStore store, Span<byte> destination) {
     if (StorageSize == 0) {
@@ -45,6 +50,9 @@ internal readonly unsafe struct RegisteredResource {
       _write(store, pointer, source.Length);
     }
   }
+
+  private static bool ContainsImpl<T>(ResourceStore store) where T : unmanaged
+    => store.Contains<T>();
 
   private static bool TryCopyImpl<T>(ResourceStore store, byte* destination, int length) where T : unmanaged
     => store.TryCopyRaw<T>(destination, length);

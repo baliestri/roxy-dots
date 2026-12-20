@@ -40,6 +40,25 @@ internal sealed class ChunkDescriptor {
   internal ulong GetVersion(int index)
     => _versions[index];
 
+  internal void SetVersion(int index, ulong version)
+    => _versions[index] = version;
+
+  internal unsafe Span<byte> RawColumnBytes(ColumnLayout column, int rowCount) {
+    ArgumentOutOfRangeException.ThrowIfNegative(rowCount);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(rowCount, Archetype.Layout.Capacity);
+    return rowCount == 0
+      ? Span<byte>.Empty
+      : new Span<byte>((void*)(Payload.Address + column.Offset), checked(rowCount * column.ElementSize));
+  }
+
+  internal unsafe Span<byte> RawEnableBytes(EnableColumnLayout column, int byteCount) {
+    ArgumentOutOfRangeException.ThrowIfNegative(byteCount);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(byteCount, Archetype.Layout.EnableColumnBytes);
+    return byteCount == 0
+      ? Span<byte>.Empty
+      : new Span<byte>((void*)(Payload.Address + column.Offset), byteCount);
+  }
+
   internal ulong GetVersion(EnableColumnLayout column)
     => _versions[column.VersionIndex];
 

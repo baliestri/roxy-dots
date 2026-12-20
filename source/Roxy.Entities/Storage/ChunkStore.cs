@@ -194,6 +194,36 @@ internal sealed class ChunkStore : IDisposable {
     return chunk;
   }
 
+  internal ChunkDescriptor AllocateRestoredChunk(Archetype archetype, int count) {
+    ObjectDisposedException.ThrowIf(_disposed, this);
+    ArgumentNullException.ThrowIfNull(archetype);
+    ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(count, archetype.Layout.Capacity);
+
+    archetype.BindChunks(this);
+    var proposedId = _freeIds.Count == 0 ? checked((uint)_chunks.Count) : _freeIds[^1];
+    using var owner = PrepareChunk(archetype, proposedId);
+    var chunk = owner.Chunk;
+    owner.Transfer();
+
+    if (proposedId == (uint)_chunks.Count) {
+      _chunks.Add(chunk);
+    }
+    else {
+      _freeIds.RemoveAt(_freeIds.Count - 1);
+      _chunks[(int)chunk.Id] = chunk;
+    }
+
+    archetype.AddChunk(chunk);
+    chunk.Count = count;
+    if (count == archetype.Layout.Capacity) {
+      archetype.RemoveNonFull(chunk);
+    }
+
+    Count++;
+    return chunk;
+  }
+
   internal void ReleasePayload(NativeBlock block) {
     if (block.IsDisposed) {
       return;
