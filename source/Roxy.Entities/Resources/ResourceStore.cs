@@ -72,4 +72,29 @@ internal sealed class ResourceStore : IDisposable {
 
     return ref Unsafe.AsRef<T>((void*)block.Address);
   }
+
+  internal unsafe bool TryCopyRaw<T>(byte* destination, int byteCount) where T : unmanaged {
+    if (!_blocks.TryGetValue(typeof(T), out var block)) {
+      return false;
+    }
+
+    if (sizeof(T) > 0) {
+      ArgumentOutOfRangeException.ThrowIfLessThan(byteCount, sizeof(T));
+      Buffer.MemoryCopy((void*)block.Address, destination, byteCount, sizeof(T));
+    }
+
+    return true;
+  }
+
+  internal unsafe void SetRaw<T>(byte* source, int byteCount) where T : unmanaged {
+    if (sizeof(T) == 0) {
+      var empty = default(T);
+      Set(in empty);
+      return;
+    }
+
+    ArgumentOutOfRangeException.ThrowIfLessThan(byteCount, sizeof(T));
+    var value = Unsafe.ReadUnaligned<T>(source);
+    Set(in value);
+  }
 }

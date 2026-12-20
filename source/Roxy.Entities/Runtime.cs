@@ -3,20 +3,24 @@
 
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Memory;
+using Roxy.Entities.Registration;
 
 namespace Roxy.Entities;
 
 /// <summary>Owns a closed, independent domain of component metadata.</summary>
 public sealed class Runtime {
-  internal Runtime(ComponentRegistry components, WorkerPool? workers = null) {
+  internal Runtime(ComponentRegistry components, WorkerPool? workers = null, ResourceRegistry? resources = null) {
     Components = components;
     Workers = workers;
+    Resources = resources ?? ResourceRegistry.Empty;
   }
 
   public ComponentRegistry Components { get; }
 
   /// <summary>The pool the application lent to this runtime, or null. The runtime does not own it.</summary>
   public WorkerPool? Workers { get; }
+
+  internal ResourceRegistry Resources { get; }
 
   public World CreateWorld()
     => CreateWorld(AlignedNativeAllocator.Shared);
@@ -28,5 +32,5 @@ public sealed class Runtime {
   }
 
   internal World CreateWorld(INativeAllocator allocator, PreparationFaults? faults)
-    => new(Components, allocator, faults, Workers);
+    => new(Components, allocator, faults, Workers, Resources);
 }

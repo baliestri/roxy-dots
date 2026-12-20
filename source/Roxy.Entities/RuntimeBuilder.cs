@@ -9,6 +9,8 @@ namespace Roxy.Entities;
 /// <summary>Registers concrete component types explicitly before closing a runtime.</summary>
 public sealed class RuntimeBuilder {
   private readonly Dictionary<object, RegisteredComponent> _byType = new(ReferenceEqualityComparer.Instance);
+  private readonly Dictionary<string, object> _resourceNames = new(StringComparer.Ordinal);
+  private readonly Dictionary<object, RegisteredResource> _resourcesByType = new(ReferenceEqualityComparer.Instance);
   private bool _built;
   private WorkerPool? _workers;
 
@@ -17,6 +19,30 @@ public sealed class RuntimeBuilder {
 
   public RuntimeBuilder RegisterTag<T>(string displayName) where T : unmanaged, IComponent
     => Register<T>(displayName, true);
+
+  /// <summary>
+  ///   Registers an unmanaged resource type under a stable <paramref name="displayName" /> so snapshots can
+  ///   persist and restore its value. Equivalent repeated registrations are idempotent; conflicting ones fail.
+  /// </summary>
+  public RuntimeBuilder RegisterResource<T>(string displayName) where T : unmanaged {
+    ThrowIfBuilt();
+    ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+    var key = ResourceKey<T>.Value;
+    if (_resourcesByType.TryGetValue(key, out var existing)) {
+      if (!string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal)) {
+        throw new InvalidOperationException("Conflicting resource registration.");
+      }
+
+      return this;
+    }
+
+    if (!_resourceNames.TryAdd(displayName, key)) {
+      throw new InvalidOperationException("Conflicting resource registration.");
+    }
+
+    _resourcesByType.Add(key, RegisteredResource.Create<T>(displayName));
+    return this;
+  }
 
   /// <summary>
   ///   Runs the registrations of an explicitly chosen module. Equivalent repeated registrations are idempotent;
@@ -42,7 +68,7 @@ public sealed class RuntimeBuilder {
 
   public Runtime Build() {
     ThrowIfBuilt();
-    var runtime = new Runtime(new ComponentRegistry(_byType), _workers);
+    var runtime = new Runtime(new ComponentRegistry(_byType), _workers, new ResourceRegistry(_resourcesByType.Values));
     _built = true;
     return runtime;
   }

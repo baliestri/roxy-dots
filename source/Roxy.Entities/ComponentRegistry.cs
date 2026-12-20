@@ -7,13 +7,21 @@ namespace Roxy.Entities;
 
 /// <summary>An immutable registry with identifiers local to its owning runtime.</summary>
 public sealed class ComponentRegistry {
+  private readonly HashSet<string> _ambiguousNames = new(StringComparer.Ordinal);
   private readonly RegisteredComponent[] _byId;
+  private readonly Dictionary<string, RegisteredComponent> _byName;
   private readonly Dictionary<object, RegisteredComponent> _byType;
 
   internal ComponentRegistry(Dictionary<object, RegisteredComponent> registrations) {
     _byType = new Dictionary<object, RegisteredComponent>(registrations, ReferenceEqualityComparer.Instance);
     _byId = new RegisteredComponent[checked(_byType.Count + 1)];
-    foreach (var component in _byType.Values) _byId[component.Id.Value] = component;
+    _byName = new Dictionary<string, RegisteredComponent>(_byType.Count, StringComparer.Ordinal);
+    foreach (var component in _byType.Values) {
+      _byId[component.Id.Value] = component;
+      if (!_byName.TryAdd(component.DisplayName, component)) {
+        _ambiguousNames.Add(component.DisplayName);
+      }
+    }
   }
 
   public int Count => _byType.Count;
@@ -36,5 +44,16 @@ public sealed class ComponentRegistry {
     }
 
     return _byId[id.Value];
+  }
+
+  internal bool HasAmbiguousName(string displayName)
+    => _ambiguousNames.Contains(displayName);
+
+  internal bool TryResolveByName(string displayName, out RegisteredComponent component) {
+    if (_ambiguousNames.Contains(displayName)) {
+      throw new InvalidOperationException($"Component display name '{displayName}' is registered to multiple types.");
+    }
+
+    return _byName.TryGetValue(displayName, out component);
   }
 }

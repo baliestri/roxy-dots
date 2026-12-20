@@ -6,6 +6,7 @@ using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Identity;
 using Roxy.Entities.Memory;
 using Roxy.Entities.Queries;
+using Roxy.Entities.Registration;
 using Roxy.Entities.Resources;
 using Roxy.Entities.Storage;
 
@@ -21,14 +22,16 @@ public sealed partial class World : IDisposable {
   private readonly EntityTable _entities;
   private readonly PreparationFaults _faults;
   private readonly QueryRegistry _queries;
+  private readonly ResourceRegistry _registeredResources;
   private readonly ResourceStore _resources;
   private readonly TransitionPlanner _transitions;
 
   internal World(ComponentRegistry components, INativeAllocator allocator, PreparationFaults? faults,
-    WorkerPool? workers = null) {
+    WorkerPool? workers = null, ResourceRegistry? registeredResources = null) {
     Id = WorldIdIssuer.Shared.Next();
     Workers = workers;
     _components = components;
+    _registeredResources = registeredResources ?? ResourceRegistry.Empty;
     faults ??= new PreparationFaults();
     _faults = faults;
     _entities = new EntityTable(faults: faults);

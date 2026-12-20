@@ -1,0 +1,54 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Runtime.CompilerServices;
+using Roxy.Entities.Resources;
+
+namespace Roxy.Entities.Registration;
+
+internal readonly unsafe struct RegisteredResource {
+  private readonly delegate*<ResourceStore, byte*, int, bool> _tryCopy;
+  private readonly delegate*<ResourceStore, byte*, int, void> _write;
+
+  private RegisteredResource(string displayName, int storageSize, delegate*<ResourceStore, byte*, int, bool> tryCopy,
+    delegate*<ResourceStore, byte*, int, void> write) {
+    DisplayName = displayName;
+    StorageSize = storageSize;
+    _tryCopy = tryCopy;
+    _write = write;
+  }
+
+  internal string DisplayName { get; }
+
+  internal int StorageSize { get; }
+
+  internal static RegisteredResource Create<T>(string displayName) where T : unmanaged
+    => new(displayName, Unsafe.SizeOf<T>(), &TryCopyImpl<T>, &WriteImpl<T>);
+
+  internal bool TryCopy(ResourceStore store, Span<byte> destination) {
+    if (StorageSize == 0) {
+      return _tryCopy(store, null, 0);
+    }
+
+    fixed (byte* pointer = destination) {
+      return _tryCopy(store, pointer, destination.Length);
+    }
+  }
+
+  internal void Write(ResourceStore store, ReadOnlySpan<byte> source) {
+    if (StorageSize == 0) {
+      _write(store, null, 0);
+      return;
+    }
+
+    fixed (byte* pointer = source) {
+      _write(store, pointer, source.Length);
+    }
+  }
+
+  private static bool TryCopyImpl<T>(ResourceStore store, byte* destination, int length) where T : unmanaged
+    => store.TryCopyRaw<T>(destination, length);
+
+  private static void WriteImpl<T>(ResourceStore store, byte* source, int length) where T : unmanaged
+    => store.SetRaw<T>(source, length);
+}
