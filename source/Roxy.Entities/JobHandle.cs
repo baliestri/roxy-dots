@@ -19,17 +19,14 @@ public readonly struct JobHandle : IEquatable<JobHandle> {
   internal int Version { get; }
 
   /// <summary>Gets whether the referenced job has finished (or the handle is <see langword="default" />).</summary>
-  public bool IsCompleted => Pool is null;
+  public bool IsCompleted => Pool is null || Pool.IsJobCompleted(Slot, Version);
 
   /// <summary>
   ///   Waits until the referenced job and all of its dependencies finish, helping execute ready work on the
   ///   calling thread.
   /// </summary>
-  public void Complete() {
-    if (Pool is null) {
-      return;
-    }
-  }
+  public void Complete()
+    => Pool?.CompleteJob(Slot, Version);
 
   /// <summary>Combines two dependencies into a single <see cref="JobHandle" />.</summary>
   public static JobHandle CombineDependencies(JobHandle job0, JobHandle job1) {
@@ -45,16 +42,13 @@ public readonly struct JobHandle : IEquatable<JobHandle> {
 
   /// <summary>Combines a span of dependencies into a single <see cref="JobHandle" />.</summary>
   public static JobHandle CombineDependencies(ReadOnlySpan<JobHandle> jobs) {
-    JobHandle active = default;
-    for (var index = 0; index < jobs.Length; index++) {
-      var candidate = jobs[index];
-      if (!candidate.IsCompleted) {
-        active = candidate;
-        break;
+    foreach (var candidate in jobs) {
+      if (candidate is { IsCompleted: false, Pool: not null }) {
+        return candidate.Pool.CombineJobDependencies(jobs);
       }
     }
 
-    return active;
+    return default;
   }
 
   /// <inheritdoc />

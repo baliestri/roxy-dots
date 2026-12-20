@@ -1,0 +1,514 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Runtime.ExceptionServices;
+
+namespace Roxy.Entities.Dispatch;
+
+internal sealed class JobScheduler {
+  private readonly object _completion = new();
+  private readonly Lock _gate = new();
+  private readonly Action _wakeWorkers;
+  private bool _disposed;
+  private int _freeCount;
+  private int[] _freeSlots = new int[16];
+  private int _inFlightCount;
+  private int _nodeCount;
+  private JobNode[] _nodes = new JobNode[16];
+  private object[] _payloadStorages = new object[8];
+  private int _readyCount;
+  private int _readyHead;
+  private int[] _readyQueue = new int[16];
+  private long _stateEpoch;
+
+  internal JobScheduler(Action wakeWorkers)
+    => _wakeWorkers = wakeWorkers;
+
+  internal bool HasWork => Volatile.Read(ref _readyCount) > 0;
+
+  internal JobHandle ScheduleSingle<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count,
+    JobHandle dependsOn) where TJob : struct
+    => ScheduleCore(pool, in job, runner, count, 1, false, dependsOn);
+
+  internal JobHandle ScheduleParallel<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count,
+    int batchCount, JobHandle dependsOn) where TJob : struct
+    => ScheduleCore(pool, in job, runner, count, batchCount, true, dependsOn);
+
+  internal JobHandle CombineDependencies(WorkerPool pool, ReadOnlySpan<JobHandle> jobs) {
+    var uniqueParents = jobs.Length <= 8
+      ? stackalloc JobRef[8]
+      : new JobRef[jobs.Length];
+    var uniqueCount = CollectUniqueParents(pool, jobs, uniqueParents);
+
+    if (uniqueCount == 0) {
+      return default;
+    }
+
+    if (uniqueCount == 1) {
+      return new JobHandle(pool, uniqueParents[0].Slot, uniqueParents[0].Version);
+    }
+
+    JobHandle handle;
+    bool pulseCompletion;
+    lock (_gate) {
+      ObjectDisposedException.ThrowIf(_disposed, pool);
+      var node = RentNodeLocked();
+      node.ResetForSchedule(null, null, 0, 0, 0, false);
+      handle = AttachCombinedParentsLocked(pool, node, uniqueParents[..uniqueCount], out pulseCompletion);
+    }
+
+    if (pulseCompletion) {
+      PulseCompletion();
+    }
+
+    return handle;
+  }
+
+  internal bool IsCompleted(int slot, int version) {
+    lock (_gate) {
+      var node = _nodes[slot];
+      return node.Version != version ||
+             node.State is JobState.Completed or JobState.Faulted or JobState.Free;
+    }
+  }
+
+  internal void Complete(int slot, int version) {
+    ExceptionDispatchInfo? fault = null;
+    while (true) {
+      bool done;
+      long epoch;
+      lock (_gate) {
+        epoch = Volatile.Read(ref _stateEpoch);
+        var node = _nodes[slot];
+        if (node.Version != version ||
+            node.State == JobState.Free) {
+          return;
+        }
+
+        if (node.State is JobState.Completed or JobState.Faulted) {
+          fault = node.Fault;
+          node.Observed = true;
+          RecycleIfObservedLocked(node);
+          done = true;
+        }
+        else {
+          done = false;
+        }
+      }
+
+      if (done) {
+        fault?.Throw();
+        return;
+      }
+
+      if (TryRunOneStep()) {
+        continue;
+      }
+
+      lock (_completion) {
+        if (Volatile.Read(ref _stateEpoch) == epoch &&
+            Volatile.Read(ref _readyCount) == 0) {
+          Monitor.Wait(_completion);
+        }
+      }
+    }
+  }
+
+  internal bool TryRunOneStep() {
+    JobNode? node;
+    lock (_gate) {
+      node = DequeueReadyLocked();
+    }
+
+    if (node is null) {
+      return false;
+    }
+
+    ExecuteNodeStep(node);
+    return true;
+  }
+
+  internal void MarkDisposingAndWait() {
+    lock (_gate) {
+      _disposed = true;
+    }
+
+    while (true) {
+      long epoch;
+      lock (_gate) {
+        if (_inFlightCount == 0) {
+          return;
+        }
+
+        epoch = Volatile.Read(ref _stateEpoch);
+      }
+
+      if (TryRunOneStep()) {
+        continue;
+      }
+
+      lock (_completion) {
+        if (Volatile.Read(ref _stateEpoch) == epoch &&
+            Volatile.Read(ref _readyCount) == 0) {
+          Monitor.Wait(_completion);
+        }
+      }
+    }
+  }
+
+  private static int CollectUniqueParents(WorkerPool pool, ReadOnlySpan<JobHandle> jobs, Span<JobRef> uniqueParents) {
+    var uniqueCount = 0;
+    foreach (var candidate in jobs) {
+      if (candidate.Pool is null) {
+        continue;
+      }
+
+      if (!ReferenceEquals(candidate.Pool, pool)) {
+        candidate.Complete();
+        continue;
+      }
+
+      var candidateRef = new JobRef(candidate.Slot, candidate.Version);
+      if (!ContainsJobRef(uniqueParents[..uniqueCount], candidateRef)) {
+        uniqueParents[uniqueCount++] = candidateRef;
+      }
+    }
+
+    return uniqueCount;
+  }
+
+  private static bool ContainsJobRef(ReadOnlySpan<JobRef> items, JobRef target) {
+    foreach (var jobRef in items)
+      if (jobRef == target) {
+        return true;
+      }
+
+    return false;
+  }
+
+  private JobHandle AttachCombinedParentsLocked(WorkerPool pool, JobNode node, ReadOnlySpan<JobRef> parents,
+    out bool pulseCompletion) {
+    ExceptionDispatchInfo? fault = null;
+    var pending = 0;
+
+    foreach (var parentRef in parents) {
+      var parent = _nodes[parentRef.Slot];
+      if (parent.Version != parentRef.Version ||
+          parent.State is JobState.Free or JobState.Completed) {
+        continue;
+      }
+
+      if (parent.State == JobState.Faulted) {
+        fault ??= parent.Fault;
+        continue;
+      }
+
+      parent.AddDependent(node.Slot, node.Version);
+      pending++;
+    }
+
+    _inFlightCount++;
+    pulseCompletion = false;
+    if (fault is not null) {
+      node.Fault = fault;
+      node.State = JobState.Faulted;
+      FinishNodeLocked(node, out var _, out pulseCompletion);
+    }
+    else if (pending == 0) {
+      node.State = JobState.Completed;
+      FinishNodeLocked(node, out var _, out pulseCompletion);
+    }
+    else {
+      node.RemainingDependencies = pending;
+      node.State = JobState.Pending;
+    }
+
+    return new JobHandle(pool, node.Slot, node.Version);
+  }
+
+  private JobHandle ScheduleCore<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count, int batchCount,
+    bool isParallel, JobHandle dependsOn) where TJob : struct {
+    if (dependsOn.Pool is not null &&
+        !ReferenceEquals(dependsOn.Pool, pool)) {
+      dependsOn.Complete();
+      dependsOn = default;
+    }
+
+    var typeIndex = JobTypeSlot<TJob>.Index;
+    JobPayloadStorage<TJob> storage;
+    lock (_gate) {
+      ObjectDisposedException.ThrowIf(_disposed, pool);
+      storage = GetOrCreateStorageLocked<TJob>(typeIndex);
+    }
+
+    var payloadSlot = storage.Rent(in job);
+    bool shouldWake;
+    bool pulseCompletion;
+    JobHandle handle;
+
+    lock (_gate) {
+      if (_disposed) {
+        storage.Release(payloadSlot);
+        throw new ObjectDisposedException(nameof(WorkerPool));
+      }
+
+      var node = RentNodeLocked();
+      node.ResetForSchedule(runner, storage, payloadSlot, count, batchCount, isParallel);
+      _inFlightCount++;
+      handle = AttachOrEnqueueNodeLocked(pool, node, dependsOn, out shouldWake, out pulseCompletion);
+    }
+
+    if (pulseCompletion) {
+      PulseCompletion();
+    }
+
+    if (shouldWake) {
+      _wakeWorkers();
+    }
+
+    return handle;
+  }
+
+  private JobHandle AttachOrEnqueueNodeLocked(WorkerPool pool, JobNode node, JobHandle dependsOn, out bool shouldWake,
+    out bool pulseCompletion) {
+    shouldWake = false;
+    pulseCompletion = false;
+
+    if (dependsOn.Pool is not null) {
+      var parent = _nodes[dependsOn.Slot];
+      if (parent.Version == dependsOn.Version &&
+          parent.State != JobState.Free) {
+        if (parent.State == JobState.Faulted) {
+          node.Fault = parent.Fault;
+          node.State = JobState.Faulted;
+          node.ReleasePayload();
+          FinishNodeLocked(node, out var _, out pulseCompletion);
+          return new JobHandle(pool, node.Slot, node.Version);
+        }
+
+        if (parent.State != JobState.Completed) {
+          node.RemainingDependencies = 1;
+          node.State = JobState.Pending;
+          parent.AddDependent(node.Slot, node.Version);
+          return new JobHandle(pool, node.Slot, node.Version);
+        }
+      }
+    }
+
+    node.State = JobState.Ready;
+    EnqueueReadyLocked(node.Slot);
+    shouldWake = true;
+    return new JobHandle(pool, node.Slot, node.Version);
+  }
+
+  private void ExecuteNodeStep(JobNode node) {
+    if (!node.IsParallel) {
+      ExecuteSingleNode(node);
+      return;
+    }
+
+    ExecuteParallelNode(node);
+  }
+
+  private void ExecuteSingleNode(JobNode node) {
+    try {
+      node.Runner?.ExecuteSingle(node.PayloadStorage!, node.PayloadSlot, node.TotalCount);
+    }
+    catch (Exception exception) {
+      Interlocked.CompareExchange(ref node.Fault, ExceptionDispatchInfo.Capture(exception), null);
+    }
+    finally {
+      CompleteNodeExecution(node);
+    }
+  }
+
+  private void ExecuteParallelNode(JobNode node) {
+    try {
+      while (true) {
+        var nextAfter = Interlocked.Add(ref node.NextIndex, node.BatchCount);
+        var start = nextAfter - node.BatchCount;
+        if (start >= node.TotalCount) {
+          break;
+        }
+
+        var count = Math.Min(node.BatchCount, node.TotalCount - start);
+        try {
+          node.Runner!.ExecuteRange(node.PayloadStorage!, node.PayloadSlot, start, count);
+        }
+        catch (Exception exception) {
+          Interlocked.CompareExchange(ref node.Fault, ExceptionDispatchInfo.Capture(exception), null);
+          Volatile.Write(ref node.NextIndex, node.TotalCount);
+          break;
+        }
+      }
+    }
+    finally {
+      if (Interlocked.Decrement(ref node.ActiveWorkers) == 0) {
+        CompleteNodeExecution(node);
+      }
+    }
+  }
+
+  private void CompleteNodeExecution(JobNode node) {
+    bool wakeWorkers;
+    bool pulseCompletion;
+    lock (_gate) {
+      node.ReleasePayload();
+      node.State = node.Fault is null ? JobState.Completed : JobState.Faulted;
+      FinishNodeLocked(node, out wakeWorkers, out pulseCompletion);
+    }
+
+    if (pulseCompletion) {
+      PulseCompletion();
+    }
+
+    if (wakeWorkers) {
+      _wakeWorkers();
+    }
+  }
+
+  private void FinishNodeLocked(JobNode node, out bool wakeWorkers, out bool pulseCompletion) {
+    _inFlightCount--;
+    var fault = node.Fault;
+    wakeWorkers = false;
+    pulseCompletion = true;
+
+    for (var index = 0; index < node.DependentCount; index++) {
+      var depRef = node.Dependents[index];
+      var dep = _nodes[depRef.Slot];
+      if (dep.Version != depRef.Version ||
+          dep.State != JobState.Pending) {
+        continue;
+      }
+
+      if (fault is not null) {
+        dep.Fault ??= fault;
+        dep.State = JobState.Faulted;
+        dep.ReleasePayload();
+        FinishNodeLocked(dep, out var childWake, out var _);
+        wakeWorkers |= childWake;
+        continue;
+      }
+
+      if (--dep.RemainingDependencies == 0) {
+        if (dep.Runner is null) {
+          dep.State = JobState.Completed;
+          FinishNodeLocked(dep, out var childWake, out var _);
+          wakeWorkers |= childWake;
+        }
+        else {
+          dep.State = JobState.Ready;
+          EnqueueReadyLocked(dep.Slot);
+          wakeWorkers = true;
+        }
+      }
+    }
+
+    Volatile.Write(ref _stateEpoch, _stateEpoch + 1);
+  }
+
+  private void PulseCompletion() {
+    lock (_completion) {
+      Monitor.PulseAll(_completion);
+    }
+  }
+
+  private JobNode? DequeueReadyLocked() {
+    while (_readyCount > 0) {
+      var slot = _readyQueue[_readyHead];
+      var node = _nodes[slot];
+
+      if (!node.IsParallel) {
+        PopReadyHeadLocked();
+        if (node.State == JobState.Ready) {
+          node.State = JobState.Running;
+          node.ActiveWorkers = 1;
+          return node;
+        }
+
+        continue;
+      }
+
+      if (node.State is JobState.Ready or JobState.Running &&
+          Volatile.Read(ref node.NextIndex) < node.TotalCount) {
+        node.State = JobState.Running;
+        Interlocked.Increment(ref node.ActiveWorkers);
+        return node;
+      }
+
+      PopReadyHeadLocked();
+    }
+
+    return null;
+  }
+
+  private void PopReadyHeadLocked() {
+    _readyHead = (_readyHead + 1) % _readyQueue.Length;
+    Volatile.Write(ref _readyCount, _readyCount - 1);
+  }
+
+  private void EnqueueReadyLocked(int slot) {
+    if (_readyCount == _readyQueue.Length) {
+      var grown = new int[_readyQueue.Length * 2];
+      for (var index = 0; index < _readyCount; index++)
+        grown[index] = _readyQueue[(_readyHead + index) % _readyQueue.Length];
+
+      _readyQueue = grown;
+      _readyHead = 0;
+    }
+
+    var tail = (_readyHead + _readyCount) % _readyQueue.Length;
+    _readyQueue[tail] = slot;
+    Volatile.Write(ref _readyCount, _readyCount + 1);
+  }
+
+  private JobNode RentNodeLocked() {
+    if (_freeCount > 0) {
+      return _nodes[_freeSlots[--_freeCount]];
+    }
+
+    var slot = _nodeCount++;
+    if (slot == _nodes.Length) {
+      Array.Resize(ref _nodes, _nodes.Length * 2);
+    }
+
+    var node = new JobNode { Slot = slot };
+    _nodes[slot] = node;
+    return node;
+  }
+
+  private void RecycleIfObservedLocked(JobNode node) {
+    if (!node.Observed ||
+        node.State is not (JobState.Completed or JobState.Faulted)) {
+      return;
+    }
+
+    node.State = JobState.Free;
+    node.Version++;
+    node.Fault = null;
+    node.DependentCount = 0;
+
+    if (_freeCount == _freeSlots.Length) {
+      Array.Resize(ref _freeSlots, _freeSlots.Length * 2);
+    }
+
+    _freeSlots[_freeCount++] = node.Slot;
+  }
+
+  private JobPayloadStorage<TJob> GetOrCreateStorageLocked<TJob>(int typeIndex) where TJob : struct {
+    if (typeIndex >= _payloadStorages.Length) {
+      var newSize = _payloadStorages.Length;
+      while (newSize <= typeIndex) newSize *= 2;
+      Array.Resize(ref _payloadStorages, newSize);
+    }
+
+    var existing = _payloadStorages[typeIndex];
+    if (existing is not null) {
+      return (JobPayloadStorage<TJob>)existing;
+    }
+
+    var created = new JobPayloadStorage<TJob>();
+    _payloadStorages[typeIndex] = created;
+    return created;
+  }
+}
