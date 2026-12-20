@@ -41,6 +41,11 @@ internal sealed class AccessCoordinator {
   /// <summary>Whether a batch is open, so acquisitions are checked against each other and may come from any thread.</summary>
   private bool InBatch => Volatile.Read(ref _batch) != 0;
 
+  internal void RestoreChangeVersion(ulong version) {
+    ArgumentOutOfRangeException.ThrowIfZero(version);
+    ChangeVersion = version;
+  }
+
   /// <summary>
   ///   Acquires access. <paramref name="footprint" /> is the query the acquisition is for; null stands for access
   ///   to the whole World, which declares nothing and so conflicts inside a batch with anything but other reads.

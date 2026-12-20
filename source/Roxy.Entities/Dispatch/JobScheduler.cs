@@ -21,8 +21,10 @@ internal sealed class JobScheduler {
   private int[] _readyQueue = new int[16];
   private long _stateEpoch;
 
-  internal JobScheduler(Action wakeWorkers)
-    => _wakeWorkers = wakeWorkers;
+  internal JobScheduler(Action wakeWorkers) {
+    _wakeWorkers = wakeWorkers;
+    for (var slot = 0; slot < _nodes.Length; slot++) _nodes[slot] = new JobNode { Slot = slot };
+  }
 
   internal JobHandle ScheduleSingle<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count,
     JobHandle dependsOn) where TJob : struct
@@ -472,12 +474,12 @@ internal sealed class JobScheduler {
 
     var slot = _nodeCount++;
     if (slot == _nodes.Length) {
-      Array.Resize(ref _nodes, _nodes.Length * 2);
+      var previousLength = _nodes.Length;
+      Array.Resize(ref _nodes, previousLength * 2);
+      for (var index = previousLength; index < _nodes.Length; index++) _nodes[index] = new JobNode { Slot = index };
     }
 
-    var node = new JobNode { Slot = slot };
-    _nodes[slot] = node;
-    return node;
+    return _nodes[slot];
   }
 
   private void RecycleIfObservedLocked(JobNode node) {

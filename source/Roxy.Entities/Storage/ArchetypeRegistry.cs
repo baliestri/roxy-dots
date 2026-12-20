@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Runtime.InteropServices;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Queries;
 using Roxy.Entities.Registration;
@@ -26,6 +27,7 @@ internal sealed class ArchetypeRegistry {
 
   internal int Count => _published.Count;
   internal IReadOnlyList<Archetype> Archetypes { get; }
+  internal ReadOnlySpan<Archetype> PublishedSpan => CollectionsMarshal.AsSpan(_published);
 
   internal RegisteredComponent Resolve(ComponentTypeId id)
     => _components.Resolve(id);

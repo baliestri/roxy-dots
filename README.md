@@ -36,6 +36,11 @@ An ECS foundation, usable end to end:
   `ArenaAllocator` for custom unmanaged memory ownership (including `Runtime.CreateWorld(INativeAllocator)`),
   alongside `NativeArray<T>`, `NativeList<T>`, `NativeHashMap<TKey, TValue>`, and `NativeQueue<T>` with
   job-safe deferred `Dispose(JobHandle)`.
+- **Serialization and snapshots.** Versioned binary snapshots via `WorldSnapshot.Write` and
+  `WorldSnapshot.Read` preserving entity indices, generations, free-list state, archetype SoA columns,
+  enableable bitsets, change versions, and explicitly registered resources
+  (`RuntimeBuilder.RegisterResource<T>`) across runtimes without reflection, with optional `IEntityRemapper`
+  support.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
@@ -49,7 +54,6 @@ ownership, and predictability come before performance, and performance before co
 
 Not built yet, roughly in the direction of travel:
 
-- serialization and snapshots;
 - more platforms, such as ARM64.
 
 There are no dates, and the order may change. The project is early and its API is not stable.

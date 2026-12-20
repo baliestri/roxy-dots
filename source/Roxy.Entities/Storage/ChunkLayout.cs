@@ -171,7 +171,7 @@ internal sealed class ChunkLayout {
     throw new InvalidOperationException("Enableable component has no data column in this chunk layout.");
   }
 
-  private static int BitBytes(int rows)
+  internal static int BitBytes(int rows)
     => (rows + 7) / 8;
 
   private static long AlignUp(long value)
