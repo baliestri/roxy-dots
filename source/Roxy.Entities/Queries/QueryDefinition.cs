@@ -1,0 +1,65 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using Roxy.Entities.Registration;
+using Roxy.Entities.Storage;
+
+namespace Roxy.Entities.Queries;
+
+internal sealed class QueryDefinition {
+  private readonly ComponentTypeId[] _changed;
+
+  private QueryDefinition(ComponentRegistry components, QuerySelector selector, QueryAccess access,
+    ComponentTypeId[] changed) {
+    Components = components;
+    Selector = selector;
+    Access = access;
+    _changed = changed;
+  }
+
+  internal ComponentRegistry Components { get; }
+  internal QuerySelector Selector { get; }
+  internal QueryAccess Access { get; }
+
+  /// <summary>
+  ///   The components whose change a traversal waits for, canonical and required. Empty when the query delivers
+  ///   every chunk.
+  /// </summary>
+  internal ReadOnlySpan<ComponentTypeId> Changed => _changed;
+
+  internal static QueryDefinition Create(ComponentRegistry registry, ReadOnlySpan<ComponentTypeId> all,
+    ReadOnlySpan<ComponentTypeId> any, bool hasAny, ReadOnlySpan<ComponentTypeId> none,
+    ReadOnlySpan<QueryAccessEntry> access)
+    => Create(registry, all, any, hasAny, none, access, []);
+
+  internal static QueryDefinition Create(ComponentRegistry registry, ReadOnlySpan<ComponentTypeId> all,
+    ReadOnlySpan<ComponentTypeId> any, bool hasAny, ReadOnlySpan<ComponentTypeId> none,
+    ReadOnlySpan<QueryAccessEntry> access, ReadOnlySpan<ComponentTypeId> changed) {
+    ArgumentNullException.ThrowIfNull(registry);
+    var canonicalAccess = QueryAccess.Create(registry, access);
+    foreach (var id in changed)
+      // A tag that can be disabled is the exception: its state is what changes.
+      if (registry.Resolve(id) is { IsTag: true, IsEnableable: false }) {
+        throw new ArgumentException("Tags have no data whose change could be tracked.", nameof(changed));
+      }
+
+    var canonicalChanged = ArchetypeSignature.Create(changed).Ids.ToArray();
+    // Only required access takes part in the selection; an optional component may be absent. A change filter
+    // requires its component, like All.
+    var required =
+      new ComponentTypeId[checked(all.Length + canonicalAccess.Entries.Length + canonicalChanged.Length)];
+    all.CopyTo(required);
+    canonicalChanged.CopyTo(required.AsSpan(all.Length));
+    var count = all.Length + canonicalChanged.Length;
+    foreach (var entry in canonicalAccess.Entries)
+      if (!entry.Optional) {
+        required[count++] = entry.Id;
+      }
+      else if (none.Contains(entry.Id)) {
+        throw new ArgumentException("An optional component cannot be excluded.", nameof(none));
+      }
+
+    var selector = QuerySelector.Create(registry, required.AsSpan(0, count), any, hasAny, none);
+    return new QueryDefinition(registry, selector, canonicalAccess, canonicalChanged);
+  }
+}

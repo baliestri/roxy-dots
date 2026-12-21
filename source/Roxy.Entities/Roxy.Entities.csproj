@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Roxy.Entities</PackageId>
+    <Authors>Bruno Sales</Authors>
+    <Company>baliestri</Company>
+    <Description>Data-oriented ECS runtime for .NET 10, NativeAOT- and WebAssembly-compatible, with archetype SoA chunk storage, zero-reflection queries, command buffers, parallel schedules, jobs, native allocators, world snapshots, and bundled Roslyn source generators and analyzers.</Description>
+    <Copyright>Copyright (c) 2026 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
+    <PackageProjectUrl>https://github.com/baliestri/roxy-dots</PackageProjectUrl>
+    <PackageTags>ecs;dots;data-oriented;aot;nativeaot;wasm;gamedev;performance</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
+    <RepositoryUrl>https://github.com/baliestri/roxy-dots</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <!-- The published assembly carries its own symbols and source links, so consumers can step into the
+       released sources without a separate symbol package. -->
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>embedded</DebugType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)'=='true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!-- The generator, the analyzers and the code fixes ship inside this package, so consumers install a single
+       package. The project references only order the build; nothing from them becomes a runtime dependency. -->
+  <ItemGroup>
+    <ProjectReference Include="../Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="../Roxy.Entities.CodeAnalysis.CodeFixes/Roxy.Entities.CodeAnalysis.CodeFixes.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../Roxy.Entities.CodeAnalysis/bin/$(Configuration)/netstandard2.0/Roxy.Entities.CodeAnalysis.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
+    <None Include="../Roxy.Entities.CodeAnalysis.CodeFixes/bin/$(Configuration)/netstandard2.0/Roxy.Entities.CodeAnalysis.CodeFixes.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs/" Visible="false" />
+    <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
+    <None Include="../../LICENSE.md" Pack="true" PackagePath="LICENSE.md" Visible="false" />
+  </ItemGroup>
+</Project>

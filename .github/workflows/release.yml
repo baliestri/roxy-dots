@@ -1,0 +1,367 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release tag in vX.Y.Z format (e.g. v0.1.0)"
+        required: true
+        type: string
+      use_api_key_fallback:
+        description: "Authenticate to NuGet.org with secrets.NUGET_API_KEY instead of OIDC (bootstrap only)"
+        required: false
+        type: boolean
+        default: false
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Validate release target
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      target_ref: ${{ steps.check.outputs.target_ref }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Validate version format and Git references
+        id: check
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            version="$INPUT_VERSION"
+          else
+            version="$REF_NAME"
+          fi
+
+          semver_regex='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if [[ ! "$version" =~ $semver_regex ]]; then
+            echo "::error::Invalid release version '${version}'. Expected strict vX.Y.Z format (e.g. v0.1.0)."
+            exit 1
+          fi
+
+          git fetch origin +refs/heads/main:refs/remotes/origin/main +refs/heads/develop:refs/remotes/origin/develop --tags
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if git rev-parse -q --verify "refs/tags/${version}" >/dev/null; then
+              echo "::error::Tag '${version}' already exists."
+              exit 1
+            fi
+
+            latest_tag=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -E "$semver_regex" | sort -V | tail -n 1 || true)
+            if [ -n "$latest_tag" ]; then
+              highest=$(printf '%s\n%s\n' "${latest_tag#v}" "${version#v}" | sort -V | tail -n 1)
+              if [ "$highest" != "${version#v}" ] || [ "$latest_tag" = "$version" ]; then
+                echo "::error::Requested version '${version}' must be strictly newer than latest release tag '${latest_tag}'."
+                exit 1
+              fi
+            fi
+
+            target_ref=$(git rev-parse origin/develop)
+          else
+            if ! git rev-parse -q --verify "refs/tags/${version}" >/dev/null; then
+              echo "::error::Tag '${version}' was not found in repository."
+              exit 1
+            fi
+            target_ref="refs/tags/${version}"
+          fi
+
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "target_ref=${target_ref}" >> "$GITHUB_OUTPUT"
+
+  validate:
+    name: Full pre-release validation
+    needs: preflight
+    uses: ./.github/workflows/ci.yml
+    with:
+      force_all: true
+      target_ref: ${{ needs.preflight.outputs.target_ref }}
+
+  prepare:
+    name: Git Flow release & changelog (${{ needs.preflight.outputs.version }})
+    if: github.event_name == 'workflow_dispatch'
+    needs:
+      - preflight
+      - validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: true
+
+      - name: Install typos
+        run: |
+          set -euo pipefail
+          curl -fsSLo "$RUNNER_TEMP/typos.tar.gz" \
+            https://github.com/crate-ci/typos/releases/download/v1.42.3/typos-v1.42.3-x86_64-unknown-linux-musl.tar.gz
+          echo "e083bf917d840563e77b35b64f43924d98fcb77acb69691455099d39e347d67d  $RUNNER_TEMP/typos.tar.gz" \
+            | sha256sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/typos.tar.gz" -C "$RUNNER_TEMP" ./typos
+          chmod +x "$RUNNER_TEMP/typos"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Prepare release branch
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          EXPECTED_DEVELOP_SHA: ${{ needs.preflight.outputs.target_ref }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin +refs/heads/main:refs/remotes/origin/main +refs/heads/develop:refs/remotes/origin/develop --tags
+
+          current_develop_sha=$(git rev-parse origin/develop)
+          if [ "$current_develop_sha" != "$EXPECTED_DEVELOP_SHA" ]; then
+            echo "::error::Branch 'develop' advanced from '${EXPECTED_DEVELOP_SHA}' to '${current_develop_sha}' during validation. Re-run the release workflow so the new commits are validated."
+            exit 1
+          fi
+
+          if git rev-parse -q --verify "refs/tags/${VERSION}" >/dev/null; then
+            echo "::error::Tag '${VERSION}' already exists."
+            exit 1
+          fi
+
+          git checkout -B "release/${VERSION}" "$EXPECTED_DEVELOP_SHA"
+
+      - name: Generate CHANGELOG.md with git-cliff
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --tag "${{ needs.preflight.outputs.version }}" --output CHANGELOG.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Execute Git Flow merge, tag, and atomic push
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          git add CHANGELOG.md
+          if git diff --cached --quiet; then
+            git commit --allow-empty -m "chore(release): prepare for ${VERSION}"
+          else
+            git commit -m "chore(release): prepare for ${VERSION}"
+          fi
+
+          git push -u origin "release/${VERSION}" --force-with-lease
+
+          git checkout -B main origin/main
+          git merge --no-ff "release/${VERSION}" -m "chore(release): merge branch 'release/${VERSION}' into main"
+
+          git tag -a "${VERSION}" -m "Release ${VERSION}"
+
+          git checkout -B develop origin/develop
+          git merge --no-ff "${VERSION}" -m "chore(release): back-merge ${VERSION} into develop"
+
+          git push --atomic origin main develop "refs/tags/${VERSION}" ":refs/heads/release/${VERSION}"
+
+  publish:
+    name: Pack & publish to NuGet.org (${{ needs.preflight.outputs.version }})
+    needs:
+      - preflight
+      - validate
+      - prepare
+    if: >-
+      always() &&
+      needs.preflight.result == 'success' &&
+      needs.validate.result == 'success' &&
+      (github.event_name == 'push' || needs.prepare.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: nuget
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout tagged release commit
+        # Checking out refs/tags/vX.Y.Z after tag creation guarantees that git describe in
+        # source/Directory.Build.targets resolves to vX.Y.Z-0-g<sha> without overriding MSBuild properties.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.preflight.outputs.version }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore package project
+        run: dotnet restore source/Roxy.Entities/Roxy.Entities.csproj --locked-mode
+
+      - name: Pack NuGet package from Git tag metadata
+        id: pack
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          expected_pkg_version="${VERSION#v}"
+          git_describe=$(git describe --tags --long --match "v*" --always)
+          case "$git_describe" in
+            "${VERSION}-0-g"*) ;;
+            *)
+              echo "::error::HEAD git describe ('${git_describe}') does not sit at '${VERSION}-0-g<sha>'."
+              exit 1
+              ;;
+          esac
+
+          rm -rf artifacts/packages
+          dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release --no-restore -o artifacts/packages
+
+          props_json=$(dotnet msbuild source/Roxy.Entities/Roxy.Entities.csproj -t:GetVersionFromGit -getProperty:PackageId,PackageVersion,TargetFramework)
+          package_id=$(printf '%s' "$props_json" | jq -r '.Properties.PackageId')
+          resolved_version=$(printf '%s' "$props_json" | jq -r '.Properties.PackageVersion')
+          target_framework=$(printf '%s' "$props_json" | jq -r '.Properties.TargetFramework')
+
+          if [ "$resolved_version" != "$expected_pkg_version" ]; then
+            echo "::error::Directory.Build.targets resolved PackageVersion='${resolved_version}', expected '${expected_pkg_version}'."
+            exit 1
+          fi
+
+          nupkg="artifacts/packages/${package_id}.${expected_pkg_version}.nupkg"
+          if [ ! -f "$nupkg" ]; then
+            echo "::error::Expected NuGet package '${nupkg}' was not found."
+            ls -la artifacts/packages >&2 || true
+            exit 1
+          fi
+
+          nuspec_version=$(unzip -p "$nupkg" "${package_id}.nuspec" | sed -n 's:.*<version>\(.*\)</version>.*:\1:p' | head -n 1 | tr -d '\r ')
+          if [ "$nuspec_version" != "$expected_pkg_version" ]; then
+            echo "::error::Embedded .nuspec version '${nuspec_version}' does not match '${expected_pkg_version}'."
+            exit 1
+          fi
+
+          entries=$(unzip -Z1 "$nupkg")
+          for required_entry in \
+            "lib/${target_framework}/${package_id}.dll" \
+            "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.dll" \
+            "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.CodeFixes.dll" \
+            "README.md" \
+            "LICENSE.md"; do
+            if ! printf '%s\n' "$entries" | grep -Fxq "$required_entry"; then
+              echo "::error::Package '${nupkg}' is missing required entry '${required_entry}'."
+              exit 1
+            fi
+          done
+
+          echo "nupkg=${nupkg}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload NuGet package artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget-package-${{ needs.preflight.outputs.version }}
+          path: ${{ steps.pack.outputs.nupkg }}
+          if-no-files-found: error
+
+      - name: Validate NuGet OIDC configuration
+        if: ${{ !(inputs.use_api_key_fallback == true || vars.NUGET_AUTH_MODE == 'api-key') }}
+        env:
+          NUGET_USER: ${{ vars.NUGET_USER }}
+        run: |
+          set -euo pipefail
+          if [ -z "$NUGET_USER" ]; then
+            echo "::error::Repository variable 'NUGET_USER' is required for NuGet.org OIDC Trusted Publishing."
+            exit 1
+          fi
+
+      - name: Authenticate to NuGet.org via OIDC
+        id: nuget_oidc
+        if: ${{ !(inputs.use_api_key_fallback == true || vars.NUGET_AUTH_MODE == 'api-key') }}
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Push package to NuGet.org (OIDC)
+        if: ${{ !(inputs.use_api_key_fallback == true || vars.NUGET_AUTH_MODE == 'api-key') }}
+        env:
+          NUGET_TOKEN: ${{ steps.nuget_oidc.outputs.NUGET_API_KEY }}
+          NUPKG_PATH: ${{ steps.pack.outputs.nupkg }}
+        run: |
+          set -euo pipefail
+          dotnet nuget push "$NUPKG_PATH" \
+            --api-key "$NUGET_TOKEN" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+
+      - name: Push package to NuGet.org (explicit API Key fallback)
+        if: ${{ inputs.use_api_key_fallback == true || vars.NUGET_AUTH_MODE == 'api-key' }}
+        env:
+          NUGET_FALLBACK_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUPKG_PATH: ${{ steps.pack.outputs.nupkg }}
+        run: |
+          set -euo pipefail
+          echo "::warning::Publishing with explicit API Key fallback. Disable 'use_api_key_fallback' / unset 'NUGET_AUTH_MODE' once NuGet.org OIDC Trusted Publishing is active."
+          if [ -z "$NUGET_FALLBACK_KEY" ]; then
+            echo "::error::Secret 'NUGET_API_KEY' is empty while explicit API Key fallback mode is enabled."
+            exit 1
+          fi
+          dotnet nuget push "$NUPKG_PATH" \
+            --api-key "$NUGET_FALLBACK_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+
+      - name: Install typos
+        run: |
+          set -euo pipefail
+          curl -fsSLo "$RUNNER_TEMP/typos.tar.gz" \
+            https://github.com/crate-ci/typos/releases/download/v1.42.3/typos-v1.42.3-x86_64-unknown-linux-musl.tar.gz
+          echo "e083bf917d840563e77b35b64f43924d98fcb77acb69691455099d39e347d67d  $RUNNER_TEMP/typos.tar.gz" \
+            | sha256sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/typos.tar.gz" -C "$RUNNER_TEMP" ./typos
+          chmod +x "$RUNNER_TEMP/typos"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Generate release notes with git-cliff
+        uses: orhun/git-cliff-action@a9a95522b26fe6403f7bb24031f21fb573d0f5ff # v4.9.1
+        with:
+          config: cliff.toml
+          args: --current --strip header --output "${{ runner.temp }}/RELEASE_NOTES.md"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+          NUPKG_PATH: ${{ steps.pack.outputs.nupkg }}
+        run: |
+          set -euo pipefail
+          notes_file="$RUNNER_TEMP/RELEASE_NOTES.md"
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release edit "$VERSION" --title "$VERSION" --notes-file "$notes_file"
+            gh release upload "$VERSION" "$NUPKG_PATH" --clobber
+          else
+            gh release create "$VERSION" "$NUPKG_PATH" \
+              --title "$VERSION" \
+              --notes-file "$notes_file" \
+              --verify-tag
+          fi

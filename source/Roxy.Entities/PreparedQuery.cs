@@ -1,0 +1,57 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using Roxy.Entities.Access;
+using Roxy.Entities.Dispatch;
+using Roxy.Entities.Queries;
+
+namespace Roxy.Entities;
+
+/// <summary>A prepared selection and its permissions, owned by its World.</summary>
+public sealed class PreparedQuery {
+  // What a parallel traversal of this prepared query reuses from one run to the next. It holds nothing until
+  // the first one.
+  private readonly ChunkDispatch _dispatch = new();
+  private readonly World _owner;
+  private readonly QueryPlan _plan;
+
+  // The World version at the last traversal of this prepared query. It belongs to the prepared query, not to the
+  // plan, so every runner and every query a caller prepares has a memory of its own.
+  private ulong _lastTraversal;
+
+  internal PreparedQuery(World owner, QueryPlan plan) {
+    _owner = owner;
+    _plan = plan;
+  }
+
+  /// <summary>Resolves a declared data column once. Fails when <typeparamref name="T" /> has no declared access.</summary>
+  public QueryColumn<T> Column<T>() where T : unmanaged, IComponent {
+    var component = _owner.ResolveQueryComponent<T>();
+    var entries = _plan.Definition.Access.Entries;
+    for (var slot = 0; slot < entries.Length; slot++)
+      if (entries[slot].Id == component.Id) {
+        return new QueryColumn<T>(_plan, slot, entries[slot].Mode);
+      }
+
+    throw new InvalidOperationException("Query does not declare access to the requested component.");
+  }
+
+  public QueryReadScope Read() {
+    var token = _owner.AcquireQuery(_plan, AccessKind.Read);
+    return new QueryReadScope(_owner, _plan, token, Remember(token), _dispatch);
+  }
+
+  public QueryWriteScope Write() {
+    var token = _owner.AcquireQuery(_plan, AccessKind.Write);
+    return new QueryWriteScope(_owner, _plan, token, Remember(token), _dispatch);
+  }
+
+  // Called once access is held. The traversal that begins now filters against the previous one, and from here on
+  // this one is the previous: what it writes itself carries the version it remembers, which is the version of its
+  // own acquisition, so it will not see it again, and a traversal cut short by an exception still counts.
+  private ulong Remember(AccessToken token) {
+    var since = _lastTraversal;
+    _lastTraversal = _owner.VersionOf(token);
+    return since;
+  }
+}

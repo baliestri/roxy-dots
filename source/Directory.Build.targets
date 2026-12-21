@@ -1,0 +1,65 @@
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <GetPackageVersionDependsOn>$(GetPackageVersionDependsOn);GetVersionFromGit</GetPackageVersionDependsOn>
+  </PropertyGroup>
+
+  <Target Name="GetVersionFromGit"
+          BeforeTargets="BeforeBuild;GetAssemblyAttributes;_GetOutputItemsFromPack;GenerateNuspec">
+    <PropertyGroup>
+      <FallbackVersion Condition="'$(FallbackVersion)' == ''">0.1.0</FallbackVersion>
+      <RegexGitVersion>^v(\d+\.\d+\.\d+)-(\d+)-g([0-9a-f]+)$</RegexGitVersion>
+    </PropertyGroup>
+
+    <Exec Command="git describe --tags --long --match &quot;v*&quot; --always"
+          ConsoleToMSBuild="true"
+          IgnoreExitCode="true"
+          StandardOutputImportance="Low"
+          StandardErrorImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitVersion" />
+    </Exec>
+
+    <Exec Command="git show -s --format=%cs HEAD"
+          ConsoleToMSBuild="true"
+          IgnoreExitCode="true"
+          StandardOutputImportance="Low"
+          StandardErrorImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="CommitDate" />
+    </Exec>
+
+    <PropertyGroup>
+      <GitVersion>$([System.String]::Copy('$(GitVersion)').Trim())</GitVersion>
+      <CommitDate>$([System.String]::Copy('$(CommitDate)').Trim())</CommitDate>
+      <CommitDate Condition="'$(CommitDate)' == ''">unknown</CommitDate>
+
+      <_HasGitTagMatch>$([System.Text.RegularExpressions.Regex]::IsMatch('$(GitVersion)', '$(RegexGitVersion)'))</_HasGitTagMatch>
+      <_FallbackSha Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(GitVersion)', '^[0-9a-f]+$'))">$(GitVersion)</_FallbackSha>
+      <_FallbackSha Condition="'$(_FallbackSha)' == ''">0000000</_FallbackSha>
+
+      <GitVersion Condition="'$(_HasGitTagMatch)' != 'True'">v$(FallbackVersion)-0-g$(_FallbackSha)</GitVersion>
+
+      <BuildVersion>$([System.Text.RegularExpressions.Regex]::Match('$(GitVersion)', '$(RegexGitVersion)').Groups[1].Value)</BuildVersion>
+      <BuildVersion Condition="'$(BuildVersion)' == ''">$(FallbackVersion)</BuildVersion>
+
+      <FileVersion>$(BuildVersion).0</FileVersion>
+      <AdditionalCommits>$([System.Text.RegularExpressions.Regex]::Match('$(GitVersion)', '$(RegexGitVersion)').Groups[2].Value)</AdditionalCommits>
+      <AdditionalCommits Condition="'$(AdditionalCommits)' == ''">0</AdditionalCommits>
+      <CommitSHA>$([System.Text.RegularExpressions.Regex]::Match('$(GitVersion)', '$(RegexGitVersion)').Groups[3].Value)</CommitSHA>
+      <CommitSHA Condition="'$(CommitSHA)' == ''">0000000</CommitSHA>
+
+      <FormattedVersion Condition="'$(AdditionalCommits)' == '0'">$(BuildVersion) SHA: $(CommitSHA)</FormattedVersion>
+      <FormattedVersion Condition="'$(FormattedVersion)' == ''">$(BuildVersion) Commits: $(AdditionalCommits) SHA: $(CommitSHA)</FormattedVersion>
+
+      <Version>$(FileVersion)</Version>
+      <InformationalVersion>$(FormattedVersion)</InformationalVersion>
+      <ProductVersion>$(FormattedVersion)</ProductVersion>
+      <PackageVersion>$(BuildVersion)</PackageVersion>
+      <NuGetVersion>$(BuildVersion)</NuGetVersion>
+      <AssemblyVersion>$(FileVersion)</AssemblyVersion>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <AssemblyMetadata Include="CommitSha" Value="$(CommitSHA)" />
+      <AssemblyMetadata Include="CommitDate" Value="$(CommitDate)" />
+    </ItemGroup>
+  </Target>
+</Project>

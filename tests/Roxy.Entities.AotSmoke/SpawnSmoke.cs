@@ -1,0 +1,104 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Numerics;
+using static Roxy.Entities.AotSmoke.SmokeComponents;
+using static Roxy.Entities.AotSmoke.SmokeSystems;
+
+namespace Roxy.Entities.AotSmoke;
+
+/// <summary>
+///   Exercises deferred entity creation and World resources as a consumer: a generated runner records creations
+///   while it reads and writes resources, and playback creates the entities afterwards.
+/// </summary>
+internal static class SpawnSmoke {
+  private const int ENTITIES = 1025;
+  private const int SPAWN_HEALTH = 7;
+
+  internal static void Run() {
+    var runtime = new RuntimeBuilder().AddModule<SmokeModule>().Build();
+    using var world = runtime.CreateWorld();
+    var players = Populate(world);
+    var spawn = SpawnSystem.Prepare(world);
+    using var commands = world.CreateCommandBuffer();
+    VerifyMissingResource(spawn, commands);
+    world.SetResource(new SpawnSettings { Health = SPAWN_HEALTH });
+    world.SetResource(new SpawnStatistics());
+
+    spawn.Run(new SpawnSystem(commands));
+
+    // Nothing is created during the run; the creations are only recorded.
+    Check(world.EntityCount == ENTITIES, "Recorded creations must not create entities before playback.");
+    var result = commands.Playback();
+    Check(result.Succeeded && result.AppliedCount == players * 3, "Playback of recorded creations failed.");
+    Check(world.EntityCount == ENTITIES + players, "Playback created the wrong number of entities.");
+    VerifySpawned(world, players);
+    VerifyResolution(world);
+    Check(world.RemoveResource<SpawnSettings>() && world.RemoveResource<SpawnStatistics>() &&
+          world.GetStatistics() is { ResourceCount: 0, ResourceBytes: 0 }, "Resources were not released.");
+  }
+
+  private static int Populate(World world) {
+    var players = 0;
+    for (var index = 0; index < ENTITIES; index++) {
+      var entity = world.Create();
+      world.Add(entity, new Position(new Vector3(index, 0, 0)));
+      if (index % 3 != 0) {
+        continue;
+      }
+
+      world.Add<Player>(entity);
+      players++;
+    }
+
+    return players;
+  }
+
+  private static void VerifyMissingResource(SpawnSystem.Runner spawn, CommandBuffer commands) {
+    var rejected = false;
+    try {
+      spawn.Run(new SpawnSystem(commands));
+    }
+    catch (InvalidOperationException) {
+      rejected = true;
+    }
+
+    Check(rejected && commands.GetStatistics().Count == 0,
+      "A run without its resources must fail before the first row.");
+  }
+
+  private static void VerifySpawned(World world, int players) {
+    var spawned = world.Query().Read<Health>().Read<Position>().Prepare();
+    long health = 0;
+    var count = 0;
+    using (var scope = spawned.Read()) {
+      foreach (var chunk in scope) {
+        count += chunk.Count;
+        foreach (var value in chunk.Read<Health>()) health += value.Value;
+      }
+
+      Check(scope.Resource<SpawnStatistics>().Spawned == players, "The written resource missed rows.");
+    }
+
+    Check(count == players && health == (long)players * SPAWN_HEALTH,
+      "Spawned entities did not receive the recorded components.");
+  }
+
+  private static void VerifyResolution(World world) {
+    using var commands = world.CreateCommandBuffer();
+    var deferred = commands.Create();
+    commands.Add(deferred, new Health(1));
+    commands.Destroy(deferred);
+    var before = world.EntityCount;
+    Check(!commands.TryResolve(deferred, out var _), "A creation must not resolve before playback.");
+    Check(commands.Playback().Succeeded && commands.TryResolve(deferred, out var entity) &&
+          !world.Exists(entity) && world.EntityCount == before,
+      "A deferred entity destroyed in the same playback must resolve to a dead handle.");
+  }
+
+  private static void Check(bool condition, string message) {
+    if (!condition) {
+      throw new InvalidOperationException(message);
+    }
+  }
+}

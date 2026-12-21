@@ -1,3 +1,138 @@
 # Roxy DOTS
 
-A data-oriented runtime for .NET, inspired by the Unity DOTS philosophy, but independent of engine, renderer, physics, or game loop.
+A data-oriented runtime for .NET, inspired by the philosophy of Unity DOTS and independent of any engine,
+renderer, physics library, or game loop.
+
+Roxy is not a game engine. It is the layer underneath one: entities, components, and systems stored and
+processed the data-oriented way, in plain .NET. You decide when systems run and what happens around them, so it
+can sit inside any .NET game framework or engine, or inside something that is not a game at all.
+
+It is not affiliated with Unity.
+
+## What it is today
+
+An ECS foundation, usable end to end:
+
+- **Storage.** Entities are handles bound to a World. Components are unmanaged structs stored in native,
+  structure-of-arrays chunks grouped by archetype.
+- **Queries.** Prepared once, they traverse chunks through spans, with read and write permissions declared up
+  front and checked. They can take optional components, deliver only the chunks that changed, and skip
+  components that are disabled without being removed.
+- **Command buffers.** Structural changes recorded as data during a traversal and applied later, in order,
+  including the creation of entities.
+- **Resources.** One value per type owned by a World, outside its entities: what a singleton is elsewhere.
+- **Generated systems.** A source generator turns a declared system into a typed runner, and registers an
+  assembly's components through a module. It is optional; everything also works by hand.
+- **Schedules.** Systems in ordered groups that the application runs with one call, when it wants; each group
+  plays back the commands its systems recorded. A system can declare which systems it runs before and after,
+  and the schedule orders each group accordingly. A group can run at the same time the systems that touch
+  different data, with the same result as in sequence.
+- **Parallel systems.** A system can declare that its chunks may run at the same time, on threads the
+  application lends to the runtime. The run still ends when the call returns, and the commands it records
+  reach their buffer in the order a single thread would have recorded them.
+- **Jobs.** `IJob`, `IJobParallelFor`, `IJobParallelForBatch`, and `JobHandle` for scheduling
+  zero-allocation parallel work outside of systems with explicit dependency chains on a `WorkerPool`.
+- **Native collections & allocators.** `INativeAllocator`, `NativeAllocators.Persistent`, and
+  `ArenaAllocator` for custom unmanaged memory ownership (including `Runtime.CreateWorld(INativeAllocator)`),
+  alongside `NativeArray<T>`, `NativeList<T>`, `NativeHashMap<TKey, TValue>`, and `NativeQueue<T>` with
+  job-safe deferred `Dispose(JobHandle)`.
+- **Serialization and snapshots.** Versioned binary snapshots via `WorldSnapshot.Write` and
+  `WorldSnapshot.Read` preserving entity indices, generations, free-list state, archetype SoA columns,
+  enableable bitsets, change versions, and explicitly registered resources
+  (`RuntimeBuilder.RegisterResource<T>`) across runtimes without reflection, with optional `IEntityRemapper`
+  support.
+- **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
+  and costs, and automatic fixes where a modifier or an attribute is all that is missing.
+
+Throughout: no reflection on hot paths, no assembly scanning, NativeAOT-compatible, and explicit access rules
+instead of hidden global state. Windows (`win-x64`, `win-arm64`), Linux (`linux-x64`, `linux-arm64`), macOS
+(`osx-arm64`), and WebAssembly (`browser-wasm`, with automatic single-threaded fallback in `WorkerPool`) are
+supported.
+
+## Design principles
+
+Roxy grows one tested piece at a time. Correctness, memory ownership, and predictability come before
+performance, and performance before convenience. The project is early and its API is not yet stable.
+
+## A taste
+
+```csharp
+using System;
+using System.Numerics;
+using Roxy.Entities;
+
+var runtime = new RuntimeBuilder().AddModule<GameModule>().Build();
+using var world = runtime.CreateWorld();
+
+var entity = world.Create();
+world.Add(entity, new Position { Value = Vector3.Zero });
+world.Add(entity, new Velocity { Value = new Vector3(1, 0, 0) });
+
+// The runner is generated at build time: a typed loop over chunks, with no reflection or boxing.
+var movement = MovementSystem.Prepare(world);
+movement.Run(default, new DeltaTime { Seconds = 2 });
+
+using var read = world.Read();
+Console.WriteLine(read.Get<Position>(entity).Value.X); // 2
+
+[Module]
+public partial struct GameModule;
+
+[Component]
+public struct Position : IComponent
+{
+  public Vector3 Value;
+}
+
+[Component]
+public struct Velocity : IComponent
+{
+  public Vector3 Value;
+}
+
+public struct DeltaTime
+{
+  public float Seconds;
+}
+
+[System]
+public readonly partial struct MovementSystem : ISystem
+{
+  public void Execute(ref Position position, in Velocity velocity, [Input] in DeltaTime delta)
+    => position.Value += velocity.Value * delta.Seconds;
+}
+```
+
+## Getting started
+
+Roxy needs the .NET SDK 10.0.405 or a later patch. It is not published to a package feed yet, so for now you
+reference the projects from source; [Getting started](wiki/Getting-Started.md) shows how.
+
+```powershell
+dotnet build Roxy.slnx -c Release
+dotnet test --solution Roxy.slnx -c Release -- --minimum-expected-tests 1
+```
+
+## Documentation
+
+The [wiki](wiki/Home.md) is the reference:
+
+- [Getting started](wiki/Getting-Started.md)
+- [Components and storage](wiki/Components-and-Storage.md)
+- [Queries](wiki/Queries.md)
+- [Command buffers](wiki/Command-Buffers.md)
+- [Resources](wiki/Resources.md)
+- [Systems and modules](wiki/Systems-and-Modules.md)
+- [Schedules](wiki/Schedules.md)
+- [Parallel systems](wiki/Parallel-Systems.md)
+- [Diagnostics](wiki/Diagnostics.md)
+- [Memory and observability](wiki/Memory-and-Observability.md)
+- [Benchmarks](wiki/Benchmarks.md)
+
+## Contributing
+
+See [CONTRIBUTING](CONTRIBUTING.md) for how to build, validate, and submit changes.
+
+## License
+
+Roxy DOTS is released under the [zlib/libpng License](LICENSE.md).

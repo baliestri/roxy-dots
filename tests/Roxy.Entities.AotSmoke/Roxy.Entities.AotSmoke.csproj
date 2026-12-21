@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <PublishAot>true</PublishAot>
+    <RuntimeIdentifiers>win-x64;linux-x64;linux-arm64;win-arm64;osx-arm64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../source/Roxy.Entities/Roxy.Entities.csproj" />
+    <!-- A project reference to the runtime does not carry its analyzer; the package does. -->
+    <ProjectReference Include="../../source/Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

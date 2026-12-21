@@ -1,0 +1,96 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using Roxy.Entities.Access;
+using Roxy.Entities.Diagnostics;
+using Roxy.Entities.Identity;
+using Roxy.Entities.Memory;
+using Roxy.Entities.Queries;
+using Roxy.Entities.Registration;
+using Roxy.Entities.Resources;
+using Roxy.Entities.Storage;
+
+namespace Roxy.Entities;
+
+/// <summary>Owns independent entity storage and explicit access lifetimes.</summary>
+public sealed partial class World : IDisposable {
+  private readonly AccessCoordinator _access;
+  private readonly ArchetypeRegistry _archetypes;
+  private readonly ChunkStore _chunks;
+  private readonly ComponentRegistry _components;
+  private readonly Archetype _emptyArchetype;
+  private readonly EntityTable _entities;
+  private readonly PreparationFaults _faults;
+  private readonly QueryRegistry _queries;
+  private readonly ResourceRegistry _registeredResources;
+  private readonly ResourceStore _resources;
+  private readonly TransitionPlanner _transitions;
+
+  internal World(ComponentRegistry components, INativeAllocator allocator, PreparationFaults? faults,
+    WorkerPool? workers = null, ResourceRegistry? registeredResources = null) {
+    Id = WorldIdIssuer.Shared.Next();
+    Workers = workers;
+    _components = components;
+    _registeredResources = registeredResources ?? ResourceRegistry.Empty;
+    faults ??= new PreparationFaults();
+    _faults = faults;
+    _entities = new EntityTable(faults: faults);
+    _access = new AccessCoordinator();
+    _queries = new QueryRegistry(_components, faults);
+    _archetypes = new ArchetypeRegistry(_components, faults: faults, queries: _queries);
+    _transitions = new TransitionPlanner(_archetypes, faults);
+    _chunks = new ChunkStore(allocator, faults);
+    _resources = new ResourceStore(allocator);
+    _emptyArchetype = _archetypes.GetOrCreate([]);
+  }
+
+  public ulong Id { get; }
+
+  /// <summary>The pool of the runtime that created this World, or null. Disposing the World leaves it alone.</summary>
+  internal WorkerPool? Workers { get; }
+
+  public uint EntityCount {
+    get
+    {
+      EnsureAlive();
+      return _entities.AliveCount;
+    }
+  }
+
+  public void Dispose() {
+    if (_access.IsDisposed) {
+      return;
+    }
+
+    _access.MarkDisposed();
+    _staging?.Dispose();
+    _chunks.Dispose();
+    _resources.Dispose();
+  }
+
+  public bool Exists(Entity entity) {
+    EnsureAlive();
+    return entity.WorldId == Id && _entities.TryLocate(entity.Index, entity.Generation, out var _);
+  }
+
+  internal EntityLocation RequireLocation(Entity entity) {
+    EnsureAlive();
+    if (entity.WorldId == 0 ||
+        entity.Generation == 0) {
+      throw new InvalidOperationException("Entity handle is invalid.");
+    }
+
+    if (entity.WorldId != Id) {
+      throw new ArgumentException("Entity belongs to another World.", nameof(entity));
+    }
+
+    if (!_entities.TryLocate(entity.Index, entity.Generation, out var location)) {
+      throw new InvalidOperationException("Entity is not alive.");
+    }
+
+    return location;
+  }
+
+  private void EnsureAlive()
+    => ObjectDisposedException.ThrowIf(_access.IsDisposed, this);
+}

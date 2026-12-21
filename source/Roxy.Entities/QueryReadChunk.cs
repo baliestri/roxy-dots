@@ -1,0 +1,160 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using Roxy.Entities.Access;
+using Roxy.Entities.Queries;
+using Roxy.Entities.Storage;
+
+namespace Roxy.Entities;
+
+/// <summary>Read-only columns borrowed until the originating query acquisition ends.</summary>
+public readonly ref struct QueryReadChunk {
+  private readonly QueryArchetypeBinding? _binding;
+  private readonly ChunkDescriptor? _chunk;
+  private readonly QueryPlan? _plan;
+  private readonly AccessToken _token;
+
+  internal QueryReadChunk(World owner, QueryPlan plan, AccessToken token, QueryArchetypeBinding binding,
+    ChunkDescriptor chunk, CommandBuffer? commands = null) {
+    Owner = owner;
+    _plan = plan;
+    _token = token;
+    _binding = binding;
+    _chunk = chunk;
+    // Absent for every traversal that was not given a buffer; the property says so when it is asked.
+    Commands = commands!;
+  }
+
+  /// <summary>
+  ///   The buffer the work of a parallel traversal records into for this chunk. It is not the buffer the
+  ///   traversal was given: what is recorded here reaches that one when every chunk is done, in the order of the
+  ///   chunks. A deferred entity it creates is only a target while this chunk is being worked on. Fails for a
+  ///   traversal that was not given a buffer.
+  /// </summary>
+  public CommandBuffer Commands {
+    get
+    {
+      Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+      return field ?? throw new InvalidOperationException(
+        "This traversal has no command buffer; pass one to ForEachParallel to record commands from its chunks.");
+    }
+  }
+
+  public int Count {
+    get
+    {
+      Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+      return _chunk!.Count;
+    }
+  }
+
+  public unsafe ReadOnlySpan<Entity> Entities {
+    get
+    {
+      Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+      return new ReadOnlySpan<Entity>((byte*)_chunk!.Payload.Address + _chunk.Archetype.Layout.EntityOffset,
+        _chunk.Count);
+    }
+  }
+
+  /// <summary>Borrows an authorized column. Previously returned spans cannot be revoked after disposal.</summary>
+  public unsafe ReadOnlySpan<T> Read<T>() where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    var component = owner.ResolveQueryComponent<T>();
+    var column = _binding!.GetColumn(component.Id, QueryAccessMode.Read);
+    return new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + column.Offset, _chunk.Count);
+  }
+
+  /// <summary>Borrows a column through a handle of this query, without a per-chunk type lookup.</summary>
+  public unsafe ReadOnlySpan<T> Read<T>(QueryColumn<T> column) where T : unmanaged, IComponent {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    var layout = _binding!.GetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Read);
+    return new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + layout.Offset, _chunk.Count);
+  }
+
+  /// <summary>Whether the entities of this chunk have <typeparamref name="T" />, declared by the query or not.</summary>
+  public bool Has<T>() where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    return _chunk!.Archetype.Contains(owner.ResolveQueryComponent<T>().Id);
+  }
+
+  /// <summary>
+  ///   Borrows an authorized column when this chunk has it. It returns false, with an empty span, for an optional
+  ///   component the chunk does not have.
+  /// </summary>
+  public unsafe bool TryRead<T>(out ReadOnlySpan<T> values) where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    var component = owner.ResolveQueryComponent<T>();
+    if (!_binding!.TryGetColumn(component.Id, QueryAccessMode.Read, out var column)) {
+      values = default;
+      return false;
+    }
+
+    values = new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + column.Offset, _chunk.Count);
+    return true;
+  }
+
+  /// <summary>Like <see cref="TryRead{T}(out ReadOnlySpan{T})" />, through a handle of this query.</summary>
+  public unsafe bool TryRead<T>(QueryColumn<T> column, out ReadOnlySpan<T> values) where T : unmanaged, IComponent {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    if (!_binding!.TryGetColumn(_plan!, column.Plan, column.Slot, column.Mode, QueryAccessMode.Read,
+          out var layout)) {
+      values = default;
+      return false;
+    }
+
+    values = new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + layout.Offset, _chunk.Count);
+    return true;
+  }
+
+  /// <summary>
+  ///   Whether the query selects a row of this chunk. Spans include every row; a row is left out when a required
+  ///   component that can be disabled is disabled in it, or an excluded one is enabled. Always true for a query
+  ///   without such components.
+  /// </summary>
+  public bool Matches(int row) {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    ArgumentOutOfRangeException.ThrowIfNegative(row);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, _chunk!.Count);
+    return _binding!.Matches(_chunk, row);
+  }
+
+  /// <summary>
+  ///   Whether <typeparamref name="T" /> is enabled in a row. False when the entities of this chunk lack it, which
+  ///   is what an optional component needs to know.
+  /// </summary>
+  public bool IsEnabled<T>(int row) where T : unmanaged, IEnableableComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    ArgumentOutOfRangeException.ThrowIfNegative(row);
+    ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, _chunk!.Count);
+    return _chunk.Archetype.Layout.TryGetEnableColumn(owner.ResolveQueryComponent<T>().Id, out var column) &&
+           _chunk.IsEnabled(column, row);
+  }
+
+  /// <summary>
+  ///   The rows of this chunk the query selects, validated once. In a loop over the rows, take this once per chunk
+  ///   instead of calling <see cref="Matches" /> for every row.
+  /// </summary>
+  public QueryRows SelectedRows() {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    return _binding!.SelectRows(_chunk!);
+  }
+
+  /// <summary>
+  ///   The rows of this chunk in which <typeparamref name="T" /> is enabled, validated once; none when the entities
+  ///   of this chunk lack it. The per-chunk form of <see cref="IsEnabled{T}" />.
+  /// </summary>
+  public unsafe QueryRows EnabledRows<T>() where T : unmanaged, IEnableableComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    return _chunk!.Archetype.Layout.TryGetEnableColumn(owner.ResolveQueryComponent<T>().Id, out var column)
+      ? QueryRows.Bits(_chunk.Count, (byte*)_chunk.Payload.Address + column.Offset)
+      : QueryRows.None(_chunk.Count);
+  }
+
+  private World Owner => field ?? throw new InvalidOperationException("Chunk has no owning World.");
+}

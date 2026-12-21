@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Roxy.Entities" />
+    <Using Include="Roxy.Entities.CodeAnalysis.Tests.Fixtures.GeneratedComponents" Static="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <!-- The code fixes assembly is built against a newer version than the one the test framework brings in;
+         naming it here lets the newer one win instead of leaving an unresolved conflict. -->
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" />
+    <ProjectReference Include="../../source/Roxy.Entities/Roxy.Entities.csproj" />
+    <ProjectReference Include="../../source/Roxy.Entities.CodeAnalysis.CodeFixes/Roxy.Entities.CodeAnalysis.CodeFixes.csproj" />
+    <!-- Referenced twice on purpose: as an analyzer, so fixtures are real generated code, and as a library,
+         so tests can drive the generator in memory. -->
+    <ProjectReference Include="../../source/Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+  </ItemGroup>
+</Project>

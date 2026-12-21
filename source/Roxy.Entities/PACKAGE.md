@@ -1,0 +1,194 @@
+# Roxy.Entities
+
+A data-oriented ECS runtime for .NET (`net10.0`), inspired by the philosophy of Unity DOTS and independent of any
+engine, renderer, physics library, or game loop.
+
+Roxy is not a game engine. It is the layer underneath one: entities, components, and systems stored and processed
+the data-oriented way, in plain .NET. You decide when systems run and what happens around them, so it can sit
+inside any .NET game framework or engine, or inside something that is not a game at all.
+
+It is not affiliated with Unity.
+
+## Install
+
+```shell
+dotnet add package Roxy.Entities
+```
+
+`Roxy.Entities` is a single, self-contained package targeting **`net10.0`**. It includes the core runtime together
+with its Roslyn source generator, compile-time analyzers (`ROXY` rules), and IDE code fixes under
+`analyzers/dotnet/cs/`, without introducing Roslyn as a runtime dependency.
+
+## Supported platforms
+
+| Platform | Runtime Identifiers | Execution Modes |
+| --- | --- | --- |
+| Windows | `win-x64`, `win-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
+| Linux | `linux-x64`, `linux-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
+| macOS | `osx-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
+| WebAssembly | `browser-wasm` | Interpreter, Emscripten AOT (automatic single-threaded `WorkerPool` fallback) |
+
+## What the package includes
+
+- **Storage.** `Entity` handles bound to a `World`, with unmanaged `IComponent` structs and zero-size `[Tag]`
+  markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype.
+- **Queries.** Prepared once and traversed over `Span<T>` / `ReadOnlySpan<T>` with explicit read and write
+  permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`), changed-chunk
+  filters (`[Changed]`), and enableable component bitsets (`IEnableableComponent`).
+- **Command buffers.** Deferred structural changes (`Create`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
+  recorded as data during traversal and played back deterministically in order.
+- **Resources.** One value per type owned by a `World` outside its entities, injectable into systems via
+  `[Resource]`.
+- **Generated systems and modules.** `[System]` compiles a typed chunk runner with zero reflection or boxing, and
+  `[Module]` generates component registration at build time. Both are optional; manual registration and
+  hand-written queries remain fully supported.
+- **Schedules and parallelism.** Ordered groups with `[Before]` / `[After]` constraints, concurrent batches for
+  non-conflicting systems, per-group command playback, and `[Parallel]` chunk execution across a `WorkerPool`
+  with deterministic command staging.
+- **Jobs, native collections, and snapshots.** `IJob`, `IJobFor`, `IJobParallelFor`, `IJobParallelForBatch`, and
+  `JobHandle`; custom unmanaged memory via `INativeAllocator`, `NativeAllocators.Persistent`, and
+  `ArenaAllocator`; `NativeArray<T>`, `NativeList<T>`, `NativeHashMap<TKey, TValue>`, and `NativeQueue<T>` with
+  deferred `Dispose(JobHandle)`; and reflection-free binary `WorldSnapshot` serialization with optional
+  `IEntityRemapper`.
+- **Compile-time diagnostics.** `ROXY` errors for contract violations, warnings for concrete safety or cost pitfalls
+  (such as structural calls inside `Execute` or oversized components), and automatic declaration code fixes.
+
+## Quick start
+
+```csharp
+using System;
+using System.Numerics;
+using Roxy.Entities;
+
+var runtime = new RuntimeBuilder().AddModule<GameModule>().Build();
+using var world = runtime.CreateWorld();
+
+var entity = world.Create();
+world.Add(entity, new Position { Value = Vector3.Zero });
+world.Add(entity, new Velocity { Value = new Vector3(1, 0, 0) });
+
+// The runner is generated at build time: a typed loop over chunks, with no reflection or boxing.
+var movement = MovementSystem.Prepare(world);
+movement.Run(default, new DeltaTime { Seconds = 2 });
+
+using var read = world.Read();
+Console.WriteLine(read.Get<Position>(entity).Value.X); // 2
+
+[Module]
+public partial struct GameModule;
+
+[Component]
+public struct Position : IComponent
+{
+  public Vector3 Value;
+}
+
+[Component]
+public struct Velocity : IComponent
+{
+  public Vector3 Value;
+}
+
+public struct DeltaTime
+{
+  public float Seconds;
+}
+
+[System]
+public readonly partial struct MovementSystem : ISystem
+{
+  public void Execute(ref Position position, in Velocity velocity, [Input] in DeltaTime delta)
+    => position.Value += velocity.Value * delta.Seconds;
+}
+```
+
+## Schedules, resources, and command buffers
+
+Systems can be organized into named groups that inject `World` resources and record structural mutations into the
+group's `CommandBuffer`, which plays back automatically before the next group runs:
+
+```csharp
+using System;
+using Roxy.Entities;
+
+var runtime = new RuntimeBuilder().AddModule<SimulationModule>().Build();
+using var world = runtime.CreateWorld();
+
+var spawner = world.Create();
+world.Add(spawner, new Spawner { Remaining = 2 });
+world.SetResource(new DeltaTime { Seconds = 0.5f });
+
+using var schedule = world.Schedule()
+  .Group("Simulation", group => group
+    .Add<SpawnSystem>()
+    .Add(new MoveSystem(speed: 4f)))
+  .Build();
+
+schedule.Run();
+schedule.Run();
+
+Console.WriteLine(world.EntityCount); // 3 (1 spawner + 2 spawned entities)
+
+[Module]
+public partial struct SimulationModule;
+
+[Component]
+public struct Position : IComponent
+{
+  public float X;
+}
+
+[Component]
+public struct Spawner : IComponent
+{
+  public int Remaining;
+}
+
+public struct DeltaTime
+{
+  public float Seconds;
+}
+
+[System]
+public readonly partial struct SpawnSystem : ISystem
+{
+  public void Execute(ref Spawner spawner, CommandBuffer commands)
+  {
+    if (spawner.Remaining == 0)
+    {
+      return;
+    }
+
+    spawner.Remaining--;
+    commands.Add(commands.Create(), new Position());
+  }
+}
+
+[System]
+public readonly partial struct MoveSystem(float speed) : ISystem
+{
+  public void Execute(ref Position position, [Resource] in DeltaTime delta)
+    => position.X += speed * delta.Seconds;
+}
+```
+
+## Documentation
+
+Full reference documentation is available in the [Roxy DOTS wiki](https://github.com/baliestri/roxy-dots/blob/main/wiki/Home.md):
+
+- [Getting started](https://github.com/baliestri/roxy-dots/blob/main/wiki/Getting-Started.md)
+- [Components and storage](https://github.com/baliestri/roxy-dots/blob/main/wiki/Components-and-Storage.md)
+- [Queries](https://github.com/baliestri/roxy-dots/blob/main/wiki/Queries.md)
+- [Command buffers](https://github.com/baliestri/roxy-dots/blob/main/wiki/Command-Buffers.md)
+- [Resources](https://github.com/baliestri/roxy-dots/blob/main/wiki/Resources.md)
+- [Systems and modules](https://github.com/baliestri/roxy-dots/blob/main/wiki/Systems-and-Modules.md)
+- [Schedules](https://github.com/baliestri/roxy-dots/blob/main/wiki/Schedules.md)
+- [Parallel systems](https://github.com/baliestri/roxy-dots/blob/main/wiki/Parallel-Systems.md)
+- [Diagnostics reference](https://github.com/baliestri/roxy-dots/blob/main/wiki/Diagnostics.md)
+- [Memory and observability](https://github.com/baliestri/roxy-dots/blob/main/wiki/Memory-and-Observability.md)
+- [Benchmarks](https://github.com/baliestri/roxy-dots/blob/main/wiki/Benchmarks.md)
+- [Contributing](https://github.com/baliestri/roxy-dots/blob/main/CONTRIBUTING.md)
+
+## License
+
+Roxy DOTS is released under the [zlib/libpng License](https://github.com/baliestri/roxy-dots/blob/main/LICENSE.md).

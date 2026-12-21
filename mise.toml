@@ -1,0 +1,117 @@
+[tools]
+dotnet = "lts"
+
+[vars]
+# Modified (staged or not) and untracked C# files since HEAD, as a ';' separated list for `dotnet jb --include`.
+changed_cs = """
+{% set tracked = exec(command='git diff --name-only --diff-filter=d HEAD -- "*.cs"') %}\
+{% set untracked = exec(command='git ls-files --others --exclude-standard -- "*.cs"') %}\
+{{ [tracked | trim, untracked | trim] | join(sep="\n") | trim | split(pat="\n") | join(sep=";") }}"""
+
+[tasks.restore]
+description = "Restore NuGet packages for the solution"
+run = "dotnet restore Roxy.slnx"
+
+[tasks.build]
+description = "Build the solution in Debug"
+run = "dotnet build Roxy.slnx -c Debug"
+
+[tasks."build:release"]
+description = "Build the solution in Release"
+run = "dotnet build Roxy.slnx -c Release"
+
+[tasks.test]
+description = "Run all tests in Debug"
+run = "dotnet test --solution Roxy.slnx -c Debug -- --minimum-expected-tests 1"
+
+[tasks."test:release"]
+description = "Run all tests in Release"
+run = "dotnet test --solution Roxy.slnx -c Release -- --minimum-expected-tests 1"
+
+[tasks.inspectcode]
+description = "Run JetBrains InspectCode on modified and new C# files"
+run = """
+{% if vars.changed_cs %}dotnet jb inspectcode Roxy.slnx --include="{{ vars.changed_cs }}" --stdout --format=Text --no-build --properties:Configuration=Debug\
+{% else %}echo No modified or new C# files to inspect.{% endif %}"""
+
+[tasks.cleanupcode]
+description = "Run JetBrains CleanupCode (Full Cleanup) on modified and new C# files"
+run = """
+{% if vars.changed_cs %}dotnet jb cleanupcode --profile="Built-in: Full Cleanup" --include="{{ vars.changed_cs }}" Roxy.slnx\
+{% else %}echo No modified or new C# files to clean up.{% endif %}"""
+
+[tasks."aot:smoke"]
+description = "Run Roxy.Entities.AotSmoke under JIT (Release)"
+run = "dotnet run --project tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release"
+
+[tasks."aot:publish:linux"]
+description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for linux-x64"
+run = [
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r linux-x64 -o artifacts/aot/linux-x64",
+  "./artifacts/aot/linux-x64/Roxy.Entities.AotSmoke",
+]
+
+[tasks."aot:publish:win"]
+description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for win-x64"
+run = [
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r win-x64 -o artifacts/aot/win-x64",
+  "./artifacts/aot/win-x64/Roxy.Entities.AotSmoke.exe",
+]
+
+[tasks."aot:publish:linux-arm64"]
+description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for linux-arm64"
+run = [
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r linux-arm64 -o artifacts/aot/linux-arm64",
+  "./artifacts/aot/linux-arm64/Roxy.Entities.AotSmoke",
+]
+
+[tasks."aot:publish:win-arm64"]
+description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for win-arm64"
+run = [
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r win-arm64 -o artifacts/aot/win-arm64",
+  "./artifacts/aot/win-arm64/Roxy.Entities.AotSmoke.exe",
+]
+
+[tasks."aot:publish:osx-arm64"]
+description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for osx-arm64"
+run = [
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r osx-arm64 -o artifacts/aot/osx-arm64",
+  "./artifacts/aot/osx-arm64/Roxy.Entities.AotSmoke",
+]
+
+[tasks."wasm:smoke"]
+description = "Publish and run Roxy.Entities.WasmSmoke for browser-wasm on Node.js"
+run = [
+  "dotnet publish tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj -c Release -o artifacts/wasm/browser-wasm",
+  "node artifacts/wasm/browser-wasm/wwwroot/main.mjs",
+]
+
+[tasks."wasm:smoke:aot"]
+description = "Publish and run Roxy.Entities.WasmSmoke with Emscripten AOT for browser-wasm on Node.js"
+run = [
+  "dotnet publish tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj -c Release -p:WasmAot=true -o artifacts/wasm/browser-wasm-aot",
+  "node artifacts/wasm/browser-wasm-aot/wwwroot/main.mjs",
+]
+
+[tasks.benchmark]
+description = "Run Roxy.Entities.Benchmarks in Release (--quick)"
+run = "dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj -c Release -- --quick"
+
+[tasks."benchmark:full"]
+description = "Run Roxy.Entities.Benchmarks in Release (full mode)"
+run = "dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj -c Release"
+
+[tasks.pack]
+description = "Pack Roxy.Entities (Release) into artifacts/packages"
+run = "dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages"
+
+[tasks.validate]
+description = "Run inspectcode, cleanupcode, builds, and tests"
+run = [
+  { task = "build" },
+  { task = "inspectcode" },
+  { task = "cleanupcode" },
+  { task = "build:release" },
+  { task = "test" },
+  { task = "test:release" },
+]

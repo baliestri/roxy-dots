@@ -1,0 +1,37 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using Roxy.Entities.Access;
+
+namespace Roxy.Entities;
+
+/// <summary>A read acquisition. Copies share the same generational lifetime.</summary>
+public readonly ref struct ReadScope {
+  private readonly World? _owner;
+  private readonly AccessToken _token;
+
+  internal ReadScope(World owner, AccessToken token) {
+    _owner = owner;
+    _token = token;
+  }
+
+  /// <summary>Borrows component data until this acquisition is disposed.</summary>
+  public ref readonly T Get<T>(Entity entity) where T : unmanaged, IComponent
+    => ref Owner.GetRead<T>(_token, entity);
+
+  public bool Has<T>(Entity entity) where T : unmanaged, IComponent
+    => Owner.Has<T>(_token, entity);
+
+  /// <summary>Whether <typeparamref name="T" /> is enabled on the entity. It fails when the entity lacks it.</summary>
+  public bool IsEnabled<T>(Entity entity) where T : unmanaged, IEnableableComponent
+    => Owner.IsEnabled<T>(_token, entity);
+
+  /// <summary>Borrows the World resource of type <typeparamref name="T" /> until this acquisition is disposed.</summary>
+  public ref readonly T Resource<T>() where T : unmanaged
+    => ref Owner.GetResource<T>(_token, AccessKind.Read);
+
+  public void Dispose()
+    => _owner?.Release(_token);
+
+  private World Owner => _owner ?? throw new InvalidOperationException("Scope has no owning World.");
+}

@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <IsPackable>false</IsPackable>
+    <!-- Scriban is compiled into this assembly so the analyzer ships as a single file. -->
+    <PackageScribanIncludeSource>true</PackageScribanIncludeSource>
+    <!-- Generate only the polyfills this assembly uses. By default Meziantou.Polyfill emits close to 1,900
+         source-generated files for netstandard2.0, and a cold InspectCode run spends hours on them. -->
+    <MeziantouPolyfill_IncludedPolyfills>
+      T:System.Runtime.CompilerServices.IsExternalInit;
+      T:System.Diagnostics.CodeAnalysis.;
+      T:System.Index;
+      T:System.Range
+    </MeziantouPolyfill_IncludedPolyfills>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
+    <PackageReference Include="Scriban" IncludeAssets="Build" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CSharp" PrivateAssets="all" />
+    <PackageReference Include="System.Threading.Tasks.Extensions" PrivateAssets="all" />
+    <PackageReference Include="Meziantou.Polyfill" PrivateAssets="all" />
+    <EmbeddedResource Include="Templates\*.sbn" />
+  </ItemGroup>
+</Project>

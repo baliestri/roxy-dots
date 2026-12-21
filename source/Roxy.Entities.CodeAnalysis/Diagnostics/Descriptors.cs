@@ -1,0 +1,123 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Roxy.Entities.CodeAnalysis.Classification;
+
+namespace Roxy.Entities.CodeAnalysis.Diagnostics;
+
+/// <summary>
+///   The public diagnostic catalog. An error marks a declaration that cannot be generated or can never work; a
+///   warning or suggestion marks a concrete cost in a declaration that is still generated.
+/// </summary>
+internal static class Descriptors {
+  private const string CATEGORY = "Roxy.Entities";
+
+  /// <summary>Every rule has a page named after its identifier in <c>wiki/diagnostics</c>.</summary>
+  private const string HELP_LINK_BASE = "https://github.com/baliestri/roxy-dots/blob/main/wiki/diagnostics/";
+
+  private readonly static ImmutableDictionary<string, DiagnosticDescriptor> _byId = Create();
+
+  internal static ImmutableArray<DiagnosticDescriptor> All { get; } = _byId.Values
+    .OrderBy(static descriptor => descriptor.Id, StringComparer.Ordinal).ToImmutableArray();
+
+  internal static DiagnosticDescriptor Get(string id)
+    => _byId[id];
+
+  private static ImmutableDictionary<string, DiagnosticDescriptor> Create() {
+    var builder = ImmutableDictionary.CreateBuilder<string, DiagnosticDescriptor>(StringComparer.Ordinal);
+    Add(builder, DiagnosticIds.MISSING_COMPONENT_INTERFACE, "Component does not implement IComponent",
+      "'{0}' is marked as a component or tag but does not implement IComponent");
+    Add(builder, DiagnosticIds.MISSING_MARKER, "IComponent without a component or tag marker",
+      "'{0}' implements IComponent but is not marked with [Component] or [Tag]");
+    Add(builder, DiagnosticIds.CONTRADICTORY_MARKERS, "Component and tag markers on the same type",
+      "'{0}' is marked with both [Component] and [Tag]; use exactly one");
+    Add(builder, DiagnosticIds.MANAGED_COMPONENT, "Component is not unmanaged",
+      "Component '{0}' must be an unmanaged struct; it contains a managed reference");
+    Add(builder, DiagnosticIds.TAG_WITH_FIELDS, "Tag declares instance fields",
+      "Tag '{0}' must not declare instance fields, including auto-property backing fields");
+    Add(builder, DiagnosticIds.INACCESSIBLE_COMPONENT, "Component is not accessible to the module",
+      "'{0}' cannot be registered by the assembly module because it is not accessible; make it at least internal",
+      compilationEnd: true);
+    Add(builder, DiagnosticIds.OVERSIZED_COMPONENT, "Component does not fit in a chunk",
+      "Component '{0}' is larger than 16,368 bytes, so not even one entity with it fits in a chunk");
+    Add(builder, DiagnosticIds.INVALID_SYSTEM_SHAPE, "System has an unsupported shape",
+      "System '{0}' must be a non-generic readonly partial struct that implements ISystem, and every containing type must be partial and non-generic");
+    Add(builder, DiagnosticIds.EXECUTE_COUNT, "System must declare exactly one Execute method",
+      "System '{0}' must declare exactly one method named Execute");
+    Add(builder, DiagnosticIds.INVALID_EXECUTE_SHAPE, "Execute has an unsupported shape",
+      "'{0}' must be a synchronous, non-generic instance method that returns void");
+    Add(builder, DiagnosticIds.COMPONENT_BY_VALUE, "Component passed by value",
+      "Component parameter '{0}' must be passed by ref (read and write) or in (read only)");
+    Add(builder, DiagnosticIds.DUPLICATE_COMPONENT, "Component used by more than one parameter",
+      "Parameter '{0}' repeats a component that another column or optional parameter of this system already uses");
+    Add(builder, DiagnosticIds.TAG_AS_DATA, "Tag used as a data parameter",
+      "Parameter '{0}' is a tag; tags have no data and can only be used in filters");
+    Add(builder, DiagnosticIds.EXCLUDED_COMPONENT, "Component is excluded by a filter",
+      "Parameter '{0}' is a component that the system also excludes with [WithNone]");
+    Add(builder, DiagnosticIds.INVALID_INPUT, "Input parameter is not supported",
+      "Input parameter '{0}' must be passed by in and have an unmanaged type");
+    Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
+      "Parameter '{0}' is not supported; use a component by ref or in, an OptionalRead or OptionalWrite of a component, a single Entity, an [Input] value, a [Resource], or a CommandBuffer");
+    Add(builder, DiagnosticIds.STRUCTURAL_CALL, "Structural change inside Execute",
+      "'{0}' needs exclusive access and fails while a runner holds access to the same World; do it after the run, recording entity changes in a CommandBuffer",
+      DiagnosticSeverity.Warning);
+    Add(builder, DiagnosticIds.LARGE_INPUT, "Input is large",
+      "Input parameter '{0}' is larger than 1,024 bytes and is copied on every run", DiagnosticSeverity.Warning);
+    Add(builder, DiagnosticIds.REDUNDANT_FILTER, "Filter repeats a column",
+      "[WithAll<{0}>] is redundant because '{0}' is already a column of Execute", DiagnosticSeverity.Info);
+    Add(builder, DiagnosticIds.INVALID_RESOURCE, "Resource parameter is not supported",
+      "Resource parameter '{0}' must be passed by in or ref, have an unmanaged type, and not be an [Input]");
+    Add(builder, DiagnosticIds.DUPLICATE_RESOURCE, "Resource used by more than one parameter",
+      "Parameter '{0}' repeats a resource type that another parameter of this system already uses");
+    Add(builder, DiagnosticIds.INVALID_COMMANDS, "Command buffer parameter is not supported",
+      "Command buffer parameter '{0}' must be passed by value, and Execute takes at most one");
+    Add(builder, DiagnosticIds.INVALID_OPTIONAL, "Optional component parameter is not supported",
+      "Optional parameter '{0}' must be passed by value; OptionalRead and OptionalWrite are references already");
+    Add(builder, DiagnosticIds.INVALID_CHANGE_FILTER, "Change filter is not supported",
+      "[WithChanged<{0}>] cannot select anything: '{0}' is a tag that cannot be disabled, which has nothing to change, or the system also excludes it with [WithNone]");
+    AddOrderRules(builder);
+    AddParallelRules(builder);
+    AddModuleRules(builder);
+    return builder.ToImmutable();
+  }
+
+  private static void AddModuleRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
+      "Module '{0}' must be a non-generic, top-level partial struct");
+    Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",
+      "'{0}' is an additional [Module]; an assembly declares at most one module", compilationEnd: true);
+    Add(builder, DiagnosticIds.REGISTERS_WITHOUT_MODULE, "Registers attribute outside a module",
+      "'{0}' uses [Registers<T>] but is not marked with [Module]");
+  }
+
+  // What can be told about [RunBefore] and [RunAfter] from one system alone.
+  private static void AddOrderRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    Add(builder, DiagnosticIds.SELF_ORDER, "System is ordered against itself",
+      "System '{0}' declares that it runs before or after itself");
+    Add(builder, DiagnosticIds.CONTRADICTORY_ORDER, "Order constraints contradict each other",
+      "This system declares that it runs both before and after '{0}'");
+    Add(builder, DiagnosticIds.DUPLICATE_ORDER, "Order constraint is repeated",
+      "This system already declares the same order constraint on '{0}'", DiagnosticSeverity.Info);
+    Add(builder, DiagnosticIds.ORDER_WITHOUT_EFFECT, "Order constraint has no effect",
+      "This order constraint never has an effect: {0}", DiagnosticSeverity.Warning);
+  }
+
+  // What several threads running the same system at once must not share, and a mark that marks nothing.
+  private static void AddParallelRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    Add(builder, DiagnosticIds.PARALLEL_WRITES_RESOURCE, "Parallel system writes a resource",
+      "Resource parameter '{0}' is passed by ref, but a parallel system runs on several threads at once and can only read a resource; pass it by in or remove [Parallel]");
+    Add(builder, DiagnosticIds.PARALLEL_SHARES_REFERENCE, "Parallel system shares a reference",
+      "'{0}' holds a reference, so every thread of this parallel system shares what it refers to, and the runtime does not protect it",
+      DiagnosticSeverity.Warning);
+    Add(builder, DiagnosticIds.PARALLEL_WITHOUT_EFFECT, "Parallel has no effect",
+      "[Parallel] has no effect: '{0}' is not marked with [System]", DiagnosticSeverity.Warning);
+  }
+
+  private static void Add(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder, string id, string title,
+    string message, DiagnosticSeverity severity = DiagnosticSeverity.Error, bool compilationEnd = false)
+    => builder.Add(id, new DiagnosticDescriptor(id, title, message, CATEGORY, severity, true,
+      helpLinkUri: HELP_LINK_BASE + id + ".md",
+      customTags: compilationEnd ? [WellKnownDiagnosticTags.CompilationEnd] : []));
+}
