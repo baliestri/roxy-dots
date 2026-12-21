@@ -7,6 +7,14 @@
     <IsPackable>false</IsPackable>
     <!-- Scriban is compiled into this assembly so the analyzer ships as a single file. -->
     <PackageScribanIncludeSource>true</PackageScribanIncludeSource>
+    <!-- Generate only the polyfills this assembly uses. By default Meziantou.Polyfill emits close to 1,900
+         source-generated files for netstandard2.0, and a cold InspectCode run spends hours on them. -->
+    <MeziantouPolyfill_IncludedPolyfills>
+      T:System.Runtime.CompilerServices.IsExternalInit;
+      T:System.Diagnostics.CodeAnalysis.;
+      T:System.Index;
+      T:System.Range
+    </MeziantouPolyfill_IncludedPolyfills>
   </PropertyGroup>
 
   <ItemGroup>
