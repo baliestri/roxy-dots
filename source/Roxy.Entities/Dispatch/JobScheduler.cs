@@ -343,9 +343,32 @@ internal sealed class JobScheduler {
       }
     }
     finally {
-      if (Interlocked.Decrement(ref node.ActiveWorkers) == 0) {
-        CompleteNodeExecution(node);
+      CompleteParallelParticipation(node);
+    }
+  }
+
+  // DequeueReadyLocked hands a parallel node out, and counts the thread in, under the gate. Leaving and finishing
+  // must happen under the same hold: otherwise a thread could join a node between its last participant leaving
+  // and its completion, and the node would complete, and go back to the free list, twice.
+  private void CompleteParallelParticipation(JobNode node) {
+    bool wakeWorkers;
+    bool pulseCompletion;
+    lock (_gate) {
+      if (--node.ActiveWorkers != 0) {
+        return;
       }
+
+      node.ReleasePayload();
+      node.State = node.Fault is null ? JobState.Completed : JobState.Faulted;
+      FinishNodeLocked(node, out wakeWorkers, out pulseCompletion);
+    }
+
+    if (pulseCompletion) {
+      PulseCompletion();
+    }
+
+    if (wakeWorkers) {
+      _wakeWorkers();
     }
   }
 
@@ -436,7 +459,7 @@ internal sealed class JobScheduler {
       }
 
       node.State = JobState.Running;
-      Interlocked.Increment(ref node.ActiveWorkers);
+      node.ActiveWorkers++;
       return node;
     }
 

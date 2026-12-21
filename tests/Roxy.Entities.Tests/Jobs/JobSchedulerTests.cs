@@ -109,6 +109,54 @@ public sealed class JobSchedulerTests {
       pool.ScheduleSingle(new FlagJob { Flags = new int[1], Index = 0 }, JobRunner.Single<FlagJob>(), 1, default));
   }
 
+  // A thread that joined a parallel job after its last participant left, and before the job completed, used to
+  // complete it a second time and free its node twice: two later jobs then shared a node and a Complete() waited
+  // forever. Many short parallel jobs on many workers hit that window within a few thousand rounds.
+  [Fact]
+  public void Parallel_jobs_racing_to_finish_complete_once() {
+    const int ROUNDS = 20_000;
+    // Not disposed when the driver stalls: Dispose waits for the jobs in flight, and would hang the run instead of
+    // failing this test.
+    var pool = new WorkerPool(Math.Max(3, Environment.ProcessorCount - 1));
+    var counts = new int[64];
+    var completed = new int[1];
+    var failure = new Exception?[1];
+
+    var driver = new Thread(state => DriveParallelRounds((WorkerPool)state!, ROUNDS, counts, completed, failure)) {
+      IsBackground = true
+    };
+
+    driver.Start(pool);
+
+    Assert.True(driver.Join(TimeSpan.FromSeconds(60)), $"Stalled after {Volatile.Read(ref completed[0])} rounds.");
+    pool.Dispose();
+    Assert.Null(failure[0]);
+    Assert.Equal(ROUNDS, completed[0]);
+  }
+
+  private static void DriveParallelRounds(WorkerPool pool, int rounds, int[] counts, int[] completed,
+    Exception?[] failure) {
+    try {
+      for (var round = 0; round < rounds; round++) {
+        var first = new CountJob { Counts = counts }.Schedule(pool, counts.Length, 1);
+        var second = new CountJob { Counts = counts }.Schedule(pool, counts.Length, 1, first);
+        var side = new CountJob { Counts = counts }.Schedule(pool, 8, 1);
+        JobHandle.CombineDependencies(second, side).Complete();
+        Volatile.Write(ref completed[0], round + 1);
+      }
+    }
+    catch (Exception exception) {
+      failure[0] = exception;
+    }
+  }
+
+  private struct CountJob : IJobParallelFor {
+    public int[] Counts;
+
+    public void Execute(int index)
+      => Interlocked.Increment(ref Counts[index]);
+  }
+
   private struct AppendJob : IJob {
     public Lock Gate;
     public List<int> Log;
