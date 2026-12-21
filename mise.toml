@@ -1,6 +1,13 @@
 [tools]
 dotnet = "lts"
 
+[vars]
+# Modified (staged or not) and untracked C# files since HEAD, as a ';' separated list for `dotnet jb --include`.
+changed_cs = """
+{% set tracked = exec(command='git diff --name-only --diff-filter=d HEAD -- "*.cs"') %}\
+{% set untracked = exec(command='git ls-files --others --exclude-standard -- "*.cs"') %}\
+{{ [tracked | trim, untracked | trim] | join(sep="\n") | trim | split(pat="\n") | join(sep=";") }}"""
+
 [tasks.restore]
 description = "Restore NuGet packages for the solution"
 run = "dotnet restore Roxy.slnx"
@@ -22,12 +29,16 @@ description = "Run all tests in Release"
 run = "dotnet test --solution Roxy.slnx -c Release -- --minimum-expected-tests 1"
 
 [tasks.inspectcode]
-description = "Run JetBrains InspectCode on the solution"
-run = "dotnet jb inspectcode Roxy.slnx --stdout --format=Text --no-build --properties:Configuration=Debug"
+description = "Run JetBrains InspectCode on modified and new C# files"
+run = """
+{% if vars.changed_cs %}dotnet jb inspectcode Roxy.slnx --include="{{ vars.changed_cs }}" --stdout --format=Text --no-build --properties:Configuration=Debug\
+{% else %}echo No modified or new C# files to inspect.{% endif %}"""
 
 [tasks.cleanupcode]
-description = "Run JetBrains CleanupCode (Full Cleanup) on the solution"
-run = "dotnet jb cleanupcode --profile=\"Built-in: Full Cleanup\" Roxy.slnx"
+description = "Run JetBrains CleanupCode (Full Cleanup) on modified and new C# files"
+run = """
+{% if vars.changed_cs %}dotnet jb cleanupcode --profile="Built-in: Full Cleanup" --include="{{ vars.changed_cs }}" Roxy.slnx\
+{% else %}echo No modified or new C# files to clean up.{% endif %}"""
 
 [tasks."aot:smoke"]
 description = "Run Roxy.Entities.AotSmoke under JIT (Release)"
