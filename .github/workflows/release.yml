@@ -27,6 +27,7 @@ jobs:
   preflight:
     name: Validate release target
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     outputs:
       version: ${{ steps.check.outputs.version }}
       target_ref: ${{ steps.check.outputs.target_ref }}
@@ -102,6 +103,7 @@ jobs:
       - preflight
       - validate
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
@@ -192,6 +194,7 @@ jobs:
       needs.validate.result == 'success' &&
       (github.event_name == 'push' || needs.prepare.result == 'success')
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     environment: nuget
     permissions:
       contents: write
