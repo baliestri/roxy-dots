@@ -105,8 +105,11 @@ Depending on what you touched, also run:
 
 ## Platforms
 
-Windows x64 and Linux x64 are supported, under the JIT and under NativeAOT. The `Storage` workflow runs build,
-tests, the JIT smoke, quick benchmarks, and NativeAOT publish and execution on both.
+Windows (`win-x64`, `win-arm64`), Linux (`linux-x64`, `linux-arm64`), macOS (`osx-arm64`), and WebAssembly
+(`browser-wasm`) are supported, under the JIT and under NativeAOT. The CI workflow (`ci.yml`) runs
+path-filtered format and ReSharper inspection checks, solution builds and tests, JIT smoke, quick benchmarks,
+NativeAOT publish and execution, WebAssembly Node.js smokes, and NuGet package/vulnerability checks, with
+`release.yml` handling automated Git Flow versioning and NuGet.org publishing.
 
 A change that can behave differently per platform should be run on both before it is merged. Cross-publishing
 from Windows is not a substitute for running on Linux; WSL2 is. Clone the repository inside the Linux file
