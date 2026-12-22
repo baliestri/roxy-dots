@@ -22,13 +22,15 @@ public static class JobParallelForExtensions {
     }
 
     ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchCount);
-    if (workers is null ||
-        workers.Workers == 0) {
-      dependsOn.Complete();
-      for (var index = 0; index < count; index++) job.Execute(index);
-      return default;
+    if (workers is { Workers: > 0 } &&
+        workers.TryScheduleParallel(in job, JobRunner.ParallelFor<TJob>(), count, batchCount, dependsOn,
+          out var handle)) {
+      return handle;
     }
 
-    return workers.ScheduleParallel(in job, JobRunner.ParallelFor<TJob>(), count, batchCount, dependsOn);
+    // No workers, or a disposed pool: the job runs on the calling thread, as other work asked of such a pool does.
+    dependsOn.Complete();
+    for (var index = 0; index < count; index++) job.Execute(index);
+    return default;
   }
 }

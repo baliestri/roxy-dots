@@ -27,12 +27,20 @@ internal sealed class JobScheduler {
   }
 
   internal JobHandle ScheduleSingle<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count,
-    JobHandle dependsOn) where TJob : struct
-    => ScheduleCore(pool, in job, runner, count, 1, false, dependsOn);
+    JobHandle dependsOn) where TJob : struct {
+    ObjectDisposedException.ThrowIf(!TryScheduleCore(pool, in job, runner, count, 1, false, dependsOn, out var handle),
+      pool);
+    return handle;
+  }
 
-  internal JobHandle ScheduleParallel<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count,
-    int batchCount, JobHandle dependsOn) where TJob : struct
-    => ScheduleCore(pool, in job, runner, count, batchCount, true, dependsOn);
+  // Returns false, having scheduled nothing, once the pool is disposed, so that a caller can run the job itself.
+  internal bool TryScheduleSingle<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count,
+    JobHandle dependsOn, out JobHandle handle) where TJob : struct
+    => TryScheduleCore(pool, in job, runner, count, 1, false, dependsOn, out handle);
+
+  internal bool TryScheduleParallel<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count,
+    int batchCount, JobHandle dependsOn, out JobHandle handle) where TJob : struct
+    => TryScheduleCore(pool, in job, runner, count, batchCount, true, dependsOn, out handle);
 
   internal JobHandle CombineDependencies(WorkerPool pool, ReadOnlySpan<JobHandle> jobs) {
     var uniqueParents = jobs.Length <= 8
@@ -226,8 +234,8 @@ internal sealed class JobScheduler {
     return new JobHandle(pool, node.Slot, node.Version);
   }
 
-  private JobHandle ScheduleCore<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count, int batchCount,
-    bool isParallel, JobHandle dependsOn) where TJob : struct {
+  private bool TryScheduleCore<TJob>(WorkerPool pool, in TJob job, IJobRunner runner, int count, int batchCount,
+    bool isParallel, JobHandle dependsOn, out JobHandle handle) where TJob : struct {
     if (dependsOn.Pool is not null &&
         !ReferenceEquals(dependsOn.Pool, pool)) {
       dependsOn.Complete();
@@ -237,19 +245,23 @@ internal sealed class JobScheduler {
     var typeIndex = JobTypeSlot<TJob>.Index;
     JobPayloadStorage<TJob> storage;
     lock (_gate) {
-      ObjectDisposedException.ThrowIf(_disposed, pool);
+      if (_disposed) {
+        handle = default;
+        return false;
+      }
+
       storage = GetOrCreateStorageLocked<TJob>(typeIndex);
     }
 
     var payloadSlot = storage.Rent(in job);
     bool shouldWake;
     bool pulseCompletion;
-    JobHandle handle;
 
     lock (_gate) {
       if (_disposed) {
         storage.Release(payloadSlot);
-        throw new ObjectDisposedException(nameof(WorkerPool));
+        handle = default;
+        return false;
       }
 
       var node = RentNodeLocked();
@@ -266,7 +278,7 @@ internal sealed class JobScheduler {
       _wakeWorkers();
     }
 
-    return handle;
+    return true;
   }
 
   private JobHandle AttachOrEnqueueNodeLocked(WorkerPool pool, JobNode node, JobHandle dependsOn, out bool shouldWake,

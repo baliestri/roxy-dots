@@ -54,6 +54,30 @@ public sealed class JobExtensionsTests {
   }
 
   [Fact]
+  public void Schedule_on_a_disposed_pool_runs_every_job_kind_inline_after_dependency() {
+    var pool = new WorkerPool(2);
+    var single = new int[1];
+    var parent = new SetJob { Output = single, Value = 5 }.Schedule(pool);
+    pool.Dispose();
+
+    var sequential = new int[3];
+    var parallel = new int[7];
+    var batched = new int[7];
+    JobHandle[] handles = [
+      new SetJob { Output = single, Value = single[0] + 1 }.Schedule(pool, parent),
+      new WriteIndexJob { Values = sequential }.Schedule(pool, sequential.Length, parent),
+      new WriteParallelIndexJob { Values = parallel }.Schedule(pool, parallel.Length, 2, parent),
+      new WriteBatchJob { Values = batched }.Schedule(pool, batched.Length, 2, parent)
+    ];
+
+    Assert.All(handles, handle => Assert.Equal(default, handle));
+    Assert.Equal(6, single[0]);
+    Assert.Equal([0, 1, 2], sequential);
+    Assert.Equal([0, 1, 2, 3, 4, 5, 6], parallel);
+    Assert.Equal([0, 1, 2, 3, 4, 5, 6], batched);
+  }
+
+  [Fact]
   public void Zero_count_returns_dependency_and_invalid_counts_throw() {
     using var pool = new WorkerPool(2);
     var output = new int[1];

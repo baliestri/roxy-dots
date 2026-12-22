@@ -14,13 +14,14 @@ public static class JobExtensions {
   /// <summary>Schedules <paramref name="job" /> to execute after <paramref name="dependsOn" /> completes.</summary>
   public static JobHandle Schedule<TJob>(this TJob job, WorkerPool? workers, JobHandle dependsOn = default)
     where TJob : struct, IJob {
-    if (workers is null ||
-        workers.Workers == 0) {
-      dependsOn.Complete();
-      job.Execute();
-      return default;
+    if (workers is { Workers: > 0 } &&
+        workers.TryScheduleSingle(in job, JobRunner.Single<TJob>(), 1, dependsOn, out var handle)) {
+      return handle;
     }
 
-    return workers.ScheduleSingle(in job, JobRunner.Single<TJob>(), 1, dependsOn);
+    // No workers, or a disposed pool: the job runs on the calling thread, as other work asked of such a pool does.
+    dependsOn.Complete();
+    job.Execute();
+    return default;
   }
 }
