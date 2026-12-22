@@ -1,0 +1,23 @@
+<Project>
+  <PropertyGroup>
+    <GodotVersion Condition="'$(GodotVersion)' == ''">4.8.0</GodotVersion>
+  </PropertyGroup>
+  <Import Project="Sdk.props" Sdk="Godot.NET.Sdk" Version="$(GodotVersion)" />
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="$([MSBuild]::VersionLessThan('$(GodotVersion)', '4.8.0'))">net8.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../source/Roxy.Entities.Godot/Roxy.Entities.Godot.csproj" />
+    <ProjectReference Include="../../source/Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Godot.NET.Sdk" Version="$(GodotVersion)" />
+</Project>

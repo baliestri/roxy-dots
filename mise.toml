@@ -106,6 +106,10 @@ run = [
   "node artifacts/wasm/browser-wasm-aot/wwwroot/main.mjs",
 ]
 
+[tasks."godot:smoke"]
+description = "Run Roxy.Entities.Godot.Smoke in headless Godot 4.4 and 4.8 (Linux x64)"
+run = "./tests/Roxy.Entities.Godot.Smoke/run.sh"
+
 [tasks.benchmark]
 description = "Run Roxy.Entities.Benchmarks in Release (--quick)"
 run = "dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj -c Release -- --quick"

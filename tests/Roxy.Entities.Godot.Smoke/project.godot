@@ -1,0 +1,11 @@
+config_version=5
+
+[application]
+
+config/name="Roxy.Entities.Godot.Smoke"
+run/main_scene="res://Smoke.tscn"
+config/features=PackedStringArray("4.4", "C#")
+
+[dotnet]
+
+project/assembly_name="Roxy.Entities.Godot.Smoke"
