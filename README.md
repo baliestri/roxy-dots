@@ -120,6 +120,15 @@ dotnet add package Roxy.Entities
 The package carries the source generator, analyzers, and code fixes, so no other reference is needed.
 [Getting started](wiki/Getting-Started.md) walks through a first program.
 
+### Godot
+
+[`Roxy.Entities.Godot`](https://www.nuget.org/packages/Roxy.Entities.Godot) draws crowds of entities through one
+`MultiMesh`, in Godot 4.4 or later. See the [Godot guide](wiki/Godot.md):
+
+```shell
+dotnet add package Roxy.Entities.Godot
+```
+
 ### Building from source
 
 Running the tests also needs the .NET 8 runtime, because the runtime tests cover both targets.

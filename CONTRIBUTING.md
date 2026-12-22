@@ -15,10 +15,13 @@ behaves, see the [wiki](wiki/Home.md).
 ```text
 source/
   Roxy.Entities                 runtime: storage, queries, command buffers, declaration contracts
+  Roxy.Entities.Godot           Godot integration, packed separately: draws crowds through MultiMesh
   Roxy.Entities.CodeAnalysis    source generator and analyzers (netstandard2.0)
   Roxy.Entities.CodeAnalysis.CodeFixes   automatic fixes for the diagnostics (netstandard2.0)
 tests/
   Roxy.Entities.Tests           runtime tests
+  Roxy.Entities.Godot.Tests     Godot package tests that need no engine
+  Roxy.Entities.Godot.Smoke     Godot project run by real engines; outside the solution
   Roxy.Entities.CodeAnalysis.Tests   generator, analyzer, code fix, and diagnostic catalog tests
   Roxy.Entities.AotSmoke        standalone consumer, run under the JIT and published with NativeAOT
 benchmarks/
@@ -77,6 +80,7 @@ Depending on what you touched, also run:
 | --- | --- |
 | Runtime, generator, or the smoke itself | `mise run aot:smoke`, then `mise run aot:publish:linux` or `mise run aot:publish:win` |
 | A hot path, or the benchmarks | `mise run benchmark` (or `mise run benchmark:full` for the full mode) |
+| `Roxy.Entities.Godot`, or its smoke | `mise run godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once) |
 | Project files or packaging | `mise run pack` |
 
 `aot:publish:*` changes lock files for the target runtime; run `mise run restore` afterwards to restore them.
@@ -108,8 +112,8 @@ Depending on what you touched, also run:
 Windows (`win-x64`, `win-arm64`), Linux (`linux-x64`, `linux-arm64`), macOS (`osx-arm64`), and WebAssembly
 (`browser-wasm`) are supported, under the JIT and under NativeAOT. The CI workflow (`ci.yml`) runs
 path-filtered format and ReSharper inspection checks, solution builds and tests, JIT smoke, quick benchmarks,
-NativeAOT publish and execution, WebAssembly Node.js smokes, and NuGet package/vulnerability checks, with
-`release.yml` handling automated Git Flow versioning and NuGet.org publishing.
+NativeAOT publish and execution, WebAssembly Node.js smokes, Godot smokes, and NuGet package/vulnerability
+checks, with `release.yml` handling automated Git Flow versioning and NuGet.org publishing.
 
 CI runs on pull requests, not again after the merge. A pull request run tests the merge with the target branch as
 it was when the run started, so if `develop` has advanced since then, merge it into your branch and wait for the
