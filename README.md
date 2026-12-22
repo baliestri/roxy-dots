@@ -9,6 +9,10 @@ can sit inside any .NET game framework or engine, or inside something that is no
 
 It is not affiliated with Unity.
 
+> [!IMPORTANT]
+> Roxy DOTS is not meant to replace Unity DOTS in a Unity project. If you are using Unity, use Unity DOTS, which is
+> built for and integrated with that engine. Roxy is for .NET applications, frameworks, and engines outside Unity.
+
 ## What it is today
 
 An ECS foundation, usable end to end:

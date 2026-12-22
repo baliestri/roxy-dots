@@ -9,6 +9,10 @@ inside any .NET game framework or engine, or inside something that is not a game
 
 It is not affiliated with Unity.
 
+> **Using Unity?** Roxy DOTS is not meant to replace Unity DOTS in a Unity project. If you are using Unity, use
+> Unity DOTS, which is built for and integrated with that engine. Roxy is for .NET applications, frameworks, and
+> engines outside Unity.
+
 ## Install
 
 ```shell
