@@ -10,10 +10,12 @@ using static Roxy.Entities.AotSmoke.SmokeComponents;
 namespace Roxy.Entities.AotSmoke;
 
 internal static class SerializationSmoke {
+  // The name a module gives the component: its type name, arguments included.
+  private const string PARENT_NAME = "Roxy.Entities.AotSmoke.SmokeComponents.Value<Roxy.Entities.Entity>";
+
   internal static void Run() {
     var runtime = new RuntimeBuilder()
       .AddModule<SmokeModule>()
-      .RegisterComponent<Value<Entity>>("Value<Entity>")
       .RegisterResource<TickResource>("TickResource")
       .Build();
 
@@ -28,22 +30,32 @@ internal static class SerializationSmoke {
 
     source.Add(follower, new Position(new Vector3(30, 40, 0)));
     source.Add(follower, new Value<Entity>(leader));
+    source.Add(follower, new Squad(leader));
     source.Add(follower, new Shield(5));
     using (var write = source.Write()) {
       write.SetEnabled<Shield>(follower, false);
     }
 
     source.SetResource(new TickResource { Value = 42 });
+    source.SetResource(new Squad(leader));
 
     var buffer = new ArrayBufferWriter<byte>(1024);
     WorldSnapshot.Write(source, buffer);
 
     using var target = runtime.CreateWorld();
-    WorldSnapshot.Read(target, buffer.WrittenSpan, new SnapshotOptions {
-      EntityRemapper = new ParentRemapper()
-    });
-
+    WorldSnapshot.Read(target, buffer.WrittenSpan);
     Verify(source, target, follower);
+
+    // A remapper written by hand does the same for the component it knows when nothing else maps it.
+    using var remapped = runtime.CreateWorld();
+    WorldSnapshot.Read(remapped, buffer.WrittenSpan, new SnapshotOptions {
+      EntityRemapper = new ParentRemapper(),
+      MapEntityReferences = false
+    });
+    using var read = remapped.Read();
+    if (!remapped.Exists(read.Get<Value<Entity>>(Rebind(follower, remapped.Id)).Data)) {
+      throw new InvalidOperationException("WorldSnapshot remapper check failed.");
+    }
   }
 
   private static void Verify(World source, World target, Entity sourceFollower) {
@@ -58,7 +70,9 @@ internal static class SerializationSmoke {
       if (!target.Exists(parent) ||
           (int)read.Get<Position>(parent).Value.X != 10 ||
           read.IsEnabled<Shield>(follower) ||
-          read.Resource<TickResource>().Value != 42) {
+          read.Resource<TickResource>().Value != 42 ||
+          !read.Get<Squad>(follower).AllAre(parent) ||
+          !read.Resource<Squad>().AllAre(parent)) {
         throw new InvalidOperationException("WorldSnapshot restored payload check failed.");
       }
     }
@@ -84,7 +98,7 @@ internal static class SerializationSmoke {
   private sealed class ParentRemapper : IEntityRemapper {
     public void RemapComponent(string displayName, Span<byte> rawData, int count, int stride, ulong sourceWorldId,
       ulong targetWorldId) {
-      if (!string.Equals(displayName, "Value<Entity>", StringComparison.Ordinal)) {
+      if (!string.Equals(displayName, PARENT_NAME, StringComparison.Ordinal)) {
         return;
       }
 
