@@ -10,7 +10,7 @@ partial struct {{ name }} : global::Roxy.Entities.IModule
   {
     global::System.ArgumentNullException.ThrowIfNull(builder);
 {{~ for item in registrations ~}}
-    builder.{{ item.method }}<{{ item.type }}>("{{ item.display_name }}");
+    builder.{{ item.method }}<{{ item.type }}>("{{ item.display_name }}"{{ if item.layout_hash != "" }}, {{ item.layout_hash }}{{ end }});
 {{~ end ~}}
   }
 }
