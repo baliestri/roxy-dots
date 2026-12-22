@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Globalization;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -66,6 +67,11 @@ public sealed class RoxyGenerator : IIncrementalGenerator {
         entry.SetValue("method", item.IsTag ? "RegisterTag" : "RegisterComponent", true);
         entry.SetValue("type", item.TypeName, true);
         entry.SetValue("display_name", item.DisplayName, true);
+        entry.SetValue("layout_hash",
+          item.LayoutHash == 0
+            ? string.Empty
+            : "0x" + item.LayoutHash.ToString("X16", CultureInfo.InvariantCulture) + "UL",
+          true);
         items.Add(entry);
       }
 

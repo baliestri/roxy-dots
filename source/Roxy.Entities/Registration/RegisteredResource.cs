@@ -24,8 +24,13 @@ internal readonly unsafe struct RegisteredResource {
 
   internal int StorageSize { get; }
 
-  internal static RegisteredResource Create<T>(string displayName) where T : unmanaged
-    => new(displayName, Unsafe.SizeOf<T>(), &ContainsImpl<T>, &TryCopyImpl<T>, &WriteImpl<T>);
+  /// <summary>The hash of the type's fields given at registration, or zero when none was given.</summary>
+  internal ulong LayoutHash { get; private init; }
+
+  internal static RegisteredResource Create<T>(string displayName, ulong layoutHash) where T : unmanaged
+    => new(displayName, Unsafe.SizeOf<T>(), &ContainsImpl<T>, &TryCopyImpl<T>, &WriteImpl<T>) {
+      LayoutHash = layoutHash
+    };
 
   internal bool ExistsIn(ResourceStore store)
     => _contains(store);

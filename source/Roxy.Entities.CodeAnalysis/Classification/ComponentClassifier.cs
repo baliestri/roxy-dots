@@ -56,7 +56,7 @@ internal static class ComponentClassifier {
 
     var typeName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
     return new ComponentClassification(
-      new ComponentModel(typeName, typeName.Replace("global::", string.Empty), isTag),
+      new ComponentModel(typeName, typeName.Replace("global::", string.Empty), isTag, isTag ? 0 : LayoutHash.Of(type)),
       ImmutableArray<Violation>.Empty, false);
   }
 
