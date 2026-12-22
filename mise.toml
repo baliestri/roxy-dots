@@ -119,8 +119,11 @@ description = "Run Roxy.Entities.Benchmarks in Release (full mode)"
 run = "dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj -c Release"
 
 [tasks.pack]
-description = "Pack Roxy.Entities (Release) into artifacts/packages"
-run = "dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages"
+description = "Pack Roxy.Entities and Roxy.Entities.Godot (Release) into artifacts/packages"
+run = [
+  "dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages",
+  "dotnet pack source/Roxy.Entities.Godot/Roxy.Entities.Godot.csproj -c Release -o artifacts/packages",
+]
 
 [tasks.validate]
 description = "Run inspectcode, cleanupcode, builds, and tests"

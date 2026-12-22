@@ -215,16 +215,15 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Restore package project
-        run: dotnet restore source/Roxy.Entities/Roxy.Entities.csproj --locked-mode
+      - name: Restore package projects
+        # Roxy.Entities.Godot references every other packed project.
+        run: dotnet restore source/Roxy.Entities.Godot/Roxy.Entities.Godot.csproj --locked-mode
 
-      - name: Pack NuGet package from Git tag metadata
-        id: pack
+      - name: Pack NuGet packages from Git tag metadata
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           set -euo pipefail
-          expected_pkg_version="${VERSION#v}"
           git_describe=$(git describe --tags --long --match "v*" --always)
           case "$git_describe" in
             "${VERSION}-0-g"*) ;;
@@ -234,63 +233,13 @@ jobs:
               ;;
           esac
 
-          rm -rf artifacts/packages
-          dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release --no-restore -o artifacts/packages
+          ./.github/scripts/pack-and-verify.sh "${VERSION#v}"
 
-          props_json=$(dotnet msbuild source/Roxy.Entities/Roxy.Entities.csproj -t:GetVersionFromGit -getProperty:PackageId,PackageVersion,TargetFrameworks)
-          package_id=$(printf '%s' "$props_json" | jq -r '.Properties.PackageId')
-          resolved_version=$(printf '%s' "$props_json" | jq -r '.Properties.PackageVersion')
-          target_frameworks=$(printf '%s' "$props_json" | jq -r '.Properties.TargetFrameworks')
-
-          if [ "$resolved_version" != "$expected_pkg_version" ]; then
-            echo "::error::Directory.Build.targets resolved PackageVersion='${resolved_version}', expected '${expected_pkg_version}'."
-            exit 1
-          fi
-
-          nupkg="artifacts/packages/${package_id}.${expected_pkg_version}.nupkg"
-          if [ ! -f "$nupkg" ]; then
-            echo "::error::Expected NuGet package '${nupkg}' was not found."
-            ls -la artifacts/packages >&2 || true
-            exit 1
-          fi
-
-          nuspec_version=$(unzip -p "$nupkg" "${package_id}.nuspec" | sed -n 's:.*<version>\(.*\)</version>.*:\1:p' | head -n 1 | tr -d '\r ')
-          if [ "$nuspec_version" != "$expected_pkg_version" ]; then
-            echo "::error::Embedded .nuspec version '${nuspec_version}' does not match '${expected_pkg_version}'."
-            exit 1
-          fi
-
-          entries=$(unzip -Z1 "$nupkg")
-          IFS=';' read -ra frameworks <<< "$target_frameworks"
-          if [ "${#frameworks[@]}" -eq 0 ]; then
-            echo "::error::No target framework was resolved for '${package_id}'."
-            exit 1
-          fi
-          for framework in "${frameworks[@]}"; do
-            if ! printf '%s\n' "$entries" | grep -Fxq "lib/${framework}/${package_id}.dll"; then
-              echo "::error::Package '${nupkg}' has no assembly for '${framework}'."
-              printf '%s\n' "$entries" >&2
-              exit 1
-            fi
-          done
-          for required_entry in \
-            "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.dll" \
-            "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.CodeFixes.dll" \
-            "README.md" \
-            "LICENSE.md"; do
-            if ! printf '%s\n' "$entries" | grep -Fxq "$required_entry"; then
-              echo "::error::Package '${nupkg}' is missing required entry '${required_entry}'."
-              exit 1
-            fi
-          done
-
-          echo "nupkg=${nupkg}" >> "$GITHUB_OUTPUT"
-
-      - name: Upload NuGet package artifact
+      - name: Upload NuGet package artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nuget-package-${{ needs.preflight.outputs.version }}
-          path: ${{ steps.pack.outputs.nupkg }}
+          name: nuget-packages-${{ needs.preflight.outputs.version }}
+          path: artifacts/packages/*.nupkg
           if-no-files-found: error
 
       - name: Validate NuGet OIDC configuration
@@ -311,23 +260,25 @@ jobs:
         with:
           user: ${{ vars.NUGET_USER }}
 
-      - name: Push package to NuGet.org (OIDC)
+      - name: Push packages to NuGet.org (OIDC)
         if: ${{ !(inputs.use_api_key_fallback == true || vars.NUGET_AUTH_MODE == 'api-key') }}
         env:
           NUGET_TOKEN: ${{ steps.nuget_oidc.outputs.NUGET_API_KEY }}
-          NUPKG_PATH: ${{ steps.pack.outputs.nupkg }}
+          VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           set -euo pipefail
-          dotnet nuget push "$NUPKG_PATH" \
-            --api-key "$NUGET_TOKEN" \
-            --source https://api.nuget.org/v3/index.json \
-            --skip-duplicate
+          for package_id in Roxy.Entities Roxy.Entities.Godot; do
+            dotnet nuget push "artifacts/packages/${package_id}.${VERSION#v}.nupkg" \
+              --api-key "$NUGET_TOKEN" \
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
+          done
 
-      - name: Push package to NuGet.org (explicit API Key fallback)
+      - name: Push packages to NuGet.org (explicit API Key fallback)
         if: ${{ inputs.use_api_key_fallback == true || vars.NUGET_AUTH_MODE == 'api-key' }}
         env:
           NUGET_FALLBACK_KEY: ${{ secrets.NUGET_API_KEY }}
-          NUPKG_PATH: ${{ steps.pack.outputs.nupkg }}
+          VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           set -euo pipefail
           echo "::warning::Publishing with explicit API Key fallback. Disable 'use_api_key_fallback' / unset 'NUGET_AUTH_MODE' once NuGet.org OIDC Trusted Publishing is active."
@@ -335,10 +286,12 @@ jobs:
             echo "::error::Secret 'NUGET_API_KEY' is empty while explicit API Key fallback mode is enabled."
             exit 1
           fi
-          dotnet nuget push "$NUPKG_PATH" \
-            --api-key "$NUGET_FALLBACK_KEY" \
-            --source https://api.nuget.org/v3/index.json \
-            --skip-duplicate
+          for package_id in Roxy.Entities Roxy.Entities.Godot; do
+            dotnet nuget push "artifacts/packages/${package_id}.${VERSION#v}.nupkg" \
+              --api-key "$NUGET_FALLBACK_KEY" \
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
+          done
 
       - name: Install typos
         run: |
@@ -363,15 +316,14 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.preflight.outputs.version }}
-          NUPKG_PATH: ${{ steps.pack.outputs.nupkg }}
         run: |
           set -euo pipefail
           notes_file="$RUNNER_TEMP/RELEASE_NOTES.md"
           if gh release view "$VERSION" >/dev/null 2>&1; then
             gh release edit "$VERSION" --title "$VERSION" --notes-file "$notes_file"
-            gh release upload "$VERSION" "$NUPKG_PATH" --clobber
+            gh release upload "$VERSION" artifacts/packages/*.nupkg --clobber
           else
-            gh release create "$VERSION" "$NUPKG_PATH" \
+            gh release create "$VERSION" artifacts/packages/*.nupkg \
               --title "$VERSION" \
               --notes-file "$notes_file" \
               --verify-tag

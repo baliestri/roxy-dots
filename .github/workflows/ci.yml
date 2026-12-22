@@ -87,6 +87,7 @@ jobs:
               - 'CHANGELOG.md'
             workflows:
               - '.github/workflows/ci.yml'
+              - '.github/scripts/**'
 
   code-quality:
     name: Formatting & ReSharper inspection
@@ -337,47 +338,7 @@ jobs:
           fi
 
       - name: Pack and verify NuGet package layout
-        run: |
-          set -euo pipefail
-          rm -rf artifacts/packages
-          dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages
-
-          props_json=$(dotnet msbuild source/Roxy.Entities/Roxy.Entities.csproj -t:GetVersionFromGit -getProperty:PackageId,PackageVersion,TargetFrameworks)
-          package_id=$(printf '%s' "$props_json" | jq -r '.Properties.PackageId')
-          expected_version=$(printf '%s' "$props_json" | jq -r '.Properties.PackageVersion')
-          target_frameworks=$(printf '%s' "$props_json" | jq -r '.Properties.TargetFrameworks')
-
-          nupkg="artifacts/packages/${package_id}.${expected_version}.nupkg"
-          if [ ! -f "$nupkg" ]; then
-            echo "::error::Expected package '${nupkg}' was not produced."
-            ls -la artifacts/packages >&2 || true
-            exit 1
-          fi
-
-          entries=$(unzip -Z1 "$nupkg")
-          IFS=';' read -ra frameworks <<< "$target_frameworks"
-          if [ "${#frameworks[@]}" -eq 0 ]; then
-            echo "::error::No target framework was resolved for '${package_id}'."
-            exit 1
-          fi
-          for framework in "${frameworks[@]}"; do
-            if ! printf '%s\n' "$entries" | grep -Fxq "lib/${framework}/${package_id}.dll"; then
-              echo "::error::Package '${nupkg}' has no assembly for '${framework}'."
-              printf '%s\n' "$entries" >&2
-              exit 1
-            fi
-          done
-          for required_entry in \
-            "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.dll" \
-            "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.CodeFixes.dll" \
-            "README.md" \
-            "LICENSE.md"; do
-            if ! printf '%s\n' "$entries" | grep -Fxq "$required_entry"; then
-              echo "::error::Package '${nupkg}' is missing required entry '${required_entry}'."
-              printf '%s\n' "$entries" >&2
-              exit 1
-            fi
-          done
+        run: ./.github/scripts/pack-and-verify.sh
 
   docs-changelog:
     name: Changelog configuration & typos check
