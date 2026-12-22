@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Roxy.Entities.Queries;
 using Roxy.Entities.Registration;
@@ -17,7 +18,14 @@ internal sealed class AccessCoordinator {
   private readonly ulong _firstGeneration;
 
   // Taken only inside a batch. Outside one every call comes from the single thread that owns the World.
-  private readonly Lock _gate = new();
+  // A plain monitor, not a Lock: the first time a Lock blocks a thread it allocates its wait event, on whichever
+  // thread blocked, so contention could break the allocation contract at any moment. A monitor allocates nothing.
+  [SuppressMessage("Performance", "MA0158:Use System.Threading.Lock",
+    Justification = "A Lock allocates its wait event the first time it blocks a thread; a monitor never allocates.")]
+  [SuppressMessage("ReSharper", "ChangeFieldTypeToSystemThreadingLock",
+    Justification = "A Lock allocates its wait event the first time it blocks a thread; a monitor never allocates.")]
+  private readonly object _gate = new();
+
   private int _activeCount;
   private int _batch;
   private int _batchSerial;
