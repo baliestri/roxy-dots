@@ -11,14 +11,17 @@ internal readonly unsafe struct RegisteredResource {
   private readonly delegate*<ResourceStore, byte*, int, bool> _tryCopy;
   private readonly delegate*<ResourceStore, byte*, int, void> _write;
 
-  private RegisteredResource(string displayName, int storageSize, delegate*<ResourceStore, bool> contains,
+  private RegisteredResource(Type type, string displayName, int storageSize, delegate*<ResourceStore, bool> contains,
     delegate*<ResourceStore, byte*, int, bool> tryCopy, delegate*<ResourceStore, byte*, int, void> write) {
+    Type = type;
     DisplayName = displayName;
     StorageSize = storageSize;
     _contains = contains;
     _tryCopy = tryCopy;
     _write = write;
   }
+
+  internal Type Type { get; }
 
   internal string DisplayName { get; }
 
@@ -27,8 +30,11 @@ internal readonly unsafe struct RegisteredResource {
   /// <summary>The hash of the type's fields given at registration, or zero when none was given.</summary>
   internal ulong LayoutHash { get; private init; }
 
+  /// <summary>What maps the handles inside the value on restore, or null when nothing was registered for the type.</summary>
+  internal EntityReferenceMapping? References { get; init; }
+
   internal static RegisteredResource Create<T>(string displayName, ulong layoutHash) where T : unmanaged
-    => new(displayName, Unsafe.SizeOf<T>(), &ContainsImpl<T>, &TryCopyImpl<T>, &WriteImpl<T>) {
+    => new(typeof(T), displayName, Unsafe.SizeOf<T>(), &ContainsImpl<T>, &TryCopyImpl<T>, &WriteImpl<T>) {
       LayoutHash = layoutHash
     };
 

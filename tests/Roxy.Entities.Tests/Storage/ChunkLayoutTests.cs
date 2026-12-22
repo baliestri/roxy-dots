@@ -189,7 +189,7 @@ public sealed class ChunkLayoutTests {
   [InlineData(1, -1, false)]
   [InlineData(1, 4, true)]
   public void Invalid_internal_metadata_is_rejected(int id, int size, bool tag) {
-    var component = new RegisteredComponent(new ComponentTypeId(id), size, tag, "Invalid");
+    var component = new RegisteredComponent(typeof(int), new ComponentTypeId(id), size, tag, "Invalid");
 
     Assert.Throws<ArgumentException>(() => ChunkLayout.Create([component]));
   }
@@ -198,8 +198,8 @@ public sealed class ChunkLayoutTests {
   [InlineData(1)]
   [InlineData(2)]
   public void Duplicate_or_descending_ids_are_rejected(int firstId) {
-    var first = new RegisteredComponent(new ComponentTypeId(firstId), 4, false, "First");
-    var second = new RegisteredComponent(new ComponentTypeId(1), 0, true, "Tag");
+    var first = new RegisteredComponent(typeof(int), new ComponentTypeId(firstId), 4, false, "First");
+    var second = new RegisteredComponent(typeof(int), new ComponentTypeId(1), 0, true, "Tag");
 
     Assert.Throws<ArgumentException>(() => ChunkLayout.Create([first, second]));
   }

@@ -34,7 +34,7 @@ public sealed partial class World {
     var token = _access.Acquire(AccessKind.Structural);
     try {
       EnsureEmptyForSnapshot(includeResources);
-      ReadSnapshotCore(source, includeResources, options?.EntityRemapper);
+      ReadSnapshotCore(source, includeResources, options);
     }
     finally {
       _access.Release(token);
@@ -231,16 +231,17 @@ public sealed partial class World {
     }
   }
 
-  private void ReadSnapshotCore(ReadOnlySpan<byte> source, bool includeResources, IEntityRemapper? remapper) {
+  private void ReadSnapshotCore(ReadOnlySpan<byte> source, bool includeResources, SnapshotOptions? options) {
     var reader = new SnapshotReader(source);
     var header = ReadSnapshotHeader(ref reader);
+    var references = new SnapshotReferences(options, header.SourceWorldId, Id);
     var hasLayout = header.Version != SNAPSHOT_VERSION_WITHOUT_LAYOUT;
     var components = ReadComponentTable(ref reader, header.ComponentCount, hasLayout);
     ReadEntityTable(ref reader, header.EntitySlotCount, header.FreeHead);
-    ReadArchetypeBlocks(ref reader, header.ArchetypeCount, components, header.SourceWorldId, remapper);
+    ReadArchetypeBlocks(ref reader, header.ArchetypeCount, components, in references);
     _entities.ValidateRestoredTable();
     ReadResourcesSection(ref reader, header.ResourceCount,
-      includeResources && (header.Flags & FLAG_INCLUDE_RESOURCES) != 0, hasLayout, header.SourceWorldId, remapper);
+      includeResources && (header.Flags & FLAG_INCLUDE_RESOURCES) != 0, hasLayout, in references);
 
     if (reader.Remaining != 0) {
       throw new InvalidDataException("Unexpected trailing bytes in snapshot.");
@@ -324,7 +325,7 @@ public sealed partial class World {
   }
 
   private void ReadArchetypeBlocks(ref SnapshotReader reader, int archetypeCount,
-    RegisteredComponent[] resolvedComponents, ulong sourceWorldId, IEntityRemapper? remapper) {
+    RegisteredComponent[] resolvedComponents, in SnapshotReferences references) {
     for (var archIndex = 0; archIndex < archetypeCount; archIndex++) {
       var sigCount = reader.ReadInt32();
       if (sigCount < 0 ||
@@ -351,12 +352,12 @@ public sealed partial class World {
       }
 
       for (var chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++)
-        ReadChunkBlock(ref reader, archetype, snapshotIndices, resolvedComponents, sourceWorldId, remapper);
+        ReadChunkBlock(ref reader, archetype, snapshotIndices, resolvedComponents, in references);
     }
   }
 
   private void ReadChunkBlock(ref SnapshotReader reader, Archetype archetype, int[] snapshotIndices,
-    RegisteredComponent[] resolvedComponents, ulong sourceWorldId, IEntityRemapper? remapper) {
+    RegisteredComponent[] resolvedComponents, in SnapshotReferences references) {
     var rowCount = reader.ReadInt32();
     var layout = archetype.Layout;
     if (rowCount <= 0 ||
@@ -374,16 +375,16 @@ public sealed partial class World {
 
     foreach (var snapshotIndex in snapshotIndices)
       ReadChunkComponentData(ref reader, chunk, layout, resolvedComponents[snapshotIndex], rowCount,
-        sourceWorldId, remapper);
+        in references);
   }
 
   private void ReadChunkComponentData(ref SnapshotReader reader, ChunkDescriptor chunk, ChunkLayout layout,
-    RegisteredComponent component, int rowCount, ulong sourceWorldId, IEntityRemapper? remapper) {
+    RegisteredComponent component, int rowCount, in SnapshotReferences references) {
     if (!component.IsTag) {
       var column = layout.GetColumn(component.Id);
       var destination = chunk.RawColumnBytes(column, rowCount);
       reader.ReadBytes(destination.Length).CopyTo(destination);
-      remapper?.RemapComponent(component.DisplayName, destination, rowCount, component.StorageSize, sourceWorldId, Id);
+      references.ApplyToColumn(in component, destination, rowCount);
       chunk.SetVersion(column.Index, reader.ReadUInt64());
     }
 
@@ -399,7 +400,7 @@ public sealed partial class World {
   }
 
   private void ReadResourcesSection(ref SnapshotReader reader, int resourceCount, bool applyResources,
-    bool hasLayout, ulong sourceWorldId, IEntityRemapper? remapper) {
+    bool hasLayout, in SnapshotReferences references) {
     for (var index = 0; index < resourceCount; index++) {
       var name = reader.ReadString();
       var size = reader.ReadInt32();
@@ -420,15 +421,16 @@ public sealed partial class World {
           $"Snapshot resource '{name}' has a different field layout than in the target runtime.");
       }
 
-      ApplyRestoredResource(resource, payload, sourceWorldId, remapper);
+      ApplyRestoredResource(resource, payload, in references);
     }
   }
 
-  private void ApplyRestoredResource(RegisteredResource resource, ReadOnlySpan<byte> payload, ulong sourceWorldId,
-    IEntityRemapper? remapper) {
-    if (remapper is null ||
+  private void ApplyRestoredResource(RegisteredResource resource, ReadOnlySpan<byte> payload,
+    in SnapshotReferences references) {
+    if (!references.HasRemapper ||
         payload.IsEmpty) {
       resource.Write(_resources, payload);
+      references.MapStoredResource(in resource, _resources);
       return;
     }
 
@@ -438,8 +440,9 @@ public sealed partial class World {
       : (rented = ArrayPool<byte>.Shared.Rent(payload.Length)).AsSpan(0, payload.Length);
     try {
       payload.CopyTo(buffer);
-      remapper.RemapResource(resource.DisplayName, buffer, sourceWorldId, Id);
+      references.RemapResource(in resource, buffer);
       resource.Write(_resources, buffer);
+      references.MapStoredResource(in resource, _resources);
     }
     finally {
       if (rented is not null) {

@@ -3,12 +3,14 @@
 
 using System.Runtime.CompilerServices;
 using Roxy.Entities.Registration;
+using Roxy.Entities.Serialization;
 
 namespace Roxy.Entities;
 
 /// <summary>Registers concrete component types explicitly before closing a runtime.</summary>
 public sealed class RuntimeBuilder {
   private readonly Dictionary<object, RegisteredComponent> _byType = new(ReferenceEqualityComparer.Instance);
+  private readonly Dictionary<Type, EntityReferenceMapping> _references = [];
   private readonly Dictionary<string, object> _resourceNames = new(StringComparer.Ordinal);
   private readonly Dictionary<object, RegisteredResource> _resourcesByType = new(ReferenceEqualityComparer.Instance);
   private bool _built;
@@ -65,6 +67,24 @@ public sealed class RuntimeBuilder {
   }
 
   /// <summary>
+  ///   Tells snapshots how to map the <see cref="Entity" /> handles held by <typeparamref name="T" />, a component or a
+  ///   resource, when a World is restored. Modules call it for the types they register. It may come before or after
+  ///   the registration of the type, and mappers added for the same type all run, in order.
+  /// </summary>
+  public RuntimeBuilder MapEntityReferences<T>(EntityReferenceMapper<T> mapper) where T : unmanaged {
+    ArgumentNullException.ThrowIfNull(mapper);
+    ThrowIfBuilt();
+    if (_references.TryGetValue(typeof(T), out var existing)) {
+      ((TypedEntityReferenceMapping<T>)existing).Add(mapper);
+    }
+    else {
+      _references.Add(typeof(T), new TypedEntityReferenceMapping<T>(mapper));
+    }
+
+    return this;
+  }
+
+  /// <summary>
   ///   Runs the registrations of an explicitly chosen module. Equivalent repeated registrations are idempotent;
   ///   conflicting ones fail.
   /// </summary>
@@ -88,7 +108,13 @@ public sealed class RuntimeBuilder {
 
   public Runtime Build() {
     ThrowIfBuilt();
-    var runtime = new Runtime(new ComponentRegistry(_byType), _workers, new ResourceRegistry(_resourcesByType.Values));
+    // Mappers may be added before or after their type, so they are matched only now.
+    var components = new Dictionary<object, RegisteredComponent>(_byType.Count, ReferenceEqualityComparer.Instance);
+    foreach (var (key, component) in _byType)
+      components.Add(key, component with { References = _references.GetValueOrDefault(component.Type) });
+    var resources = _resourcesByType.Values.Select(resource
+      => resource with { References = _references.GetValueOrDefault(resource.Type) });
+    var runtime = new Runtime(new ComponentRegistry(components), _workers, new ResourceRegistry(resources));
     _built = true;
     return runtime;
   }
@@ -112,7 +138,7 @@ public sealed class RuntimeBuilder {
 
     var id = new ComponentTypeId(checked(_byType.Count + 1));
     // The interface is all that makes a type enableable; whoever registers it does nothing different.
-    _byType.Add(key, new RegisteredComponent(id, size, isTag, displayName) {
+    _byType.Add(key, new RegisteredComponent(typeof(T), id, size, isTag, displayName) {
       IsEnableable = default(T) is IEnableableComponent,
       LayoutHash = layoutHash
     });
