@@ -1,7 +1,7 @@
 # Roxy.Entities
 
-A data-oriented ECS runtime for .NET (`net10.0`), inspired by the philosophy of Unity DOTS and independent of any
-engine, renderer, physics library, or game loop.
+A data-oriented ECS runtime for .NET (`net10.0` and `net8.0`), inspired by the philosophy of Unity DOTS and
+independent of any engine, renderer, physics library, or game loop.
 
 Roxy is not a game engine. It is the layer underneath one: entities, components, and systems stored and processed
 the data-oriented way, in plain .NET. You decide when systems run and what happens around them, so it can sit
@@ -19,8 +19,8 @@ It is not affiliated with Unity.
 dotnet add package Roxy.Entities
 ```
 
-`Roxy.Entities` is a single, self-contained package targeting **`net10.0`**. It includes the core runtime together
-with its Roslyn source generator, compile-time analyzers (`ROXY` rules), and IDE code fixes under
+`Roxy.Entities` is a single, self-contained package targeting **`net10.0`** and **`net8.0`**. It includes the core
+runtime together with its Roslyn source generator, compile-time analyzers (`ROXY` rules), and IDE code fixes under
 `analyzers/dotnet/cs/`, without introducing Roslyn as a runtime dependency.
 
 ## Supported platforms
@@ -31,6 +31,10 @@ with its Roslyn source generator, compile-time analyzers (`ROXY` rules), and IDE
 | Linux | `linux-x64`, `linux-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
 | macOS | `osx-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
 | WebAssembly | `browser-wasm` | Interpreter, Emscripten AOT (automatic single-threaded `WorkerPool` fallback) |
+
+The table describes `net10.0`. The `net8.0` target supports the same platforms except WebAssembly, is
+[temporary](https://github.com/baliestri/roxy-dots/blob/main/wiki/Getting-Started.md#target-frameworks), and still needs
+the .NET SDK 10.0.405 or a later patch to build.
 
 ## What the package includes
 

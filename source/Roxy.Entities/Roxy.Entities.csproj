@@ -7,7 +7,7 @@
     <PackageId>Roxy.Entities</PackageId>
     <Authors>Bruno Sales</Authors>
     <Company>baliestri</Company>
-    <Description>Data-oriented ECS runtime for .NET 10, NativeAOT- and WebAssembly-compatible, with archetype SoA chunk storage, zero-reflection queries, command buffers, parallel schedules, jobs, native allocators, world snapshots, and bundled Roslyn source generators and analyzers.</Description>
+    <Description>Data-oriented ECS runtime for .NET 10 and .NET 8, NativeAOT-compatible, WebAssembly-compatible on .NET 10, with archetype SoA chunk storage, zero-reflection queries, command buffers, parallel schedules, jobs, native allocators, world snapshots, and bundled Roslyn source generators and analyzers.</Description>
     <Copyright>Copyright (c) 2026 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
     <PackageProjectUrl>https://github.com/baliestri/roxy-dots</PackageProjectUrl>
     <PackageTags>ecs;dots;data-oriented;aot;nativeaot;wasm;gamedev;performance</PackageTags>

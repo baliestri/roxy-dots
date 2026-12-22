@@ -110,7 +110,8 @@ public readonly partial struct MovementSystem : ISystem
 ## Getting started
 
 Roxy needs the .NET SDK 10.0.405 or a later patch. Install it from
-[NuGet](https://www.nuget.org/packages/Roxy.Entities) into a `net10.0` project:
+[NuGet](https://www.nuget.org/packages/Roxy.Entities) into a `net10.0` project, or a `net8.0` one with
+[some limits](wiki/Getting-Started.md#target-frameworks):
 
 ```shell
 dotnet add package Roxy.Entities
@@ -120,6 +121,8 @@ The package carries the source generator, analyzers, and code fixes, so no other
 [Getting started](wiki/Getting-Started.md) walks through a first program.
 
 ### Building from source
+
+Running the tests also needs the .NET 8 runtime, because the runtime tests cover both targets.
 
 ```powershell
 dotnet build Roxy.slnx -c Release
