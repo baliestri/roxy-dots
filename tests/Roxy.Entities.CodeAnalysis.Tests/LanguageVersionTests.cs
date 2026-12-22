@@ -1,0 +1,63 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using Microsoft.CodeAnalysis.CSharp;
+using Roxy.Entities.CodeAnalysis.Tests.Harness;
+
+namespace Roxy.Entities.CodeAnalysis.Tests;
+
+/// <summary>
+///   Generated code is compiled with the language version of the consumer, which is C# 12 by default in a net8.0
+///   project. Newer syntax in a template would break those projects only, so it has to fail here.
+/// </summary>
+public sealed class LanguageVersionTests {
+  private const string SOURCE = """
+    using Roxy.Entities;
+
+    namespace Game
+    {
+      [Module] public partial struct GameModule;
+      [Component] public struct Position : IComponent { public float X; }
+      [Component] public struct Velocity : IComponent { public float X; }
+      [Component] public struct Shield : IEnableableComponent { public int Value; }
+      [Tag] public struct Player : IComponent;
+      public struct Step { public float Value; }
+      public struct Gravity { public float Value; }
+
+      [System]
+      public readonly partial struct Move : ISystem
+      {
+        public void Execute(ref Position position, in Velocity velocity, [Input] in Step step) { }
+      }
+
+      [System]
+      [RunAfter<Track>]
+      [WithAll<Player>]
+      [WithNone<Velocity>]
+      public readonly partial struct Count : ISystem
+      {
+        public void Execute(Entity entity, in Position position, [Resource] ref Gravity gravity) { }
+      }
+
+      [System]
+      [Parallel]
+      [WithChanged<Position>]
+      public readonly partial struct Track : ISystem
+      {
+        public void Execute(ref Position position, OptionalWrite<Shield> shield, [Resource] in Gravity gravity,
+          CommandBuffer commands) { }
+      }
+    }
+    """;
+
+  [Fact]
+  public void Generated_code_compiles_as_CSharp_12() {
+    var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp12);
+
+    var (output, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(parseOptions, SOURCE), parseOptions);
+
+    Assert.Equal(4, result.GeneratedTrees.Length);
+    Assert.Empty(result.Diagnostics);
+    Assert.Empty(GeneratorHarness.Errors(output));
+  }
+}
