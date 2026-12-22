@@ -268,6 +268,36 @@ jobs:
           dotnet publish tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj -c Release --no-restore -p:WasmAot=true -o artifacts/wasm/browser-wasm-aot
           node artifacts/wasm/browser-wasm-aot/wwwroot/main.mjs
 
+  godot:
+    name: Godot smokes
+    needs: changes
+    if: needs.changes.outputs.run_dotnet == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.target_ref }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 8.0.x
+
+      - name: Install virtual display and software OpenGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libgl1 libglx-mesa0 libegl1 libfontconfig1 \
+            libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0
+
+      - name: Run the smoke on every supported Godot line
+        run: ./tests/Roxy.Entities.Godot.Smoke/run.sh --rendered
+
   package-audit:
     name: NuGet vulnerability & package layout audit
     needs: changes
