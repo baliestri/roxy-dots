@@ -144,6 +144,11 @@ Interactive WebAssembly mini-games showcasing `Roxy.Entities` are published live
 [baliestri.github.io/roxy-dots-samples](https://baliestri.github.io/roxy-dots-samples/) and maintained in the
 [baliestri/roxy-dots-samples](https://github.com/baliestri/roxy-dots-samples) repository.
 
+The same repository has a
+[Godot project](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Godot.Crowd) that draws a moving
+crowd through `CrowdRenderer`, or with one Node per entity for comparison. With 50,000 entities, the median frame took
+1.49 ms instead of 61.82 ms [on the machine we measured](wiki/Godot.md#compared-with-one-node-per-entity).
+
 ## Documentation
 
 The [wiki](wiki/Home.md) is the reference:
@@ -159,6 +164,7 @@ The [wiki](wiki/Home.md) is the reference:
 - [Jobs](wiki/Jobs.md)
 - [Native collections and allocators](wiki/Native-Collections.md)
 - [Snapshots](wiki/Snapshots.md)
+- [Godot](wiki/Godot.md)
 - [Diagnostics](wiki/Diagnostics.md)
 - [Memory and observability](wiki/Memory-and-Observability.md)
 - [Benchmarks](wiki/Benchmarks.md)

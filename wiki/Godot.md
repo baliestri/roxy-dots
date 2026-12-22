@@ -129,6 +129,24 @@ capacity is stable.
 - The constructor refuses a `MultiMesh` that is not 3D or that uses colors or custom data.
 - Register `GodotModule`, or preparing the renderer fails.
 
+## Compared with one Node per entity
+
+The [Godot Crowd sample](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Godot.Crowd) moves the same
+crowd in both cases and draws it through `CrowdRenderer`, or with one `MeshInstance3D` per entity. Median frame time:
+
+| Entities | `CrowdRenderer` (ms) | One Node per entity (ms) |
+| ---: | ---: | ---: |
+| 1,000 | 0.78 | 1.02 |
+| 10,000 | 0.61 | 10.12 |
+| 50,000 | 1.49 | 61.82 |
+
+One run of 600 frames per row, on an AMD Ryzen 5 5600G and an NVIDIA GeForce RTX 3060, on Windows at 1280x720, with
+Godot 4.8, Forward+, and .NET 11.0.1.
+
+These are measurements from one machine, not performance targets. Differences of a fraction of a millisecond are noise.
+Both cases run the same Roxy simulation, so the table compares drawing, and not Roxy with game logic written in Nodes.
+The sample has a benchmark mode to measure your own machine.
+
 ## Not covered
 
 2D, colors and custom data per instance, physics interpolation, culling per entity, and synchronizing entities with Nodes.
