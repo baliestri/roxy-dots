@@ -52,7 +52,7 @@ supported.
 ## Design principles
 
 Roxy grows one tested piece at a time. Correctness, memory ownership, and predictability come before
-performance, and performance before convenience. The project is early and its API is not yet stable.
+performance, and performance before convenience.
 
 ## A taste
 
@@ -105,13 +105,28 @@ public readonly partial struct MovementSystem : ISystem
 
 ## Getting started
 
-Roxy needs the .NET SDK 10.0.405 or a later patch. It is not published to a package feed yet, so for now you
-reference the projects from source; [Getting started](wiki/Getting-Started.md) shows how.
+Roxy needs the .NET SDK 10.0.405 or a later patch. Install it from
+[NuGet](https://www.nuget.org/packages/Roxy.Entities) into a `net10.0` project:
+
+```shell
+dotnet add package Roxy.Entities
+```
+
+The package carries the source generator, analyzers, and code fixes, so no other reference is needed.
+[Getting started](wiki/Getting-Started.md) walks through a first program.
+
+### Building from source
 
 ```powershell
 dotnet build Roxy.slnx -c Release
 dotnet test --solution Roxy.slnx -c Release -- --minimum-expected-tests 1
 ```
+
+## Samples
+
+Interactive WebAssembly mini-games showcasing `Roxy.Entities` are published live at
+[baliestri.github.io/roxy-dots-samples](https://baliestri.github.io/roxy-dots-samples/) and maintained in the
+[baliestri/roxy-dots-samples](https://github.com/baliestri/roxy-dots-samples) repository.
 
 ## Documentation
 
@@ -125,6 +140,9 @@ The [wiki](wiki/Home.md) is the reference:
 - [Systems and modules](wiki/Systems-and-Modules.md)
 - [Schedules](wiki/Schedules.md)
 - [Parallel systems](wiki/Parallel-Systems.md)
+- [Jobs](wiki/Jobs.md)
+- [Native collections and allocators](wiki/Native-Collections.md)
+- [Snapshots](wiki/Snapshots.md)
 - [Diagnostics](wiki/Diagnostics.md)
 - [Memory and observability](wiki/Memory-and-Observability.md)
 - [Benchmarks](wiki/Benchmarks.md)

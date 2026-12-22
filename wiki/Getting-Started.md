@@ -3,18 +3,36 @@
 ## Requirements
 
 - .NET SDK **10.0.405** or a later patch of the same band. Projects target `net10.0`.
-- Supported platforms: Windows x64 and Linux x64, under the JIT and under NativeAOT.
+- Supported platforms:
+  - Windows (`win-x64`, `win-arm64`), Linux (`linux-x64`, `linux-arm64`), and macOS (`osx-arm64`), under the
+    JIT and under NativeAOT.
+  - WebAssembly (`browser-wasm`), interpreted or with Emscripten AOT. `WorkerPool` falls back to a single thread
+    automatically.
 - NativeAOT publishing needs a native toolchain:
   - Windows: Visual Studio Build Tools with the **Desktop development with C++** workload. If linking fails
     with `'vswhere.exe' is not recognized`, add `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer` to
     `PATH` for that shell.
   - Linux: `clang` and the zlib development headers (`clang` and `zlib1g-dev` on Ubuntu, `clang` and `zlib`
     on Arch Linux).
+  - macOS: the Xcode command-line tools (`xcode-select --install`).
+- WebAssembly publishing needs the `wasm-tools` workload (`dotnet workload install wasm-tools`).
 
 ## Referencing the runtime
 
-The package is not published to a feed yet. Until it is, reference the projects from source in a `net10.0`
-project:
+Install the package from [NuGet](https://www.nuget.org/packages/Roxy.Entities) into a `net10.0` project:
+
+```shell
+dotnet add package Roxy.Entities
+```
+
+The package carries the source generator, the analyzers, and the code fixes under `analyzers/dotnet/cs`, so it
+needs no other reference. The generator is only used by [generated systems and modules](Systems-and-Modules.md);
+everything else works without it. The code fixes add the [automatic fixes](Diagnostics.md#automatic-fixes) an
+IDE offers and have no effect on a build.
+
+### From source
+
+To work against a clone of the repository instead, reference the projects directly:
 
 ```xml
 <ItemGroup>
@@ -26,12 +44,8 @@ project:
 </ItemGroup>
 ```
 
-The second reference loads the source generator and the analyzers. It is only needed for
-[generated systems and modules](Systems-and-Modules.md); everything else works without it. The third adds the
-[automatic fixes](Diagnostics.md#automatic-fixes) an IDE offers and has no effect on a build.
-
-The `Roxy.Entities` package itself carries all of it under `analyzers/dotnet/cs`, so a package consumer
-installs a single package and needs no other reference.
+The second reference loads the source generator and the analyzers, and the third the code fixes. Both are
+optional in the same way as above.
 
 ## A first program
 

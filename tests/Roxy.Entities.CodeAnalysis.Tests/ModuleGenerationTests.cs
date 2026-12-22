@@ -69,10 +69,11 @@ public sealed class ModuleGenerationTests {
     var tree = Assert.Single(result.GeneratedTrees);
     Assert.EndsWith("Game.GameModule.Module.g.cs", tree.FilePath, StringComparison.Ordinal);
     var text = tree.ToString();
-    var alpha = text.IndexOf("RegisterTag<global::Game.Alpha>(\"Game.Alpha\")", StringComparison.Ordinal);
-    var wrapper = text.IndexOf("RegisterComponent<global::Game.Wrapper<long>>(\"Game.Wrapper<long>\")",
+    // Components carry the hash of their fields for snapshots; a tag has no bytes to describe.
+    var alpha = text.IndexOf("RegisterTag<global::Game.Alpha>(\"Game.Alpha\");", StringComparison.Ordinal);
+    var wrapper = text.IndexOf("RegisterComponent<global::Game.Wrapper<long>>(\"Game.Wrapper<long>\", 0x",
       StringComparison.Ordinal);
-    var zeta = text.IndexOf("RegisterComponent<global::Game.Zeta>(\"Game.Zeta\")", StringComparison.Ordinal);
+    var zeta = text.IndexOf("RegisterComponent<global::Game.Zeta>(\"Game.Zeta\", 0x", StringComparison.Ordinal);
     Assert.True(alpha >= 0 && alpha < wrapper && wrapper < zeta, text);
     Assert.DoesNotContain("\r", text, StringComparison.Ordinal);
   }

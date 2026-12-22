@@ -34,7 +34,7 @@ with its Roslyn source generator, compile-time analyzers (`ROXY` rules), and IDE
   markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype.
 - **Queries.** Prepared once and traversed over `Span<T>` / `ReadOnlySpan<T>` with explicit read and write
   permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`), changed-chunk
-  filters (`[Changed]`), and enableable component bitsets (`IEnableableComponent`).
+  filters (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`).
 - **Command buffers.** Deferred structural changes (`Create`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
   recorded as data during traversal and played back deterministically in order.
 - **Resources.** One value per type owned by a `World` outside its entities, injectable into systems via
@@ -42,7 +42,7 @@ with its Roslyn source generator, compile-time analyzers (`ROXY` rules), and IDE
 - **Generated systems and modules.** `[System]` compiles a typed chunk runner with zero reflection or boxing, and
   `[Module]` generates component registration at build time. Both are optional; manual registration and
   hand-written queries remain fully supported.
-- **Schedules and parallelism.** Ordered groups with `[Before]` / `[After]` constraints, concurrent batches for
+- **Schedules and parallelism.** Ordered groups with `[RunBefore]` / `[RunAfter]` constraints, concurrent batches for
   non-conflicting systems, per-group command playback, and `[Parallel]` chunk execution across a `WorkerPool`
   with deterministic command staging.
 - **Jobs, native collections, and snapshots.** `IJob`, `IJobFor`, `IJobParallelFor`, `IJobParallelForBatch`, and
@@ -184,6 +184,9 @@ Full reference documentation is available in the [Roxy DOTS wiki](https://github
 - [Systems and modules](https://github.com/baliestri/roxy-dots/blob/main/wiki/Systems-and-Modules.md)
 - [Schedules](https://github.com/baliestri/roxy-dots/blob/main/wiki/Schedules.md)
 - [Parallel systems](https://github.com/baliestri/roxy-dots/blob/main/wiki/Parallel-Systems.md)
+- [Jobs](https://github.com/baliestri/roxy-dots/blob/main/wiki/Jobs.md)
+- [Native collections and allocators](https://github.com/baliestri/roxy-dots/blob/main/wiki/Native-Collections.md)
+- [Snapshots](https://github.com/baliestri/roxy-dots/blob/main/wiki/Snapshots.md)
 - [Diagnostics reference](https://github.com/baliestri/roxy-dots/blob/main/wiki/Diagnostics.md)
 - [Memory and observability](https://github.com/baliestri/roxy-dots/blob/main/wiki/Memory-and-Observability.md)
 - [Benchmarks](https://github.com/baliestri/roxy-dots/blob/main/wiki/Benchmarks.md)

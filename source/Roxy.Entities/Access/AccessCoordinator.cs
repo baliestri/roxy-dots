@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Roxy.Entities.Queries;
 using Roxy.Entities.Registration;
@@ -14,10 +15,18 @@ namespace Roxy.Entities.Access;
 /// </summary>
 internal sealed class AccessCoordinator {
   private const int INITIAL_CAPACITY = 8;
+  private const int INITIAL_RESOURCES = 4;
   private readonly ulong _firstGeneration;
 
   // Taken only inside a batch. Outside one every call comes from the single thread that owns the World.
-  private readonly Lock _gate = new();
+  // A plain monitor, not a Lock: the first time a Lock blocks a thread it allocates its wait event, on whichever
+  // thread blocked, so contention could break the allocation contract at any moment. A monitor allocates nothing.
+  [SuppressMessage("Performance", "MA0158:Use System.Threading.Lock",
+    Justification = "A Lock allocates its wait event the first time it blocks a thread; a monitor never allocates.")]
+  [SuppressMessage("ReSharper", "ChangeFieldTypeToSystemThreadingLock",
+    Justification = "A Lock allocates its wait event the first time it blocks a thread; a monitor never allocates.")]
+  private readonly object _gate = new();
+
   private int _activeCount;
   private int _batch;
   private int _batchSerial;
@@ -110,7 +119,7 @@ internal sealed class AccessCoordinator {
       RejectResourceConflict(token.Slot, resource, write);
       if (lease.Resources is null ||
           lease.ResourceCount == lease.Resources.Length) {
-        Array.Resize(ref lease.Resources, Math.Max(4, lease.ResourceCount * 2));
+        Array.Resize(ref lease.Resources, Math.Max(INITIAL_RESOURCES, lease.ResourceCount * 2));
       }
 
       lease.Resources[lease.ResourceCount++] = new ClaimedResource { Type = resource, Write = write };
@@ -176,6 +185,11 @@ internal sealed class AccessCoordinator {
     if (_leases.Length < slots) {
       Array.Resize(ref _leases, (int)BitOperations.RoundUpToPowerOf2((uint)slots));
     }
+
+    // Which slot a system gets depends on which thread acquires first, so every slot the batch may use gets its
+    // room for claimed resources now: a claim made later, through a slot never used for one, would allocate in
+    // the middle of a run that allocates nothing otherwise.
+    for (var slot = 0; slot < slots; slot++) _leases[slot].Resources ??= new ClaimedResource[INITIAL_RESOURCES];
 
     _batchSerial = _batchSerial == int.MaxValue ? 1 : _batchSerial + 1;
     Volatile.Write(ref _batch, _batchSerial);

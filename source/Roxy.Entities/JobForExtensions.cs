@@ -21,13 +21,14 @@ public static class JobForExtensions {
       return dependsOn;
     }
 
-    if (workers is null ||
-        workers.Workers == 0) {
-      dependsOn.Complete();
-      for (var index = 0; index < count; index++) job.Execute(index);
-      return default;
+    if (workers is { Workers: > 0 } &&
+        workers.TryScheduleSingle(in job, JobRunner.For<TJob>(), count, dependsOn, out var handle)) {
+      return handle;
     }
 
-    return workers.ScheduleSingle(in job, JobRunner.For<TJob>(), count, dependsOn);
+    // No workers, or a disposed pool: the job runs on the calling thread, as other work asked of such a pool does.
+    dependsOn.Complete();
+    for (var index = 0; index < count; index++) job.Execute(index);
+    return default;
   }
 }

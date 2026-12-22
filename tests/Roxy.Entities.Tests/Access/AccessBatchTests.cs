@@ -303,6 +303,36 @@ public sealed class AccessBatchTests {
     Assert.Null(failure);
   }
 
+  // Which slot an acquisition gets depends on which thread acquires first. A resource claimed through a slot
+  // that never claimed one before must not allocate: here the second acquisition claims, where in the warm-up
+  // only the first one did.
+  [Fact]
+  public void A_resource_claimed_through_a_slot_never_used_for_one_allocates_nothing() {
+    using var world = CreateWorld();
+    world.SetResource(new Wind { Value = 2 });
+    var positions = world.Query().Write<Position>().Prepare();
+    var velocities = world.Query().Write<Velocity>().Prepare();
+    ClaimThroughOneOf(world, positions, velocities, false);
+
+    var before = AllocationMeasurement.Start();
+    ClaimThroughOneOf(world, positions, velocities, true);
+    var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+    Assert.Equal(0L, allocated);
+  }
+
+  private static void ClaimThroughOneOf(World world, PreparedQuery first, PreparedQuery second, bool claimInSecond) {
+    using var batch = world.OpenBatch(SLOTS);
+    using var a = first.Write();
+    using var b = second.Write();
+    if (claimInSecond) {
+      b.Resource<Wind>().Value++;
+    }
+    else {
+      a.Resource<Wind>().Value++;
+    }
+  }
+
   private static World CreateWorld() {
     var world = CreateRuntime().CreateWorld();
     var entity = world.Create();

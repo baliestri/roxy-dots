@@ -11,4 +11,7 @@ internal readonly record struct RegisteredComponent(
 ) {
   /// <summary>Whether the type implements <see cref="IEnableableComponent" />, which gives it a bit per row.</summary>
   internal bool IsEnableable { get; init; }
+
+  /// <summary>The hash of the type's fields given at registration, or zero when none was given.</summary>
+  internal ulong LayoutHash { get; init; }
 }
