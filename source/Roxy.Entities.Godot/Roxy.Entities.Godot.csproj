@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <LangVersion>14</LangVersion>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PackageId>Roxy.Entities.Godot</PackageId>
+    <Authors>Bruno Sales</Authors>
+    <Company>baliestri</Company>
+    <Description>Draws crowds of Roxy.Entities entities in Godot C# projects through MultiMesh, without a Node per entity. Supports Godot 4.4 to 4.7 on .NET 8 and Godot 4.8 on .NET 10.</Description>
+    <Copyright>Copyright (c) 2026 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
+    <PackageProjectUrl>https://github.com/baliestri/roxy-dots</PackageProjectUrl>
+    <PackageTags>ecs;dots;data-oriented;godot;multimesh;gamedev;performance</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
+    <RepositoryUrl>https://github.com/baliestri/roxy-dots</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>embedded</DebugType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)'=='true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="GodotSharp" />
+    <!-- Without this, the package dependency would hide the generator and analyzers of Roxy.Entities. -->
+    <ProjectReference Include="../Roxy.Entities/Roxy.Entities.csproj" PrivateAssets="none" />
+    <!-- A project reference to the runtime does not carry its analyzer; the package does. -->
+    <ProjectReference Include="../Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
+    <None Include="../../LICENSE.md" Pack="true" PackagePath="LICENSE.md" Visible="false" />
+  </ItemGroup>
+</Project>
