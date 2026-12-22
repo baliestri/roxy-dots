@@ -43,8 +43,8 @@ An ECS foundation, usable end to end:
 - **Serialization and snapshots.** Versioned binary snapshots via `WorldSnapshot.Write` and
   `WorldSnapshot.Read` preserving entity indices, generations, free-list state, archetype SoA columns,
   enableable bitsets, change versions, and explicitly registered resources
-  (`RuntimeBuilder.RegisterResource<T>`) across runtimes without reflection, with optional `IEntityRemapper`
-  support.
+  (`[RegistersResource<T>]`) across runtimes without reflection. Entity references inside components and
+  resources are mapped to the restored World.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
