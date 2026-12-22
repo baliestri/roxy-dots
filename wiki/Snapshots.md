@@ -141,8 +141,17 @@ public sealed class FollowsRemapper : IEntityRemapper
 - Components registered by a [module](Systems-and-Modules.md) take the full name of their type, namespace
   included, as display name. Renaming a component type or moving it to another namespace makes older snapshots
   fail to restore.
-- Only the size of a component is compared, not its fields. Changing the order or the meaning of fields of the
-  same total size restores the old bytes into the new layout without an error.
+- Components registered by a module also carry a layout hash, computed when the module is generated from the
+  name, type and order of every instance field, fields of nested structs included, and from `StructLayout` and
+  `FieldOffset`. Reordering, renaming or retyping a field changes the hash even when the size stays the same,
+  and the restore fails instead of putting the old bytes into the new layout. Renaming or moving a nested
+  struct or an enum keeps the hash, since its bytes mean the same; so does adding a method or a property
+  without a backing field. Fields of a type from another assembly are seen only as far as its public metadata.
+- A component registered by hand has no hash unless one is given, with
+  `RuntimeBuilder.RegisterComponent<T>(displayName, layoutHash)`; resources take one the same way, with
+  `RegisterResource<T>(displayName, layoutHash)`. Any nonzero value that changes when the bytes change will do,
+  such as a version number you raise by hand. Zero means no hash: the check is skipped when either the snapshot
+  or the target has none, so only the size is compared, as before.
 - Writing fails with `InvalidOperationException` when two component types share one display name.
 - Resources are saved only when they are registered with `RuntimeBuilder.RegisterResource<T>(displayName)`.
   A resource set on the World without that registration is left out of the snapshot without an error. On
@@ -168,8 +177,9 @@ handles while the data is restored:
 
 ## Format and compatibility
 
-- A snapshot starts with `ROXY` and a format version. This release writes and reads version 1 only, and
-  rejects any other with `InvalidDataException`.
+- A snapshot starts with `ROXY` and a format version. This release writes version 2, which adds the layout
+  hashes, and still reads version 1, written by Roxy 1.0, without comparing hashes. Any other version throws
+  `InvalidDataException`.
 - Counts and names are little-endian and UTF-8. Component and resource bytes are in the memory layout of the
   machine that wrote them; every [supported platform](Getting-Started.md#requirements) is little-endian, so
   snapshots move between them when the types have the same layout.
