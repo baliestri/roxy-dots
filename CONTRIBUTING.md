@@ -111,6 +111,10 @@ path-filtered format and ReSharper inspection checks, solution builds and tests,
 NativeAOT publish and execution, WebAssembly Node.js smokes, and NuGet package/vulnerability checks, with
 `release.yml` handling automated Git Flow versioning and NuGet.org publishing.
 
+CI runs on pull requests, not again after the merge. A pull request run tests the merge with the target branch as
+it was when the run started, so if `develop` has advanced since then, merge it into your branch and wait for the
+new run before merging. The release workflow validates all of `develop` again before it publishes.
+
 A change that can behave differently per platform should be run on both before it is merged. Cross-publishing
 from Windows is not a substitute for running on Linux; WSL2 is. Clone the repository inside the Linux file
 system rather than building in a Windows-mounted directory, so the two builds do not overwrite each other's

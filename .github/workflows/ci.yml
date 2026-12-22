@@ -1,14 +1,19 @@
 name: CI
 
+# There is no push trigger: a pull request run already validates the merge result, and release.yml validates
+# develop in full before publishing. Run the workflow manually for commits that skipped a pull request.
 on:
-  push:
-    branches:
-      - main
-      - develop
   pull_request:
     branches:
       - main
       - develop
+  workflow_dispatch:
+    inputs:
+      force_all:
+        description: "Run all validation jobs regardless of path filters"
+        required: false
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       force_all:
@@ -81,7 +86,7 @@ jobs:
               - 'cliff.toml'
               - 'CHANGELOG.md'
             workflows:
-              - '.github/workflows/**'
+              - '.github/workflows/ci.yml'
 
   code-quality:
     name: Formatting & ReSharper inspection
