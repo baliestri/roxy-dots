@@ -16,7 +16,12 @@ public sealed class LanguageVersionTests {
 
     namespace Game
     {
-      [Module] public partial struct GameModule;
+      [Module]
+      [RegistersResource<Leader>("leader")]
+      public partial struct GameModule;
+      [System.Runtime.CompilerServices.InlineArray(4)] public struct Slots { private Entity _first; }
+      public record struct Leader(Entity Handle);
+      [Component] public struct Squad : IComponent { public Slots Members; private Entity? _leader; }
       [Component] public struct Position : IComponent { public float X; }
       [Component] public struct Velocity : IComponent { public float X; }
       [Component] public struct Shield : IEnableableComponent { public int Value; }

@@ -1,7 +1,6 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
-using System.Globalization;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -9,7 +8,6 @@ using Microsoft.CodeAnalysis.Text;
 using Roxy.Entities.CodeAnalysis.Classification;
 using Roxy.Entities.CodeAnalysis.Models;
 using Roxy.Entities.CodeAnalysis.Templates;
-using Scriban.Runtime;
 
 namespace Roxy.Entities.CodeAnalysis;
 
@@ -61,26 +59,10 @@ public sealed class RoxyGenerator : IIncrementalGenerator {
       foreach (var item in localComponents) registrations[item.TypeName] = item;
       foreach (var item in localTags) registrations[item.TypeName] = item;
       foreach (var item in module.Listed) registrations[item.TypeName] = item;
-      var items = new ScriptArray();
-      foreach (var item in registrations.Values) {
-        var entry = TemplateRenderer.CreateObject();
-        entry.SetValue("method", item.IsTag ? "RegisterTag" : "RegisterComponent", true);
-        entry.SetValue("type", item.TypeName, true);
-        entry.SetValue("display_name", item.DisplayName, true);
-        entry.SetValue("layout_hash",
-          item.LayoutHash == 0
-            ? string.Empty
-            : "0x" + item.LayoutHash.ToString("X16", CultureInfo.InvariantCulture) + "UL",
-          true);
-        items.Add(entry);
-      }
-
-      var model = TemplateRenderer.CreateObject();
-      model.SetValue("namespace", module.Namespace, true);
-      model.SetValue("name", module.Name, true);
-      model.SetValue("registrations", items, true);
       output.AddSource(module.HintName + ".Module.g.cs",
-        SourceText.From(TemplateRenderer.Render(TemplateRenderer.MODULE, model), Encoding.UTF8));
+        SourceText.From(
+          TemplateRenderer.Render(TemplateRenderer.MODULE, ModuleTemplateModel.Create(module, registrations.Values)),
+          Encoding.UTF8));
     });
   }
 
@@ -92,7 +74,14 @@ public sealed class RoxyGenerator : IIncrementalGenerator {
         static (syntax, _) =>
         {
           var type = (INamedTypeSymbol)syntax.TargetSymbol;
-          return type.IsGenericType ? null : ComponentClassifier.Classify(type).Model;
+          if (type.IsGenericType ||
+              ComponentClassifier.Classify(type).Model is not { } model) {
+            return null;
+          }
+
+          return model.IsTag
+            ? model
+            : model with { References = EntityReferences.Of(type, type.ContainingAssembly, out var _) };
         })
       .Where(static model => model is not null)
       .Select(static (model, _) => model!)

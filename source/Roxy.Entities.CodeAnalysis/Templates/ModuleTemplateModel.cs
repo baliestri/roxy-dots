@@ -1,0 +1,64 @@
+// Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
+// See the LICENSE file in the repository root for full license text.
+
+using System.Globalization;
+using Roxy.Entities.CodeAnalysis.Models;
+using Scriban.Runtime;
+
+namespace Roxy.Entities.CodeAnalysis.Templates;
+
+/// <summary>Flattens a module and everything it registers into the variables of the module template.</summary>
+internal static class ModuleTemplateModel {
+  internal static ScriptObject Create(ModuleModel module, IEnumerable<ComponentModel> components) {
+    var registrations = new ScriptArray();
+    var mappers = new ScriptArray();
+    foreach (var item in components)
+      registrations.Add(Registration(item.IsTag ? "RegisterTag" : "RegisterComponent", item.TypeName,
+        "\"" + item.DisplayName + "\"", item.LayoutHash, item.References, mappers));
+
+    foreach (var item in module.Resources.OrderBy(static resource => resource.TypeName, StringComparer.Ordinal)
+               .ThenBy(static resource => resource.DisplayName, StringComparer.Ordinal))
+      registrations.Add(Registration("RegisterResource", item.TypeName, item.DisplayName, item.LayoutHash,
+        item.References, mappers));
+
+    var model = TemplateRenderer.CreateObject();
+    model.SetValue("namespace", module.Namespace, true);
+    model.SetValue("name", module.Name, true);
+    model.SetValue("registrations", registrations, true);
+    model.SetValue("mappers", mappers, true);
+    return model;
+  }
+
+  private static ScriptObject Registration(string method, string type, string displayName, ulong layoutHash,
+    ReferenceModel references, ScriptArray mappers) {
+    var mapper = string.Empty;
+    if (references.Statements.Count != 0) {
+      mapper = "EntityReferences" + mappers.Count.ToString(CultureInfo.InvariantCulture);
+      mappers.Add(Mapper(mapper, type, references));
+    }
+
+    var entry = TemplateRenderer.CreateObject();
+    entry.SetValue("method", method, true);
+    entry.SetValue("type", type, true);
+    entry.SetValue("display_name", displayName, true);
+    entry.SetValue("layout_hash",
+      layoutHash == 0 ? string.Empty : "0x" + layoutHash.ToString("X16", CultureInfo.InvariantCulture) + "UL", true);
+    entry.SetValue("mapper", mapper, true);
+    return entry;
+  }
+
+  private static ScriptObject Mapper(string name, string type, ReferenceModel references) {
+    var mapper = TemplateRenderer.CreateObject();
+    mapper.SetValue("name", name, true);
+    mapper.SetValue("type", type, true);
+    mapper.SetValue("accessors", Lines(references.Accessors), true);
+    mapper.SetValue("statements", Lines(references.Statements), true);
+    return mapper;
+  }
+
+  private static ScriptArray Lines(EquatableArray<string> lines) {
+    var result = new ScriptArray();
+    foreach (var line in lines) result.Add(line);
+    return result;
+  }
+}

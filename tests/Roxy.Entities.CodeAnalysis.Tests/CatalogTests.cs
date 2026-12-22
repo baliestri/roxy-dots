@@ -20,7 +20,7 @@ public sealed class CatalogTests {
   public void Every_descriptor_has_a_page_and_every_page_has_a_descriptor() {
     Assert.Equal(Descriptors.All.Select(static descriptor => descriptor.Id),
       _pages.Select(static page => page.Id).Order(StringComparer.Ordinal), StringComparer.Ordinal);
-    Assert.Equal(34, _pages.Count);
+    Assert.Equal(35, _pages.Count);
     Assert.All(_pages, static page => Assert.Equal(page.Id, page.FileName));
   }
 

@@ -14,6 +14,7 @@ internal static class KnownTypes {
   internal const string TAG_ATTRIBUTE = "Roxy.Entities.TagAttribute";
   internal const string MODULE_ATTRIBUTE = "Roxy.Entities.ModuleAttribute";
   internal const string REGISTERS_ATTRIBUTE = "Roxy.Entities.RegistersAttribute`1";
+  internal const string REGISTERS_RESOURCE_ATTRIBUTE = "Roxy.Entities.RegistersResourceAttribute`1";
   internal const string SYSTEM_ATTRIBUTE = "Roxy.Entities.SystemAttribute";
   internal const string INPUT_ATTRIBUTE = "Roxy.Entities.InputAttribute";
   internal const string RESOURCE_ATTRIBUTE = "Roxy.Entities.ResourceAttribute";

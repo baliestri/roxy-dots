@@ -8,4 +8,7 @@ namespace Roxy.Entities.CodeAnalysis.Models;
 /// <param name="DisplayName">Qualified name without <c>global::</c>, used as the registry display name.</param>
 /// <param name="IsTag">True for presence-only tags.</param>
 /// <param name="LayoutHash">The hash of the type's fields that snapshots compare; zero for a tag.</param>
-internal sealed record ComponentModel(string TypeName, string DisplayName, bool IsTag, ulong LayoutHash);
+internal sealed record ComponentModel(string TypeName, string DisplayName, bool IsTag, ulong LayoutHash) {
+  /// <summary>What maps the entity handles inside the component; only the generator asks for it.</summary>
+  internal ReferenceModel References { get; init; } = ReferenceModel.None;
+}

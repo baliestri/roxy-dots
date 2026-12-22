@@ -60,6 +60,10 @@ internal static class ComponentClassifier {
       ImmutableArray<Violation>.Empty, false);
   }
 
+  /// <summary>True for a component that the module of <paramref name="assembly" /> registers without being asked.</summary>
+  internal static bool IsRegisteredLocally(INamedTypeSymbol type, IAssemblySymbol assembly)
+    => !type.IsGenericType && SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, assembly);
+
   private static ComponentClassification Invalid(string id, Location location, INamedTypeSymbol type)
     => new(null, ImmutableArray.Create(new Violation(id, location, type.Name)), false);
 

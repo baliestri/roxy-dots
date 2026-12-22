@@ -19,6 +19,9 @@ internal static class MinimumSize {
   internal static long Of(ITypeSymbol type)
     => Of(type, 0);
 
+  internal static long Of(IFieldSymbol field)
+    => OfField(field, 0);
+
   private static long Of(ITypeSymbol type, int depth) {
     var primitive = OfPrimitive(type.SpecialType);
     if (primitive != 0 ||

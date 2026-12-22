@@ -8,9 +8,11 @@ namespace Roxy.Entities.CodeAnalysis.Models;
 /// <param name="Name">Simple type name.</param>
 /// <param name="HintName">Stable prefix for the generated file name.</param>
 /// <param name="Listed">Types listed with the registers attribute.</param>
+/// <param name="Resources">Resources listed with the registers resource attribute.</param>
 internal sealed record ModuleModel(
   string Namespace,
   string Name,
   string HintName,
-  EquatableArray<ComponentModel> Listed
+  EquatableArray<ComponentModel> Listed,
+  EquatableArray<ResourceModel> Resources
 );
