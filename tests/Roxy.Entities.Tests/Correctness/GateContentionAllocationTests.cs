@@ -13,7 +13,7 @@ namespace Roxy.Entities.Tests.Correctness;
 
 /// <summary>
 ///   The gates that threads share on paths with an allocation contract must not allocate when one thread blocks
-///   on another. A <see cref="Lock" /> allocates its wait event the first time it blocks a thread, so a run that
+///   on another. A <c>System.Threading.Lock</c> allocates its wait event the first time it blocks a thread, so a run that
 ///   allocated nothing could allocate as soon as two threads met at the wrong moment. Each test holds a gate from
 ///   another thread, the way the runtime takes it, and measures the thread that waits for it.
 /// </summary>
@@ -86,14 +86,14 @@ public sealed class GateContentionAllocationTests {
     using var measuring = new ManualResetEventSlim();
     var holder = new Thread(() =>
     {
-      Enter(gate);
+      Monitor.Enter(gate);
       try {
         held.Set();
         measuring.Wait(TestContext.Current.CancellationToken);
         Thread.Sleep(_held);
       }
       finally {
-        Exit(gate);
+        Monitor.Exit(gate);
       }
     });
     holder.Start();
@@ -110,24 +110,5 @@ public sealed class GateContentionAllocationTests {
     // Otherwise the call did not wait for the gate, and the measurement would prove nothing.
     Assert.True(waited >= _held / 2, $"The call waited only {waited.TotalMilliseconds} ms for the gate.");
     return allocated;
-  }
-
-  // The same way the runtime takes the gate, whichever type it has.
-  private static void Enter(object gate) {
-    if (gate is Lock typed) {
-      typed.Enter();
-    }
-    else {
-      Monitor.Enter(gate);
-    }
-  }
-
-  private static void Exit(object gate) {
-    if (gate is Lock typed) {
-      typed.Exit();
-    }
-    else {
-      Monitor.Exit(gate);
-    }
   }
 }

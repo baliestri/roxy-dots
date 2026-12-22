@@ -2,7 +2,8 @@
 
 ## Requirements
 
-- .NET SDK **10.0.405** or a later patch of the same band. Projects target `net10.0`.
+- .NET SDK **10.0.405** or a later patch of the same band. Projects target `net10.0` or,
+  [temporarily](#target-frameworks), `net8.0`.
 - Supported platforms:
   - Windows (`win-x64`, `win-arm64`), Linux (`linux-x64`, `linux-arm64`), and macOS (`osx-arm64`), under the
     JIT and under NativeAOT.
@@ -17,9 +18,23 @@
   - macOS: the Xcode command-line tools (`xcode-select --install`).
 - WebAssembly publishing needs the `wasm-tools` workload (`dotnet workload install wasm-tools`).
 
+## Target frameworks
+
+| Target | Support |
+| --- | --- |
+| `net10.0` | Every platform above, under the JIT, NativeAOT, and WebAssembly |
+| `net8.0` | Desktop platforms above, under the JIT and NativeAOT; no WebAssembly |
+
+The `net8.0` target exists for hosts that have not moved yet, such as Godot 4.4 to 4.7. .NET 8 left support on
+2026-11-10, so the target is temporary and a future major version will remove it. Prefer `net10.0` when you can choose.
+
+A `net8.0` project still needs the .NET SDK above to build, because the compilers of older SDKs cannot load the source
+generator and the analyzers. Its default language version, C# 12, is enough.
+
 ## Referencing the runtime
 
-Install the package from [NuGet](https://www.nuget.org/packages/Roxy.Entities) into a `net10.0` project:
+Install the package from [NuGet](https://www.nuget.org/packages/Roxy.Entities) into a `net10.0` or `net8.0`
+project:
 
 ```shell
 dotnet add package Roxy.Entities

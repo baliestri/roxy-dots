@@ -148,11 +148,13 @@ jobs:
         include:
           - os: windows-2025
             rid: win-x64
+          - os: windows-11-arm
+            rid: win-arm64
           - os: ubuntu-24.04
             rid: linux-x64
           - os: ubuntu-24.04-arm
             rid: linux-arm64
-          - os: macos-15
+          - os: namespace-profile-osx-arm64
             rid: osx-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -169,6 +171,7 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+          dotnet-version: 8.0.x
 
       - name: Install Linux NativeAOT prerequisites
         if: runner.os == 'Linux'
@@ -189,25 +192,33 @@ jobs:
         run: dotnet test --solution Roxy.slnx -c Release --no-build -- --minimum-expected-tests 1
 
       - name: Run JIT smoke
-        run: dotnet run --project tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release --no-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          for framework in net8.0 net10.0; do
+            dotnet run --project tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f "$framework" --no-build
+          done
 
       - name: Run quick benchmarks
         run: dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj -c Release --no-build -- --quick
 
       - name: Publish NativeAOT smoke
-        run: dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r ${{ matrix.rid }} -o artifacts/aot/${{ matrix.rid }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for framework in net8.0 net10.0; do
+            dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f "$framework" -r ${{ matrix.rid }} -o "artifacts/aot/$framework/${{ matrix.rid }}"
+          done
 
       - name: Execute NativeAOT smoke
         shell: pwsh
         run: |
           $extension = if ($IsWindows) { '.exe' } else { '' }
-          $executable = './artifacts/aot/${{ matrix.rid }}/Roxy.Entities.AotSmoke' + $extension
-          & $executable
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Publish win-arm64 cross-target smoke
-        if: matrix.rid == 'win-x64'
-        run: dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r win-arm64 -o artifacts/aot/win-arm64
+          foreach ($framework in 'net8.0', 'net10.0') {
+            $executable = "./artifacts/aot/$framework/${{ matrix.rid }}/Roxy.Entities.AotSmoke" + $extension
+            & $executable
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
   wasm:
     name: WebAssembly Node.js smokes
@@ -296,10 +307,10 @@ jobs:
           rm -rf artifacts/packages
           dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages
 
-          props_json=$(dotnet msbuild source/Roxy.Entities/Roxy.Entities.csproj -t:GetVersionFromGit -getProperty:PackageId,PackageVersion,TargetFramework)
+          props_json=$(dotnet msbuild source/Roxy.Entities/Roxy.Entities.csproj -t:GetVersionFromGit -getProperty:PackageId,PackageVersion,TargetFrameworks)
           package_id=$(printf '%s' "$props_json" | jq -r '.Properties.PackageId')
           expected_version=$(printf '%s' "$props_json" | jq -r '.Properties.PackageVersion')
-          target_framework=$(printf '%s' "$props_json" | jq -r '.Properties.TargetFramework')
+          target_frameworks=$(printf '%s' "$props_json" | jq -r '.Properties.TargetFrameworks')
 
           nupkg="artifacts/packages/${package_id}.${expected_version}.nupkg"
           if [ ! -f "$nupkg" ]; then
@@ -309,8 +320,19 @@ jobs:
           fi
 
           entries=$(unzip -Z1 "$nupkg")
+          IFS=';' read -ra frameworks <<< "$target_frameworks"
+          if [ "${#frameworks[@]}" -eq 0 ]; then
+            echo "::error::No target framework was resolved for '${package_id}'."
+            exit 1
+          fi
+          for framework in "${frameworks[@]}"; do
+            if ! printf '%s\n' "$entries" | grep -Fxq "lib/${framework}/${package_id}.dll"; then
+              echo "::error::Package '${nupkg}' has no assembly for '${framework}'."
+              printf '%s\n' "$entries" >&2
+              exit 1
+            fi
+          done
           for required_entry in \
-            "lib/${target_framework}/${package_id}.dll" \
             "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.dll" \
             "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.CodeFixes.dll" \
             "README.md" \

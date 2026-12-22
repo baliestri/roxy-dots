@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.ExceptionServices;
 
 namespace Roxy.Entities.Dispatch;
@@ -14,7 +15,13 @@ internal sealed class BatchDispatch : IPoolWork {
   // Room in the batch for what one system holds at once: its query scope, and what it opens besides.
   private const int ACQUISITIONS_PER_SYSTEM = 4;
 
-  private readonly Lock _faultGate = new();
+  // A plain monitor, not a Lock: .NET 8 has no Lock, and a monitor allocates nothing when a thread blocks on it.
+  [SuppressMessage("Performance", "MA0158:Use System.Threading.Lock",
+    Justification = "Lock does not exist on net8.0; one gate type serves every target.")]
+  [SuppressMessage("ReSharper", "ChangeFieldTypeToSystemThreadingLock",
+    Justification = "Lock does not exist on net8.0; one gate type serves every target.")]
+  private readonly object _faultGate = new();
+
   private int _count;
   private ExceptionDispatchInfo? _fault;
   private int _faultIndex = int.MaxValue;
