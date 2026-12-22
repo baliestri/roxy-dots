@@ -148,6 +148,8 @@ jobs:
         include:
           - os: windows-2025
             rid: win-x64
+          - os: windows-11-arm
+            rid: win-arm64
           - os: ubuntu-24.04
             rid: linux-x64
           - os: ubuntu-24.04-arm
@@ -217,15 +219,6 @@ jobs:
             & $executable
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-
-      - name: Publish win-arm64 cross-target smoke
-        if: matrix.rid == 'win-x64'
-        shell: bash
-        run: |
-          set -euo pipefail
-          for framework in net8.0 net10.0; do
-            dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f "$framework" -r win-arm64 -o "artifacts/aot/$framework/win-arm64"
-          done
 
   wasm:
     name: WebAssembly Node.js smokes
