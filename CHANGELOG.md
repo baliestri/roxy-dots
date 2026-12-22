@@ -1,5 +1,35 @@
 # Roxy DOTS Changelog
 
+## [1.2.0](https://github.com/baliestri/roxy-dots/compare/v1.1.0..v1.2.0) - 2026-12-22
+
+### ⛰️  Features
+
+- *(entities)* Support net8.0 alongside net10.0 - ([8ca141e](https://github.com/baliestri/roxy-dots/commit/8ca141ebbc8dde57834297497d3f31c660cc7bbb))
+- *(godot)* Draw crowds through MultiMesh - ([30161ab](https://github.com/baliestri/roxy-dots/commit/30161ab7005d4d9c83fa655aa69a2d25753ee7bf))
+- *(godot)* Pack crowd transforms into one native buffer - ([02b4a8e](https://github.com/baliestri/roxy-dots/commit/02b4a8e3f0613e12e3a7231bd36e69ebc703a3a1))
+- *(godot)* Add the package and the instance transform - ([7d253c9](https://github.com/baliestri/roxy-dots/commit/7d253c9f0a41ca8c7a4c05b7e8a8e1a32c01be28))
+
+### 📚 Documentation
+
+- *(godot)* Describe the Godot integration - ([0169825](https://github.com/baliestri/roxy-dots/commit/01698254bd5c717aab6ea2e4ccc67b42df2785c1))
+- Describe net8.0 support - ([cecebca](https://github.com/baliestri/roxy-dots/commit/cecebca4c1c0d4f92fd062dca7401e7d0b6f666f))
+- Recommend Unity DOTS for Unity projects - ([72369bb](https://github.com/baliestri/roxy-dots/commit/72369bbeb1999a0583751d597905193bcfe495ca))
+
+### 🧪 Testing
+
+- *(codeanalysis)* Keep generated code within C# 12 - ([78809a2](https://github.com/baliestri/roxy-dots/commit/78809a2fb7dd75c6bce0c22bd850d7e40bc3023c))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Pack and publish Roxy.Entities.Godot - ([edeca14](https://github.com/baliestri/roxy-dots/commit/edeca143566e8ea1902d27367792acf89ec255a7))
+- *(release)* Back-merge v1.1.0 into develop - ([4cc42cf](https://github.com/baliestri/roxy-dots/commit/4cc42cfedcf2bee6f249fa12f33e1c373b90f324))
+- Make the Godot and packaging scripts executable - ([99f3604](https://github.com/baliestri/roxy-dots/commit/99f3604f250d6d432c052421039682fc8961928b))
+- Run the Godot smokes - ([715a84b](https://github.com/baliestri/roxy-dots/commit/715a84ba660654a367fc86b4131b2557d7547308))
+- Stop repeating CI after a merge - ([9ed9355](https://github.com/baliestri/roxy-dots/commit/9ed9355d5e96623aa71ee21b95a19c3670fac579))
+- Run osx-arm64 on a Namespace runner - ([001f38c](https://github.com/baliestri/roxy-dots/commit/001f38c6f69ae26ae04ed82a6801db37cd208670))
+- Run tests and NativeAOT natively on win-arm64 - ([d4bbd9e](https://github.com/baliestri/roxy-dots/commit/d4bbd9e1cf65e6aa06323e9987889d3470f5df08))
+- Verify the net8.0 and net10.0 targets - ([a328736](https://github.com/baliestri/roxy-dots/commit/a32873651b7d987a27efad52020eae4ee6f4d1dc))
+
 ## [1.1.0](https://github.com/baliestri/roxy-dots/compare/v1.0.0..v1.1.0) - 2026-12-22
 
 ### ⛰️  Features
@@ -29,6 +59,7 @@
 ### ⚙️ Miscellaneous Tasks
 
 - *(editorconfig)* Add interface and type parameter naming rules - ([8ca468b](https://github.com/baliestri/roxy-dots/commit/8ca468b3ff1373c24e15e859b1e2e4d9d5be4c67))
+- *(release)* Merge branch 'release/v1.1.0' into main - ([2c6971f](https://github.com/baliestri/roxy-dots/commit/2c6971fc857f34c2ff2f9377707165edafaf8485))
 - *(release)* Back-merge v1.0.0 into develop - ([6a3b8a0](https://github.com/baliestri/roxy-dots/commit/6a3b8a0d2119089076c07546c6105fb623dc472d))
 
 ## [1.0.0] - 2026-12-21
