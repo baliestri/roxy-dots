@@ -1,5 +1,36 @@
 # Roxy DOTS Changelog
 
+## [1.1.0](https://github.com/baliestri/roxy-dots/compare/v1.0.0..v1.1.0) - 2026-12-22
+
+### ⛰️  Features
+
+- *(codeanalysis)* Hash component fields in generated modules - ([980d59c](https://github.com/baliestri/roxy-dots/commit/980d59cfd641320c555cce6d2a293168df850823))
+- *(entities)* Refuse snapshots whose component layout changed - ([7a236cf](https://github.com/baliestri/roxy-dots/commit/7a236cf0717c5a1d61c8a60a9856abb4060e6832))
+
+### 🐛 Bug Fixes
+
+- *(entities)* Reserve room for resource claims when a batch opens - ([05214d4](https://github.com/baliestri/roxy-dots/commit/05214d46e78d000751eb4b5703a9346addb1f4fd))
+- *(entities)* Run jobs on the calling thread once the worker pool is disposed - ([d02c6b7](https://github.com/baliestri/roxy-dots/commit/d02c6b71c7f749f077b9bde5838e1c25a54a46ec))
+- *(entities)* Wait on monitors instead of Lock where threads meet - ([2d37687](https://github.com/baliestri/roxy-dots/commit/2d3768787ec8cec2e53d0ef93e3b9407e7bcc23a))
+
+### 📚 Documentation
+
+- *(package)* Use the real attribute names in the NuGet readme - ([cca2142](https://github.com/baliestri/roxy-dots/commit/cca214250377e2ae7ff50f31a8fbc94363ac580a))
+- *(readme)* Document NuGet installation - ([44940b7](https://github.com/baliestri/roxy-dots/commit/44940b74849cff3531c1bcd20fe66a02cfa06fd9))
+- *(readme)* Add samples section linking to roxy-dots-samples - ([bd5e073](https://github.com/baliestri/roxy-dots/commit/bd5e0732ab9fe60ba3083d6aacf415468b105f6e))
+- *(wiki)* Explain layout hashes and snapshot format version 2 - ([58f04ab](https://github.com/baliestri/roxy-dots/commit/58f04ab97fd2352d391b214933ab814b1a57d4fd))
+- *(wiki)* Document jobs, native collections, and snapshots - ([238f6b8](https://github.com/baliestri/roxy-dots/commit/238f6b80fb9eeb892bd1b415241af036364c2f12))
+- *(wiki)* Update getting started for the published package - ([6b2a8a0](https://github.com/baliestri/roxy-dots/commit/6b2a8a05ee7a29a5e9a664be47fc5689f999bd4e))
+
+### ⚡ Performance
+
+- *(benchmarks)* Measure jobs, native collections, allocators, and snapshots - ([81f5655](https://github.com/baliestri/roxy-dots/commit/81f56557bbc5ccaf13a4bfd10d7cc5e5cbc566ad))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(editorconfig)* Add interface and type parameter naming rules - ([8ca468b](https://github.com/baliestri/roxy-dots/commit/8ca468b3ff1373c24e15e859b1e2e4d9d5be4c67))
+- *(release)* Back-merge v1.0.0 into develop - ([6a3b8a0](https://github.com/baliestri/roxy-dots/commit/6a3b8a0d2119089076c07546c6105fb623dc472d))
+
 ## [1.0.0] - 2026-12-21
 
 ### ⛰️  Features
@@ -173,6 +204,7 @@
 - *(git)* Normalize .idea line endings to LF - ([1feb007](https://github.com/baliestri/roxy-dots/commit/1feb007043116b2e17f4e3979d847c7d3f5809a1))
 - *(git)* Enforce LF line endings and binary rules in .gitattributes - ([c27bce1](https://github.com/baliestri/roxy-dots/commit/c27bce1cb61e71b607259c32d65179dc90c023cf))
 - *(license)* Name the zlib/libpng license in headers and docs - ([7e24b04](https://github.com/baliestri/roxy-dots/commit/7e24b04459e3f5576e7d0790db53e242a8823a12))
+- *(release)* Merge branch 'release/v1.0.0' into main - ([4a3f2e9](https://github.com/baliestri/roxy-dots/commit/4a3f2e9017bc104f0d71b5fa1eb2b9f8315f8e7e))
 - *(release)* Stop fetch --prune from deleting origin branches - ([104a846](https://github.com/baliestri/roxy-dots/commit/104a846ea2f4885289c03d7f2e65a4b48dffe494))
 - *(solution)* Include README.md in solution items - ([b0ff9c3](https://github.com/baliestri/roxy-dots/commit/b0ff9c378c1e528b3001980d59d4245b23415a13))
 - *(tooling)* Limit inspectcode and cleanupcode to changed files - ([1f946a5](https://github.com/baliestri/roxy-dots/commit/1f946a518d79d7f869b968b190b57761c83c9ac3))
@@ -204,4 +236,5 @@
 
 ## New Contributors ❤️
 
+* @github-actions[bot] made their first contribution
 * @baliestri made their first contribution
