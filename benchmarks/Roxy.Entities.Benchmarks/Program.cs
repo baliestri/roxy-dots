@@ -21,6 +21,9 @@ internal static class Program {
       CommandBenchmarks.Run(quick);
       ScheduleBenchmarks.Run(quick);
       ParallelBenchmarks.Run(quick);
+      JobBenchmarks.Run(quick);
+      CollectionBenchmarks.Run(quick);
+      SnapshotBenchmarks.Run(quick);
       Console.WriteLine("All benchmark checksums and final states matched.");
       return 0;
     }

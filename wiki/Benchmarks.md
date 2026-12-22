@@ -33,6 +33,22 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - **Commands from parallel runners.** One command with a value recorded for every row, by a sequential system
   as the reference, by the parallel one without workers, and by the parallel one with workers. The second shows
   what recording through the buffer of a thread and handing the commands over costs on its own.
+- **Jobs on their own.** A [job](Jobs.md) that adds one to a counter, run on the calling thread as the
+  reference, scheduled and completed one at a time without workers and with workers, and scheduled as a chain
+  where each job depends on the previous one and only the last is completed. The difference from the reference
+  is what scheduling, waking a worker, and completing cost per job.
+- **Parallel jobs.** The same per-element work over native arrays, at several sizes: a loop over spans as the
+  reference, a parallel-for job without workers, which shows what calling `Execute` once per index costs, and a
+  parallel-for job and a batch job with workers, both with batches of 4,096 indices. The work is light and bound
+  by memory, like that of the parallel runners.
+- **Native collections.** `NativeList<T>`, `NativeHashMap<TKey, TValue>`, and `NativeQueue<T>` against
+  `List<T>`, `Dictionary<TKey, TValue>`, and `Queue<T>`: adding to a list, inserting into and looking up in a
+  map, and enqueuing and dequeuing. Every collection has its capacity before the interval, so none pays for
+  growth.
+- **Allocators.** Allocating blocks of 64 bytes and releasing them, one by one with the persistent allocator and
+  all at once by resetting an `ArenaAllocator`.
+- **Snapshots.** Writing a World into a reused buffer and restoring it into a new, empty World, reported per
+  entity, with the size of the snapshot.
 - **Random lookup** through a write scope, against sequential traversal.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
@@ -45,8 +61,9 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   must agree before any of them is timed.
 - Only the body is timed; setup, reset, checksums, and statistics snapshots stay outside the interval.
 - Managed bytes are counted on the calling thread only, so they do not include what worker threads allocate.
-- Quick mode uses 1,025 entities and two samples, and 100,000 entities for the parallel runners. The full mode includes chunk-capacity boundaries and one
-  million entities, with seven samples after three warm-ups.
+- Quick mode uses 1,025 entities or elements and two samples, 100,000 for the parallel runners and parallel
+  jobs, and 1,000 single jobs. The full mode includes chunk-capacity boundaries and one million entities, with
+  seven samples after three warm-ups.
 - The project disables tiered compilation so the fixed warm-ups time optimized code. Dynamic PGO is therefore
   not reflected.
 

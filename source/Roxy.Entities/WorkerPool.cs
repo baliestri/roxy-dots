@@ -153,9 +153,13 @@ public sealed class WorkerPool : IDisposable {
     where TJob : struct
     => _jobs.ScheduleSingle(this, in job, runner, count, dependsOn);
 
-  internal JobHandle ScheduleParallel<TJob>(in TJob job, IJobRunner runner, int count, int batchCount,
-    JobHandle dependsOn) where TJob : struct
-    => _jobs.ScheduleParallel(this, in job, runner, count, batchCount, dependsOn);
+  internal bool TryScheduleSingle<TJob>(in TJob job, IJobRunner runner, int count, JobHandle dependsOn,
+    out JobHandle handle) where TJob : struct
+    => _jobs.TryScheduleSingle(this, in job, runner, count, dependsOn, out handle);
+
+  internal bool TryScheduleParallel<TJob>(in TJob job, IJobRunner runner, int count, int batchCount,
+    JobHandle dependsOn, out JobHandle handle) where TJob : struct
+    => _jobs.TryScheduleParallel(this, in job, runner, count, batchCount, dependsOn, out handle);
 
   internal JobHandle CombineJobDependencies(ReadOnlySpan<JobHandle> jobs)
     => _jobs.CombineDependencies(this, jobs);

@@ -64,7 +64,11 @@ Tests measure zero managed allocation, after warm-up, for:
 - reading and setting whether a component is enabled through a scope;
 - recording into reserved command buffer capacity, including creations, commands on deferred entities, and
   enabling or disabling;
-- `Set` playback and enabling or disabling playback on existing entities.
+- `Set` playback and enabling or disabling playback on existing entities;
+- scheduling and completing [jobs](Jobs.md) of every kind, with dependencies, measured on the calling thread;
+- creating, filling, and disposing [native collections](Native-Collections.md) allocated from an arena, including
+  disposal scheduled after a job;
+- writing a [snapshot](Snapshots.md) into a reused `IBufferWriter<byte>`.
 
 Query traversal and `Set` playback are also checked for no native allocation.
 
