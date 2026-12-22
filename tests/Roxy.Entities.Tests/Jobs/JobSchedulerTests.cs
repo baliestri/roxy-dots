@@ -10,7 +10,7 @@ public sealed class JobSchedulerTests {
   public void Scheduled_job_chains_execute_in_dependency_order() {
     using var pool = new WorkerPool(3);
     var log = new List<int>();
-    var gate = new Lock();
+    var gate = new object();
 
     var first = pool.ScheduleSingle(new AppendJob { Gate = gate, Log = log, Value = 1 }, JobRunner.Single<AppendJob>(),
       1, default);
@@ -158,7 +158,7 @@ public sealed class JobSchedulerTests {
   }
 
   private struct AppendJob : IJob {
-    public Lock Gate;
+    public object Gate;
     public List<int> Log;
     public int Value;
 
