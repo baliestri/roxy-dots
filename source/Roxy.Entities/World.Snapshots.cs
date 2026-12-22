@@ -11,7 +11,9 @@ using Roxy.Entities.Storage;
 namespace Roxy.Entities;
 
 public sealed partial class World {
-  private const ushort SNAPSHOT_VERSION = 1;
+  // Version 2 stores the layout hash of each component and resource; version 1 is still read, without it.
+  private const ushort SNAPSHOT_VERSION = 2;
+  private const ushort SNAPSHOT_VERSION_WITHOUT_LAYOUT = 1;
   private const ushort FLAG_INCLUDE_RESOURCES = 1;
 
   internal void WriteSnapshot(IBufferWriter<byte> destination, SnapshotOptions? options) {
@@ -144,6 +146,7 @@ public sealed partial class World {
       var component = _components.Resolve(new ComponentTypeId(componentId));
       writer.WriteString(component.DisplayName);
       writer.WriteInt32(component.StorageSize);
+      writer.WriteUInt64(component.LayoutHash);
       writer.WriteBoolean(component.IsTag);
       writer.WriteBoolean(component.IsEnableable);
     }
@@ -217,6 +220,7 @@ public sealed partial class World {
 
       writer.WriteString(item.DisplayName);
       writer.WriteInt32(item.StorageSize);
+      writer.WriteUInt64(item.LayoutHash);
       if (item.StorageSize <= 0) {
         continue;
       }
@@ -230,12 +234,13 @@ public sealed partial class World {
   private void ReadSnapshotCore(ReadOnlySpan<byte> source, bool includeResources, IEntityRemapper? remapper) {
     var reader = new SnapshotReader(source);
     var header = ReadSnapshotHeader(ref reader);
-    var components = ReadComponentTable(ref reader, header.ComponentCount);
+    var hasLayout = header.Version != SNAPSHOT_VERSION_WITHOUT_LAYOUT;
+    var components = ReadComponentTable(ref reader, header.ComponentCount, hasLayout);
     ReadEntityTable(ref reader, header.EntitySlotCount, header.FreeHead);
     ReadArchetypeBlocks(ref reader, header.ArchetypeCount, components, header.SourceWorldId, remapper);
     _entities.ValidateRestoredTable();
     ReadResourcesSection(ref reader, header.ResourceCount,
-      includeResources && (header.Flags & FLAG_INCLUDE_RESOURCES) != 0, header.SourceWorldId, remapper);
+      includeResources && (header.Flags & FLAG_INCLUDE_RESOURCES) != 0, hasLayout, header.SourceWorldId, remapper);
 
     if (reader.Remaining != 0) {
       throw new InvalidDataException("Unexpected trailing bytes in snapshot.");
@@ -251,7 +256,7 @@ public sealed partial class World {
     }
 
     var version = reader.ReadUInt16();
-    if (version != SNAPSHOT_VERSION) {
+    if (version is not (SNAPSHOT_VERSION or SNAPSHOT_VERSION_WITHOUT_LAYOUT)) {
       throw new InvalidDataException($"Unsupported snapshot format version '{version}'.");
     }
 
@@ -271,11 +276,11 @@ public sealed partial class World {
       throw new InvalidDataException("Snapshot header contains invalid metadata counts.");
     }
 
-    return new SnapshotHeader(flags, sourceWorldId, changeVersion, componentCount, entitySlotCount, freeHead,
+    return new SnapshotHeader(version, flags, sourceWorldId, changeVersion, componentCount, entitySlotCount, freeHead,
       archetypeCount, resourceCount);
   }
 
-  private RegisteredComponent[] ReadComponentTable(ref SnapshotReader reader, int componentCount) {
+  private RegisteredComponent[] ReadComponentTable(ref SnapshotReader reader, int componentCount, bool hasLayout) {
     if (componentCount == 0) {
       return [];
     }
@@ -284,6 +289,7 @@ public sealed partial class World {
     for (var index = 0; index < componentCount; index++) {
       var name = reader.ReadString();
       var size = reader.ReadInt32();
+      var layoutHash = hasLayout ? reader.ReadUInt64() : 0;
       var isTag = reader.ReadBoolean();
       var isEnableable = reader.ReadBoolean();
 
@@ -295,6 +301,11 @@ public sealed partial class World {
           target.IsTag != isTag ||
           target.IsEnableable != isEnableable) {
         throw new InvalidOperationException($"Snapshot component '{name}' schema does not match target runtime.");
+      }
+
+      if (!LayoutsMatch(layoutHash, target.LayoutHash)) {
+        throw new InvalidOperationException(
+          $"Snapshot component '{name}' has a different field layout than in the target runtime.");
       }
 
       resolved[index] = target;
@@ -388,10 +399,11 @@ public sealed partial class World {
   }
 
   private void ReadResourcesSection(ref SnapshotReader reader, int resourceCount, bool applyResources,
-    ulong sourceWorldId, IEntityRemapper? remapper) {
+    bool hasLayout, ulong sourceWorldId, IEntityRemapper? remapper) {
     for (var index = 0; index < resourceCount; index++) {
       var name = reader.ReadString();
       var size = reader.ReadInt32();
+      var layoutHash = hasLayout ? reader.ReadUInt64() : 0;
       var payload = reader.ReadBytes(size);
       if (!applyResources) {
         continue;
@@ -401,6 +413,11 @@ public sealed partial class World {
           resource.StorageSize != size) {
         throw new InvalidOperationException(
           $"Snapshot resource '{name}' is missing or has an incompatible size in the target runtime.");
+      }
+
+      if (!LayoutsMatch(layoutHash, resource.LayoutHash)) {
+        throw new InvalidOperationException(
+          $"Snapshot resource '{name}' has a different field layout than in the target runtime.");
       }
 
       ApplyRestoredResource(resource, payload, sourceWorldId, remapper);
@@ -431,6 +448,10 @@ public sealed partial class World {
     }
   }
 
+  // Zero on either side means the hash is unknown there: a version 1 snapshot, or a type registered without one.
+  private static bool LayoutsMatch(ulong snapshot, ulong target)
+    => snapshot == 0 || target == 0 || snapshot == target;
+
   private static int CountNonEmptyChunks(Archetype archetype) {
     var count = 0;
     var chunks = archetype.Chunks;
@@ -444,6 +465,7 @@ public sealed partial class World {
 
   [StructLayout(LayoutKind.Auto)]
   private readonly record struct SnapshotHeader(
+    ushort Version,
     ushort Flags,
     ulong SourceWorldId,
     ulong ChangeVersion,

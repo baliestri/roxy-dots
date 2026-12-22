@@ -15,22 +15,42 @@ public sealed class RuntimeBuilder {
   private WorkerPool? _workers;
 
   public RuntimeBuilder RegisterComponent<T>(string displayName) where T : unmanaged, IComponent
-    => Register<T>(displayName, false);
+    => Register<T>(displayName, false, 0);
+
+  /// <summary>
+  ///   Registers a component with a <paramref name="layoutHash" />: a value that changes whenever the meaning of
+  ///   the type's bytes changes. Snapshots store it and refuse to restore a component whose hash differs. Modules
+  ///   compute it from the type's fields; zero means no hash, which skips the check.
+  /// </summary>
+  public RuntimeBuilder RegisterComponent<T>(string displayName, ulong layoutHash) where T : unmanaged, IComponent
+    => Register<T>(displayName, false, layoutHash);
 
   public RuntimeBuilder RegisterTag<T>(string displayName) where T : unmanaged, IComponent
-    => Register<T>(displayName, true);
+    => Register<T>(displayName, true, 0);
 
   /// <summary>
   ///   Registers an unmanaged resource type under a stable <paramref name="displayName" /> so snapshots can
   ///   persist and restore its value. Equivalent repeated registrations are idempotent; conflicting ones fail.
   /// </summary>
-  public RuntimeBuilder RegisterResource<T>(string displayName) where T : unmanaged {
+  public RuntimeBuilder RegisterResource<T>(string displayName) where T : unmanaged
+    => RegisterResource<T>(displayName, 0);
+
+  /// <summary>
+  ///   Registers a resource like <see cref="RegisterResource{T}(string)" />, with a <paramref name="layoutHash" />
+  ///   that snapshots compare the way they do for components. Zero means no hash, which skips the check.
+  /// </summary>
+  public RuntimeBuilder RegisterResource<T>(string displayName, ulong layoutHash) where T : unmanaged {
     ThrowIfBuilt();
     ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
     var key = ResourceKey<T>.Value;
     if (_resourcesByType.TryGetValue(key, out var existing)) {
-      if (!string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal)) {
+      if (!string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal) ||
+          !TryMergeLayoutHash(existing.LayoutHash, layoutHash, out var merged)) {
         throw new InvalidOperationException("Conflicting resource registration.");
+      }
+
+      if (merged != existing.LayoutHash) {
+        _resourcesByType[key] = RegisteredResource.Create<T>(displayName, merged);
       }
 
       return this;
@@ -40,7 +60,7 @@ public sealed class RuntimeBuilder {
       throw new InvalidOperationException("Conflicting resource registration.");
     }
 
-    _resourcesByType.Add(key, RegisteredResource.Create<T>(displayName));
+    _resourcesByType.Add(key, RegisteredResource.Create<T>(displayName, layoutHash));
     return this;
   }
 
@@ -73,7 +93,7 @@ public sealed class RuntimeBuilder {
     return runtime;
   }
 
-  private RuntimeBuilder Register<T>(string displayName, bool isTag) where T : unmanaged, IComponent {
+  private RuntimeBuilder Register<T>(string displayName, bool isTag, ulong layoutHash) where T : unmanaged, IComponent {
     ThrowIfBuilt();
     ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
     var key = ComponentKey<T>.Value;
@@ -81,19 +101,28 @@ public sealed class RuntimeBuilder {
     if (_byType.TryGetValue(key, out var existing)) {
       if (existing.IsTag != isTag ||
           existing.StorageSize != size ||
-          !string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal)) {
+          !string.Equals(existing.DisplayName, displayName, StringComparison.Ordinal) ||
+          !TryMergeLayoutHash(existing.LayoutHash, layoutHash, out var merged)) {
         throw new InvalidOperationException("Conflicting component registration.");
       }
 
+      _byType[key] = existing with { LayoutHash = merged };
       return this;
     }
 
     var id = new ComponentTypeId(checked(_byType.Count + 1));
     // The interface is all that makes a type enableable; whoever registers it does nothing different.
     _byType.Add(key, new RegisteredComponent(id, size, isTag, displayName) {
-      IsEnableable = default(T) is IEnableableComponent
+      IsEnableable = default(T) is IEnableableComponent,
+      LayoutHash = layoutHash
     });
     return this;
+  }
+
+  // A registration without a hash agrees with any hash; two different hashes for one type conflict.
+  private static bool TryMergeLayoutHash(ulong existing, ulong added, out ulong merged) {
+    merged = existing == 0 ? added : existing;
+    return existing == 0 || added == 0 || existing == added;
   }
 
   private void ThrowIfBuilt() {
