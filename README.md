@@ -9,6 +9,10 @@ can sit inside any .NET game framework or engine, or inside something that is no
 
 It is not affiliated with Unity.
 
+> [!IMPORTANT]
+> Roxy DOTS is not meant to replace Unity DOTS in a Unity project. If you are using Unity, use Unity DOTS, which is
+> built for and integrated with that engine. Roxy is for .NET applications, frameworks, and engines outside Unity.
+
 ## What it is today
 
 An ECS foundation, usable end to end:
@@ -106,7 +110,8 @@ public readonly partial struct MovementSystem : ISystem
 ## Getting started
 
 Roxy needs the .NET SDK 10.0.405 or a later patch. Install it from
-[NuGet](https://www.nuget.org/packages/Roxy.Entities) into a `net10.0` project:
+[NuGet](https://www.nuget.org/packages/Roxy.Entities) into a `net10.0` project, or a `net8.0` one with
+[some limits](wiki/Getting-Started.md#target-frameworks):
 
 ```shell
 dotnet add package Roxy.Entities
@@ -115,7 +120,18 @@ dotnet add package Roxy.Entities
 The package carries the source generator, analyzers, and code fixes, so no other reference is needed.
 [Getting started](wiki/Getting-Started.md) walks through a first program.
 
+### Godot
+
+[`Roxy.Entities.Godot`](https://www.nuget.org/packages/Roxy.Entities.Godot) draws crowds of entities through one
+`MultiMesh`, in Godot 4.4 or later. See the [Godot guide](wiki/Godot.md):
+
+```shell
+dotnet add package Roxy.Entities.Godot
+```
+
 ### Building from source
+
+Running the tests also needs the .NET 8 runtime, because the runtime tests cover both targets.
 
 ```powershell
 dotnet build Roxy.slnx -c Release

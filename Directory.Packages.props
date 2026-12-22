@@ -4,6 +4,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageVersion Include="GodotSharp" Version="4.4.0" Condition="'$(TargetFramework)' == 'net8.0'" />
+    <PackageVersion Include="GodotSharp" Version="4.8.0" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageVersion Include="Meziantou.Analyzer" Version="3.0.359" />
     <PackageVersion Include="Meziantou.Polyfill" Version="1.0.177" />
     <PackageVersion Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.1" />

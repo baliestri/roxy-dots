@@ -1,14 +1,19 @@
 name: CI
 
+# There is no push trigger: a pull request run already validates the merge result, and release.yml validates
+# develop in full before publishing. Run the workflow manually for commits that skipped a pull request.
 on:
-  push:
-    branches:
-      - main
-      - develop
   pull_request:
     branches:
       - main
       - develop
+  workflow_dispatch:
+    inputs:
+      force_all:
+        description: "Run all validation jobs regardless of path filters"
+        required: false
+        type: boolean
+        default: true
   workflow_call:
     inputs:
       force_all:
@@ -81,7 +86,8 @@ jobs:
               - 'cliff.toml'
               - 'CHANGELOG.md'
             workflows:
-              - '.github/workflows/**'
+              - '.github/workflows/ci.yml'
+              - '.github/scripts/**'
 
   code-quality:
     name: Formatting & ReSharper inspection
@@ -148,11 +154,13 @@ jobs:
         include:
           - os: windows-2025
             rid: win-x64
+          - os: windows-11-arm
+            rid: win-arm64
           - os: ubuntu-24.04
             rid: linux-x64
           - os: ubuntu-24.04-arm
             rid: linux-arm64
-          - os: macos-15
+          - os: namespace-profile-osx-arm64
             rid: osx-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -169,6 +177,7 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
+          dotnet-version: 8.0.x
 
       - name: Install Linux NativeAOT prerequisites
         if: runner.os == 'Linux'
@@ -189,25 +198,33 @@ jobs:
         run: dotnet test --solution Roxy.slnx -c Release --no-build -- --minimum-expected-tests 1
 
       - name: Run JIT smoke
-        run: dotnet run --project tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release --no-build
+        shell: bash
+        run: |
+          set -euo pipefail
+          for framework in net8.0 net10.0; do
+            dotnet run --project tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f "$framework" --no-build
+          done
 
       - name: Run quick benchmarks
         run: dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj -c Release --no-build -- --quick
 
       - name: Publish NativeAOT smoke
-        run: dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r ${{ matrix.rid }} -o artifacts/aot/${{ matrix.rid }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for framework in net8.0 net10.0; do
+            dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f "$framework" -r ${{ matrix.rid }} -o "artifacts/aot/$framework/${{ matrix.rid }}"
+          done
 
       - name: Execute NativeAOT smoke
         shell: pwsh
         run: |
           $extension = if ($IsWindows) { '.exe' } else { '' }
-          $executable = './artifacts/aot/${{ matrix.rid }}/Roxy.Entities.AotSmoke' + $extension
-          & $executable
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
-      - name: Publish win-arm64 cross-target smoke
-        if: matrix.rid == 'win-x64'
-        run: dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r win-arm64 -o artifacts/aot/win-arm64
+          foreach ($framework in 'net8.0', 'net10.0') {
+            $executable = "./artifacts/aot/$framework/${{ matrix.rid }}/Roxy.Entities.AotSmoke" + $extension
+            & $executable
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
 
   wasm:
     name: WebAssembly Node.js smokes
@@ -252,6 +269,36 @@ jobs:
           dotnet publish tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj -c Release --no-restore -p:WasmAot=true -o artifacts/wasm/browser-wasm-aot
           node artifacts/wasm/browser-wasm-aot/wwwroot/main.mjs
 
+  godot:
+    name: Godot smokes
+    needs: changes
+    if: needs.changes.outputs.run_dotnet == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.target_ref }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 8.0.x
+
+      - name: Install virtual display and software OpenGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth libgl1-mesa-dri libgl1 libglx-mesa0 libegl1 libfontconfig1 \
+            libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0
+
+      - name: Run the smoke on every supported Godot line
+        run: ./tests/Roxy.Entities.Godot.Smoke/run.sh --rendered
+
   package-audit:
     name: NuGet vulnerability & package layout audit
     needs: changes
@@ -291,36 +338,7 @@ jobs:
           fi
 
       - name: Pack and verify NuGet package layout
-        run: |
-          set -euo pipefail
-          rm -rf artifacts/packages
-          dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages
-
-          props_json=$(dotnet msbuild source/Roxy.Entities/Roxy.Entities.csproj -t:GetVersionFromGit -getProperty:PackageId,PackageVersion,TargetFramework)
-          package_id=$(printf '%s' "$props_json" | jq -r '.Properties.PackageId')
-          expected_version=$(printf '%s' "$props_json" | jq -r '.Properties.PackageVersion')
-          target_framework=$(printf '%s' "$props_json" | jq -r '.Properties.TargetFramework')
-
-          nupkg="artifacts/packages/${package_id}.${expected_version}.nupkg"
-          if [ ! -f "$nupkg" ]; then
-            echo "::error::Expected package '${nupkg}' was not produced."
-            ls -la artifacts/packages >&2 || true
-            exit 1
-          fi
-
-          entries=$(unzip -Z1 "$nupkg")
-          for required_entry in \
-            "lib/${target_framework}/${package_id}.dll" \
-            "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.dll" \
-            "analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.CodeFixes.dll" \
-            "README.md" \
-            "LICENSE.md"; do
-            if ! printf '%s\n' "$entries" | grep -Fxq "$required_entry"; then
-              echo "::error::Package '${nupkg}' is missing required entry '${required_entry}'."
-              printf '%s\n' "$entries" >&2
-              exit 1
-            fi
-          done
+        run: ./.github/scripts/pack-and-verify.sh
 
   docs-changelog:
     name: Changelog configuration & typos check

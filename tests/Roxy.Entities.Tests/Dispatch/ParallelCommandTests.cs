@@ -373,7 +373,12 @@ public sealed class ParallelCommandTests {
 
   /// <summary>Keeps the creation of the first row of the first chunk it sees, which is a misuse it is here to show.</summary>
   private sealed class Keeper : IReadChunkWork {
-    private readonly Lock _gate = new();
+    [SuppressMessage("Performance", "MA0158:Use System.Threading.Lock",
+      Justification = "Lock does not exist on net8.0, which these tests also target.")]
+    [SuppressMessage("ReSharper", "ChangeFieldTypeToSystemThreadingLock",
+      Justification = "Lock does not exist on net8.0, which these tests also target.")]
+    private readonly object _gate = new();
+
     private bool _kept;
 
     internal DeferredEntity Kept { get; private set; }

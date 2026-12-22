@@ -1,5 +1,5 @@
 [tools]
-dotnet = "lts"
+dotnet = ["lts", "8"]
 
 [vars]
 # Modified (staged or not) and untracked C# files since HEAD, as a ';' separated list for `dotnet jb --include`.
@@ -41,42 +41,55 @@ run = """
 {% else %}echo No modified or new C# files to clean up.{% endif %}"""
 
 [tasks."aot:smoke"]
-description = "Run Roxy.Entities.AotSmoke under JIT (Release)"
-run = "dotnet run --project tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release"
+description = "Run Roxy.Entities.AotSmoke under JIT (Release) on every target framework"
+run = [
+  "dotnet run --project tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net8.0",
+  "dotnet run --project tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net10.0",
+]
 
 [tasks."aot:publish:linux"]
 description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for linux-x64"
 run = [
-  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r linux-x64 -o artifacts/aot/linux-x64",
-  "./artifacts/aot/linux-x64/Roxy.Entities.AotSmoke",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net8.0 -r linux-x64 -o artifacts/aot/net8.0/linux-x64",
+  "./artifacts/aot/net8.0/linux-x64/Roxy.Entities.AotSmoke",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net10.0 -r linux-x64 -o artifacts/aot/net10.0/linux-x64",
+  "./artifacts/aot/net10.0/linux-x64/Roxy.Entities.AotSmoke",
 ]
 
 [tasks."aot:publish:win"]
 description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for win-x64"
 run = [
-  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r win-x64 -o artifacts/aot/win-x64",
-  "./artifacts/aot/win-x64/Roxy.Entities.AotSmoke.exe",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net8.0 -r win-x64 -o artifacts/aot/net8.0/win-x64",
+  "./artifacts/aot/net8.0/win-x64/Roxy.Entities.AotSmoke.exe",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net10.0 -r win-x64 -o artifacts/aot/net10.0/win-x64",
+  "./artifacts/aot/net10.0/win-x64/Roxy.Entities.AotSmoke.exe",
 ]
 
 [tasks."aot:publish:linux-arm64"]
 description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for linux-arm64"
 run = [
-  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r linux-arm64 -o artifacts/aot/linux-arm64",
-  "./artifacts/aot/linux-arm64/Roxy.Entities.AotSmoke",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net8.0 -r linux-arm64 -o artifacts/aot/net8.0/linux-arm64",
+  "./artifacts/aot/net8.0/linux-arm64/Roxy.Entities.AotSmoke",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net10.0 -r linux-arm64 -o artifacts/aot/net10.0/linux-arm64",
+  "./artifacts/aot/net10.0/linux-arm64/Roxy.Entities.AotSmoke",
 ]
 
 [tasks."aot:publish:win-arm64"]
 description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for win-arm64"
 run = [
-  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r win-arm64 -o artifacts/aot/win-arm64",
-  "./artifacts/aot/win-arm64/Roxy.Entities.AotSmoke.exe",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net8.0 -r win-arm64 -o artifacts/aot/net8.0/win-arm64",
+  "./artifacts/aot/net8.0/win-arm64/Roxy.Entities.AotSmoke.exe",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net10.0 -r win-arm64 -o artifacts/aot/net10.0/win-arm64",
+  "./artifacts/aot/net10.0/win-arm64/Roxy.Entities.AotSmoke.exe",
 ]
 
 [tasks."aot:publish:osx-arm64"]
 description = "Publish and run Roxy.Entities.AotSmoke with NativeAOT for osx-arm64"
 run = [
-  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -r osx-arm64 -o artifacts/aot/osx-arm64",
-  "./artifacts/aot/osx-arm64/Roxy.Entities.AotSmoke",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net8.0 -r osx-arm64 -o artifacts/aot/net8.0/osx-arm64",
+  "./artifacts/aot/net8.0/osx-arm64/Roxy.Entities.AotSmoke",
+  "dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net10.0 -r osx-arm64 -o artifacts/aot/net10.0/osx-arm64",
+  "./artifacts/aot/net10.0/osx-arm64/Roxy.Entities.AotSmoke",
 ]
 
 [tasks."wasm:smoke"]
@@ -93,6 +106,10 @@ run = [
   "node artifacts/wasm/browser-wasm-aot/wwwroot/main.mjs",
 ]
 
+[tasks."godot:smoke"]
+description = "Run Roxy.Entities.Godot.Smoke in headless Godot 4.4 and 4.8 (Linux x64)"
+run = "./tests/Roxy.Entities.Godot.Smoke/run.sh"
+
 [tasks.benchmark]
 description = "Run Roxy.Entities.Benchmarks in Release (--quick)"
 run = "dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj -c Release -- --quick"
@@ -102,8 +119,11 @@ description = "Run Roxy.Entities.Benchmarks in Release (full mode)"
 run = "dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmarks.csproj -c Release"
 
 [tasks.pack]
-description = "Pack Roxy.Entities (Release) into artifacts/packages"
-run = "dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages"
+description = "Pack Roxy.Entities and Roxy.Entities.Godot (Release) into artifacts/packages"
+run = [
+  "dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages",
+  "dotnet pack source/Roxy.Entities.Godot/Roxy.Entities.Godot.csproj -c Release -o artifacts/packages",
+]
 
 [tasks.validate]
 description = "Run inspectcode, cleanupcode, builds, and tests"

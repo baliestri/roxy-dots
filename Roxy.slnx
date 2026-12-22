@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/Source/">
     <Project Path="source/Roxy.Entities/Roxy.Entities.csproj" />
+    <Project Path="source/Roxy.Entities.Godot/Roxy.Entities.Godot.csproj" />
     <Project Path="source/Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj" />
     <Project Path="source/Roxy.Entities.CodeAnalysis.CodeFixes/Roxy.Entities.CodeAnalysis.CodeFixes.csproj" />
   </Folder>
@@ -19,6 +20,7 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/Roxy.Entities.Tests/Roxy.Entities.Tests.csproj" />
+    <Project Path="tests/Roxy.Entities.Godot.Tests/Roxy.Entities.Godot.Tests.csproj" />
     <Project Path="tests/Roxy.Entities.CodeAnalysis.Tests/Roxy.Entities.CodeAnalysis.Tests.csproj" />
     <Project Path="tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj" />
     <Project Path="tests/Roxy.Entities.WasmSmoke/Roxy.Entities.WasmSmoke.csproj" />

@@ -238,7 +238,10 @@ internal static class ConcurrentSystems {
       => access.Read<Constructed>();
   }
 
-  private sealed class Running(Probe? probe, PreparedQuery query, Action<QueryWriteScope, CommandBuffer> write)
+  /// <summary>What a system does with its scope. A named delegate, because on net8.0 Action cannot take a ref struct.</summary>
+  private delegate void ScopeWork(QueryWriteScope scope, CommandBuffer commands);
+
+  private sealed class Running(Probe? probe, PreparedQuery query, ScopeWork write)
     : IScheduledSystem {
     public void Run(CommandBuffer commands) {
       probe?.Arrive();

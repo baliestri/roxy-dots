@@ -17,18 +17,22 @@ internal static class GeneratorHarness {
     nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true);
 
   internal static CSharpCompilation Compile(params string[] sources)
+    => Compile(CSharpParseOptions.Default, sources);
+
+  internal static CSharpCompilation Compile(CSharpParseOptions parseOptions, params string[] sources)
     => CSharpCompilation.Create("Consumer",
-      sources.Select(static (source, index) => CSharpSyntaxTree.ParseText(source, path: $"Source{index}.cs")),
+      sources.Select((source, index) => CSharpSyntaxTree.ParseText(source, parseOptions, $"Source{index}.cs")),
       References, Options);
 
-  internal static (Compilation Output, GeneratorDriverRunResult Result) RunGenerator(CSharpCompilation compilation) {
-    var driver = CreateDriver().RunGeneratorsAndUpdateCompilation(compilation, out var output, out var _);
+  internal static (Compilation Output, GeneratorDriverRunResult Result) RunGenerator(CSharpCompilation compilation,
+    CSharpParseOptions? parseOptions = null) {
+    var driver = CreateDriver(parseOptions).RunGeneratorsAndUpdateCompilation(compilation, out var output, out var _);
     return (output, driver.GetRunResult());
   }
 
   /// <summary>A driver that tracks incremental steps; reuse it across runs to observe caching.</summary>
-  internal static GeneratorDriver CreateDriver()
-    => CSharpGeneratorDriver.Create([new RoxyGenerator().AsSourceGenerator()],
+  internal static GeneratorDriver CreateDriver(CSharpParseOptions? parseOptions = null)
+    => CSharpGeneratorDriver.Create([new RoxyGenerator().AsSourceGenerator()], parseOptions: parseOptions,
       driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, true));
 
   internal static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(CSharpCompilation compilation,
