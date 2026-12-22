@@ -15,6 +15,7 @@ namespace Roxy.Entities.Access;
 /// </summary>
 internal sealed class AccessCoordinator {
   private const int INITIAL_CAPACITY = 8;
+  private const int INITIAL_RESOURCES = 4;
   private readonly ulong _firstGeneration;
 
   // Taken only inside a batch. Outside one every call comes from the single thread that owns the World.
@@ -118,7 +119,7 @@ internal sealed class AccessCoordinator {
       RejectResourceConflict(token.Slot, resource, write);
       if (lease.Resources is null ||
           lease.ResourceCount == lease.Resources.Length) {
-        Array.Resize(ref lease.Resources, Math.Max(4, lease.ResourceCount * 2));
+        Array.Resize(ref lease.Resources, Math.Max(INITIAL_RESOURCES, lease.ResourceCount * 2));
       }
 
       lease.Resources[lease.ResourceCount++] = new ClaimedResource { Type = resource, Write = write };
@@ -184,6 +185,11 @@ internal sealed class AccessCoordinator {
     if (_leases.Length < slots) {
       Array.Resize(ref _leases, (int)BitOperations.RoundUpToPowerOf2((uint)slots));
     }
+
+    // Which slot a system gets depends on which thread acquires first, so every slot the batch may use gets its
+    // room for claimed resources now: a claim made later, through a slot never used for one, would allocate in
+    // the middle of a run that allocates nothing otherwise.
+    for (var slot = 0; slot < slots; slot++) _leases[slot].Resources ??= new ClaimedResource[INITIAL_RESOURCES];
 
     _batchSerial = _batchSerial == int.MaxValue ? 1 : _batchSerial + 1;
     Volatile.Write(ref _batch, _batchSerial);
