@@ -10,7 +10,8 @@ a separate package; `Roxy.Entities` itself depends on no engine.
 | 4.5    | `net10.0`                |
 
 - The .NET SDK 10.0.405 or a later patch, because the source generator needs its compiler.
-- Desktop. CI draws with Vulkan on Linux x64, under the JIT and as a NativeAOT executable. Other platforms are untested.
+- Desktop. CI draws with Vulkan on Linux x64, under the JIT and as a NativeAOT executable. The sample below also ran with
+  Vulkan on Windows. Direct3D and other platforms are untested.
 
 Stride 4.5 is in beta, so the package is not on NuGet.org yet: a stable package cannot depend on a beta. Until then, build
 it from this repository with `mise run pack` and `mise run stride:pack`, and add `artifacts/packages` as a package source. Stride 4.4 is not
@@ -128,6 +129,20 @@ managed memory while the capacity is stable.
   When reading the World fails, nothing is uploaded and the previous frame remains.
 - Dispose the renderer before the World. Disposing hides the crowd and frees its buffers, and leaves the model to you.
 - Register `StrideModule`, or preparing the renderer fails.
+
+## Compared with one Stride entity per item
+
+The [Stride Crowd sample](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Stride.Crowd) moves the same
+crowd in both cases and draws it through `CrowdRenderer`, or with one Stride entity per item. Median frame time:
+
+| Entities | `CrowdRenderer` (ms) | One Stride entity per item (ms) |
+| -------: | -------------------: | ------------------------------: |
+|    1,000 |                 0.60 |                            2.24 |
+|   10,000 |                 0.98 |                            9.77 |
+|   50,000 |                 2.10 |                           51.08 |
+
+One run of 600 frames per row, on an AMD Ryzen 5 5600G and an NVIDIA GeForce RTX 3060, on Windows at 1280x720, with
+Stride 4.5.0, Vulkan, and .NET 10.0.16.
 
 ## Building on Linux
 
