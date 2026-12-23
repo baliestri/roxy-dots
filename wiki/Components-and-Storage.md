@@ -7,6 +7,7 @@
   `Dispose` hooks.
 - A tag is a struct marked with `[Tag]` that implements `IComponent` and declares no instance fields. Tags
   have presence only: use `Add`, `Remove`, and `Has`, not `Get` or `Set`.
+- Either one can be a `record struct`, such as `public record struct Health(int Value) : IComponent;`.
 - Pointer and handle lifetimes inside a component remain the application's responsibility; `unmanaged` alone
   does not prove safe ownership.
 - With manual registration, the attributes express static intent and are not read at run time. With a
