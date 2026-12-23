@@ -18,6 +18,20 @@
   - macOS: the Xcode command-line tools (`xcode-select --install`).
 - WebAssembly publishing needs the `wasm-tools` workload (`dotnet workload install wasm-tools`).
 
+### Older SDK bands
+
+SDKs such as 10.0.116, packaged by Ubuntu, include an older compiler that cannot load the source generator. The build
+shows warning `CS9057`, followed by errors about missing generated code. Install the SDK above, or add the newer
+compiler to the project:
+
+```xml
+<ItemGroup>
+  <PackageReference Include="Microsoft.Net.Compilers.Toolset" Version="5.9.0" PrivateAssets="all" />
+</ItemGroup>
+```
+
+This workaround was tested with builds on 10.0.116. It is not a supported configuration.
+
 ## Target frameworks
 
 | Target | Support |
