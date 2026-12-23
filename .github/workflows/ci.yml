@@ -139,10 +139,11 @@ jobs:
           fi
 
       - name: Verify ReSharper CleanupCode formatting
-        run: |
-          set -euo pipefail
-          dotnet jb cleanupcode --profile="Built-in: Full Cleanup" Roxy.slnx
-          git diff --exit-code
+        env:
+          # A pull request run checks out the merge commit, whose first parent is the base branch. Every other run
+          # has no base and checks the whole solution, including the one before a release.
+          FORMAT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: ./.github/scripts/verify-formatting.sh "$FORMAT_BASE"
 
   verify:
     name: Runtime, tests & NativeAOT (${{ matrix.rid }})
