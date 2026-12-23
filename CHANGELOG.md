@@ -1,5 +1,42 @@
 # Roxy DOTS Changelog
 
+## [1.3.0](https://github.com/baliestri/roxy-dots/compare/v1.2.0..v1.3.0) - 2026-12-23
+
+### ⛰️  Features
+
+- *(codeanalysis)* Generate entity reference mappers in modules - ([5c39cf6](https://github.com/baliestri/roxy-dots/commit/5c39cf6db6d9e4d66b929778a94a7b3034944ab1))
+- *(entities)* Map entity references when restoring snapshots - ([7d2488d](https://github.com/baliestri/roxy-dots/commit/7d2488df820d8847950d891fbd52b78395ce2b2a))
+- *(stride)* Draw crowds through one instanced model - ([4f32b0e](https://github.com/baliestri/roxy-dots/commit/4f32b0e2a2e8cffb41dfbb373a13a05d8e3907f8))
+- *(stride)* Pack crowd transforms and their inverses - ([32430bc](https://github.com/baliestri/roxy-dots/commit/32430bc23034c0c78de21e0fc83aa52701278efa))
+- *(stride)* Add the package and the instance transform - ([84e821c](https://github.com/baliestri/roxy-dots/commit/84e821ceb6c38f36af7b879158615a9e90ba8573))
+
+### 🐛 Bug Fixes
+
+- *(codeanalysis)* Map entity fields marked as obsolete errors - ([e90993d](https://github.com/baliestri/roxy-dots/commit/e90993d74baa02cb0198d46af74fc8ca05bf25a6))
+- *(codeanalysis)* Accept record struct declarations - ([bdb7106](https://github.com/baliestri/roxy-dots/commit/bdb7106918d486751a79560dbf43254f1056e9a2))
+- *(entities)* Ship XML documentation in the packages - ([a7935e6](https://github.com/baliestri/roxy-dots/commit/a7935e6de4635b2b5c578890c1b9273b41088b89))
+
+### 📚 Documentation
+
+- *(entities)* Describe automatic entity references - ([177e3ec](https://github.com/baliestri/roxy-dots/commit/177e3ec9788fcabe8e7421d51533920519703fa9))
+- *(godot)* Show the sample and its results - ([3488bf4](https://github.com/baliestri/roxy-dots/commit/3488bf45a009cd9e445e1420954b417455e4579a))
+- *(stride)* Describe the Stride integration - ([ce2d065](https://github.com/baliestri/roxy-dots/commit/ce2d065a817e3e7e75e50fb9ff64229cf9e137a5))
+- *(wiki)* Explain the compiler older SDKs need - ([017576b](https://github.com/baliestri/roxy-dots/commit/017576b3768c569fe24af2944345367181414c19))
+- *(wiki)* State that record struct is accepted - ([8fa46f0](https://github.com/baliestri/roxy-dots/commit/8fa46f05f87ac179dd271a64c2e31285398cbcb8))
+
+### 🧪 Testing
+
+- *(entities)* Restore entity references in the smokes - ([9217868](https://github.com/baliestri/roxy-dots/commit/9217868f38d8dcfd76e9f9b85a1e06189d06225e))
+- *(stride)* Compare a crowd with one Stride entity per item - ([32f8548](https://github.com/baliestri/roxy-dots/commit/32f8548d14b0266216abda0c0db4e3dcae1a7490))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Back-merge v1.2.0 into develop - ([841035e](https://github.com/baliestri/roxy-dots/commit/841035eabc6f568c07fc0a0c1035e9abf28f49da))
+- *(stride)* Check formatting, inspection, and packaging - ([a3409d5](https://github.com/baliestri/roxy-dots/commit/a3409d599836f9bb9239fe2c2e822d5eff76ff78))
+- Validate the Stride package - ([39ac6f8](https://github.com/baliestri/roxy-dots/commit/39ac6f8645ae830cd7998553e4aa03c17b7feb62))
+- Make the formatting script executable - ([ab6481c](https://github.com/baliestri/roxy-dots/commit/ab6481c1ad796e6516db6d639d1fb9cf9d49af9e))
+- Check the formatting of changed files only - ([131d2b0](https://github.com/baliestri/roxy-dots/commit/131d2b0d6826ecfe91d7a2905a46cb282d9be1a0))
+
 ## [1.2.0](https://github.com/baliestri/roxy-dots/compare/v1.1.0..v1.2.0) - 2026-12-22
 
 ### ⛰️  Features
@@ -21,6 +58,7 @@
 
 ### ⚙️ Miscellaneous Tasks
 
+- *(release)* Merge branch 'release/v1.2.0' into main - ([b3d113a](https://github.com/baliestri/roxy-dots/commit/b3d113a17f8623ec0cdce83172886f23506117f9))
 - *(release)* Pack and publish Roxy.Entities.Godot - ([edeca14](https://github.com/baliestri/roxy-dots/commit/edeca143566e8ea1902d27367792acf89ec255a7))
 - *(release)* Back-merge v1.1.0 into develop - ([4cc42cf](https://github.com/baliestri/roxy-dots/commit/4cc42cfedcf2bee6f249fa12f33e1c373b90f324))
 - Make the Godot and packaging scripts executable - ([99f3604](https://github.com/baliestri/roxy-dots/commit/99f3604f250d6d432c052421039682fc8961928b))
