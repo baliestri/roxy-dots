@@ -129,6 +129,11 @@ The package carries the source generator, analyzers, and code fixes, so no other
 dotnet add package Roxy.Entities.Godot
 ```
 
+### Stride
+
+`Roxy.Entities.Stride` draws crowds of entities through one instanced model, in Stride 4.5. It is not on NuGet.org yet,
+because Stride 4.5 is in beta. See the [Stride guide](wiki/Stride.md).
+
 ### Building from source
 
 Running the tests also needs the .NET 8 runtime, because the runtime tests cover both targets.
@@ -165,6 +170,7 @@ The [wiki](wiki/Home.md) is the reference:
 - [Native collections and allocators](wiki/Native-Collections.md)
 - [Snapshots](wiki/Snapshots.md)
 - [Godot](wiki/Godot.md)
+- [Stride](wiki/Stride.md)
 - [Diagnostics](wiki/Diagnostics.md)
 - [Memory and observability](wiki/Memory-and-Observability.md)
 - [Benchmarks](wiki/Benchmarks.md)
