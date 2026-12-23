@@ -41,6 +41,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       run_dotnet: ${{ inputs.force_all || steps.filter.outputs.dotnet == 'true' || steps.filter.outputs.workflows == 'true' }}
+      run_stride: ${{ inputs.force_all || steps.filter.outputs.dotnet == 'true' || steps.filter.outputs.stride == 'true' || steps.filter.outputs.workflows == 'true' }}
       run_packaging: ${{ inputs.force_all || steps.filter.outputs.packaging == 'true' || steps.filter.outputs.workflows == 'true' }}
       run_changelog: ${{ inputs.force_all || steps.filter.outputs.changelog == 'true' || steps.filter.outputs.workflows == 'true' }}
     steps:
@@ -58,10 +59,12 @@ jobs:
         if: ${{ !inputs.force_all }}
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
+          # The Stride projects are only in Roxy.Stride.slnx, so a change to them alone runs only the stride job.
+          # A change to the runtime runs every job, that one included.
           filters: |
             dotnet:
-              - 'source/**'
-              - 'tests/**'
+              - 'source/!(Roxy.Entities.Stride)/**'
+              - 'tests/!(Roxy.Entities.Stride.*)/**'
               - 'benchmarks/**'
               - 'Roxy.slnx'
               - 'Roxy.sln.DotSettings*'
@@ -71,17 +74,21 @@ jobs:
               - 'global.json'
               - 'dotnet-tools.json'
               - 'NuGet.config'
-              - '**/packages.lock.json'
               - 'wiki/diagnostics/**'
               - 'wiki/Diagnostics.md'
+            stride:
+              - 'Roxy.Stride.slnx'
+              - 'source/Roxy.Entities.Stride/**'
+              - 'tests/Roxy.Entities.Stride.*/**'
+              - 'LICENSE.md'
             packaging:
-              - 'source/**'
+              - 'source/!(Roxy.Entities.Stride)/**'
               - 'Directory.Build.props'
               - 'Directory.Packages.props'
               - 'global.json'
               - 'NuGet.config'
               - 'LICENSE.md'
-              - '**/packages.lock.json'
+              - '{tests,benchmarks}/!(Roxy.Entities.Stride.*)/packages.lock.json'
             changelog:
               - 'cliff.toml'
               - 'CHANGELOG.md'
@@ -300,6 +307,66 @@ jobs:
       - name: Run the smoke on every supported Godot line
         run: ./tests/Roxy.Entities.Godot.Smoke/run.sh --rendered
 
+  stride:
+    name: Stride package & smokes
+    needs: changes
+    if: needs.changes.outputs.run_stride == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.target_ref }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Install virtual display, software Vulkan, and NativeAOT prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang zlib1g-dev xvfb xauth mesa-vulkan-drivers libvulkan1 \
+            libopenal1 fonts-liberation
+
+      - name: Restore local .NET tools
+        run: dotnet tool restore
+
+      - name: Restore packages
+        run: |
+          dotnet restore tests/Roxy.Entities.Stride.Smoke.Restore --locked-mode
+          dotnet restore Roxy.Stride.slnx --locked-mode
+
+      - name: Check NuGet dependencies for known vulnerabilities
+        run: ./.github/scripts/audit-packages.sh Roxy.Stride.slnx
+
+      - name: Build solution (Debug)
+        run: dotnet build Roxy.Stride.slnx -c Debug --no-restore
+
+      - name: Run ReSharper InspectCode
+        run: ./.github/scripts/inspect-stride.sh
+
+      - name: Verify ReSharper CleanupCode formatting
+        env:
+          FORMAT_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: ./.github/scripts/verify-formatting.sh "$FORMAT_BASE" Roxy.Stride.slnx
+
+      - name: Build solution (Release)
+        run: dotnet build Roxy.Stride.slnx -c Release --no-restore
+
+      - name: Run package tests
+        run: dotnet test --project tests/Roxy.Entities.Stride.Tests -c Release --no-build -- --minimum-expected-tests 1
+
+      - name: Pack and verify NuGet package layout
+        run: ./.github/scripts/pack-and-verify.sh --stride
+
+      - name: Run the smoke under JIT and NativeAOT
+        run: ./tests/Roxy.Entities.Stride.Smoke/run.sh
+
   package-audit:
     name: NuGet vulnerability & package layout audit
     needs: changes
@@ -327,16 +394,7 @@ jobs:
         run: dotnet restore Roxy.slnx --locked-mode
 
       - name: Check NuGet dependencies for known vulnerabilities
-        run: |
-          set -euo pipefail
-          report_path="$RUNNER_TEMP/vulnerable-packages.json"
-          dotnet list Roxy.slnx package --vulnerable --include-transitive --format json > "$report_path"
-          vuln_count=$(jq '[.projects[]?.frameworks[]? | (.topLevelPackages[]?, .transitivePackages[]?) | select(.vulnerabilities != null and (.vulnerabilities | length > 0))] | length' "$report_path")
-          if [ "$vuln_count" -ne 0 ]; then
-            cat "$report_path" >&2
-            echo "::error::Found ${vuln_count} vulnerable package reference(s)."
-            exit 1
-          fi
+        run: ./.github/scripts/audit-packages.sh Roxy.slnx
 
       - name: Pack and verify NuGet package layout
         run: ./.github/scripts/pack-and-verify.sh
