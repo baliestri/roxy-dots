@@ -24,8 +24,10 @@ public sealed class ComponentRegistry {
     }
   }
 
+  /// <summary>The number of registered component types, tags included.</summary>
   public int Count => _byType.Count;
 
+  /// <summary>Whether <typeparamref name="T" /> is registered, as a component or as a tag.</summary>
   public bool Contains<T>() where T : unmanaged, IComponent
     => _byType.ContainsKey(ComponentKey<T>.Value);
 

@@ -17,6 +17,10 @@ public sealed partial class CommandBuffer : IDisposable {
     ReserveCreated(0);
   }
 
+  /// <summary>
+  ///   The current lifecycle stage. Commands can be recorded only while it is
+  ///   <see cref="CommandBufferState.Recording" />.
+  /// </summary>
   public CommandBufferState State { get; private set; }
 
   internal CommandStorage Storage { get; }
@@ -52,6 +56,7 @@ public sealed partial class CommandBuffer : IDisposable {
     State = CommandBufferState.Recording;
   }
 
+  /// <summary>Returns the current counters of this buffer. Fails after the buffer was disposed.</summary>
   public CommandBufferStatistics GetStatistics() {
     ObjectDisposedException.ThrowIf(State == CommandBufferState.Disposed, this);
     return new CommandBufferStatistics(Storage.Count, Storage.CommandCapacity, Storage.PayloadBytes,

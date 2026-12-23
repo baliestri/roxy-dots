@@ -4,6 +4,7 @@
     <LangVersion>14</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageId>Roxy.Entities</PackageId>
     <Authors>Bruno Sales</Authors>
     <Company>baliestri</Company>

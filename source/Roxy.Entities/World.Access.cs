@@ -9,11 +9,19 @@ using Roxy.Entities.Storage;
 namespace Roxy.Entities;
 
 public sealed partial class World {
+  /// <summary>
+  ///   Acquires read access to entities and resources. Fails while the World is being written or changed. Dispose the
+  ///   scope to end the access.
+  /// </summary>
   public ReadScope Read() {
     EnsureAlive();
     return new ReadScope(this, _access.Acquire(AccessKind.Read));
   }
 
+  /// <summary>
+  ///   Acquires exclusive write access to entities and resources. Fails while any other access is active. Dispose the
+  ///   scope to end the access.
+  /// </summary>
   public WriteScope Write() {
     EnsureAlive();
     return new WriteScope(this, _access.Acquire(AccessKind.Write));

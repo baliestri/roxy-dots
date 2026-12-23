@@ -47,6 +47,7 @@ public sealed class CrowdRenderer<TTag> : IDisposable where TTag : unmanaged, IC
     Justification = "Public API for applications; the headless smoke that uses it is outside the solution.")]
   public int Capacity => _packer.Capacity;
 
+  /// <summary>Hides the crowd and releases the transform buffer. Disposing it again does nothing.</summary>
   public void Dispose() {
     if (_isDisposed) {
       return;

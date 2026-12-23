@@ -8,6 +8,7 @@ using Roxy.Entities.Registration;
 namespace Roxy.Entities;
 
 public sealed partial class World {
+  /// <summary>Starts the description of a query over this World.</summary>
   public QueryBuilder Query() {
     EnsureAlive();
     return new QueryBuilder(this, _components);
