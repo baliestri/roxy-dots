@@ -24,7 +24,7 @@ internal static partial class SmokeSystems {
   [System]
   [WithAll<Player>]
   [WithNone<Constructed>]
-  internal readonly partial struct HealPlayersSystem : ISystem {
+  internal readonly partial record struct HealPlayersSystem : ISystem {
     public void Execute(Entity entity, ref Health health, [Input] in Health amount)
       => health.Value += amount.Value + (entity.Generation > 0 ? 0 : 1000);
   }

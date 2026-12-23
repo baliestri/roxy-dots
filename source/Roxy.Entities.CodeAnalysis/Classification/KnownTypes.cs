@@ -72,6 +72,16 @@ internal static class KnownTypes {
     return false;
   }
 
+  /// <summary>The keywords that declare the type, which every partial declaration of it has to repeat.</summary>
+  internal static string KeywordOf(INamedTypeSymbol type)
+    => type switch {
+      { IsRecord: true, TypeKind: TypeKind.Struct } => "record struct",
+      { IsRecord: true } => "record",
+      { TypeKind: TypeKind.Struct } => "struct",
+      { TypeKind: TypeKind.Interface } => "interface",
+      var _ => "class"
+    };
+
   internal static bool Implements(ITypeSymbol type, string metadataName) {
     foreach (var candidate in type.AllInterfaces)
       if (Is(candidate, metadataName)) {

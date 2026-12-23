@@ -268,7 +268,7 @@ internal static class SystemClassifier {
     var containers = ImmutableArray.CreateBuilder<string>();
     var hint = type.Name;
     for (var container = type.ContainingType; container is not null; container = container.ContainingType) {
-      containers.Insert(0, "partial " + Keyword(container) + " " + container.Name);
+      containers.Insert(0, "partial " + KnownTypes.KeywordOf(container) + " " + container.Name);
       hint = container.Name + "." + hint;
     }
 
@@ -279,7 +279,8 @@ internal static class SystemClassifier {
       hint = containingNamespace + "." + hint;
     }
 
-    return new SystemModel(containingNamespace, new EquatableArray<string>(containers.ToImmutable()), type.Name,
+    return new SystemModel(containingNamespace, new EquatableArray<string>(containers.ToImmutable()),
+      KnownTypes.KeywordOf(type), type.Name,
       hint, new EquatableArray<ParameterModel>(parameters), filters.All, filters.Any, filters.None) {
       Changed = filters.Changed,
       RunBefore = filters.RunBefore,
@@ -309,15 +310,6 @@ internal static class SystemClassifier {
 
     return true;
   }
-
-  private static string Keyword(INamedTypeSymbol type)
-    => type switch {
-      { IsRecord: true, TypeKind: TypeKind.Struct } => "record struct",
-      { IsRecord: true } => "record",
-      { TypeKind: TypeKind.Struct } => "struct",
-      { TypeKind: TypeKind.Interface } => "interface",
-      var _ => "class"
-    };
 
   private static Location LocationOf(ISymbol symbol)
     => symbol.Locations.Length == 0 ? Location.None : symbol.Locations[0];

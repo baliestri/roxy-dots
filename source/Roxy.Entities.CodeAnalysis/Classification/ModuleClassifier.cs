@@ -35,7 +35,7 @@ internal static class ModuleClassifier {
       : type.ContainingNamespace.ToDisplayString();
     var hintName = containingNamespace.Length == 0 ? type.Name : containingNamespace + "." + type.Name;
     return new ModuleClassification(
-      new ModuleModel(containingNamespace, type.Name, hintName,
+      new ModuleModel(containingNamespace, KnownTypes.KeywordOf(type), type.Name, hintName,
         new EquatableArray<ComponentModel>(listed.ToImmutable()),
         new EquatableArray<ResourceModel>(resources.ToImmutable())),
       unmapped.ToImmutable());

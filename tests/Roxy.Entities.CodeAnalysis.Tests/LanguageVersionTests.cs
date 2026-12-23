@@ -52,6 +52,17 @@ public sealed class LanguageVersionTests {
         public void Execute(ref Position position, OptionalWrite<Shield> shield, [Resource] in Gravity gravity,
           CommandBuffer commands) { }
       }
+
+      [Component] public record struct Mass(float Value) : IComponent;
+
+      public partial record struct Physics
+      {
+        [System]
+        public readonly partial record struct Fall(float Scale) : ISystem
+        {
+          public void Execute(ref Mass mass) => mass.Value *= Scale;
+        }
+      }
     }
     """;
 
@@ -61,7 +72,7 @@ public sealed class LanguageVersionTests {
 
     var (output, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(parseOptions, SOURCE), parseOptions);
 
-    Assert.Equal(4, result.GeneratedTrees.Length);
+    Assert.Equal(5, result.GeneratedTrees.Length);
     Assert.Empty(result.Diagnostics);
     Assert.Empty(GeneratorHarness.Errors(output));
   }

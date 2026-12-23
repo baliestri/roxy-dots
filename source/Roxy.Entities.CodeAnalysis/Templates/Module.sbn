@@ -7,7 +7,7 @@
 namespace {{ namespace }}
 {
 {{~ end ~}}
-partial struct {{ name }} : global::Roxy.Entities.IModule
+partial {{ keyword }} {{ name }} : global::Roxy.Entities.IModule
 {
   static void global::Roxy.Entities.IModule.Register(global::Roxy.Entities.RuntimeBuilder builder)
   {

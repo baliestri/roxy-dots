@@ -13,7 +13,7 @@ public sealed class ModuleGenerationTests {
   [Fact]
   public void Generated_module_registers_local_components_tags_and_listed_closures() {
     var runtime = new RuntimeBuilder().AddModule<TestModule>().Build();
-    Assert.Equal(8, runtime.Components.Count);
+    Assert.Equal(10, runtime.Components.Count);
     // A type that can be disabled is registered like any other component or tag.
     Assert.True(runtime.Components.Contains<Stunned>());
     Assert.True(runtime.Components.Contains<Visible>());
@@ -52,7 +52,7 @@ public sealed class ModuleGenerationTests {
     builder.RegisterComponent<Value<int>>("Roxy.Entities.CodeAnalysis.Tests.Fixtures.GeneratedComponents.Value<int>");
     builder.RegisterTag<Player>("Roxy.Entities.CodeAnalysis.Tests.Fixtures.GeneratedComponents.Player");
     Assert.Throws<InvalidOperationException>(() => builder.RegisterComponent<Health>("Health"));
-    Assert.Equal(8, builder.Build().Components.Count);
+    Assert.Equal(10, builder.Build().Components.Count);
   }
 
   [Fact]

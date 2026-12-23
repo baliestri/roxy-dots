@@ -23,6 +23,7 @@ internal static class ModuleTemplateModel {
 
     var model = TemplateRenderer.CreateObject();
     model.SetValue("namespace", module.Namespace, true);
+    model.SetValue("keyword", module.Keyword, true);
     model.SetValue("name", module.Name, true);
     model.SetValue("registrations", registrations, true);
     model.SetValue("mappers", mappers, true);

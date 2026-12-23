@@ -3,7 +3,7 @@
 
 using System.Text;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using Roxy.Entities.CodeAnalysis.Classification;
 using Roxy.Entities.CodeAnalysis.Models;
@@ -21,10 +21,14 @@ public sealed class RoxyGenerator : IIncrementalGenerator {
     RegisterSystems(context);
   }
 
+  // A record struct is a record declaration, not a struct one; a record class is never valid here.
+  private static bool IsStruct(SyntaxNode node)
+    => node.IsKind(SyntaxKind.StructDeclaration) || node.IsKind(SyntaxKind.RecordStructDeclaration);
+
   // One output per system: editing a system regenerates only its own runner.
   private static void RegisterSystems(IncrementalGeneratorInitializationContext context) {
     var systems = context.SyntaxProvider.ForAttributeWithMetadataName(KnownTypes.SYSTEM_ATTRIBUTE,
-        static (node, _) => node is StructDeclarationSyntax,
+        static (node, _) => IsStruct(node),
         static (syntax, cancellationToken)
           => SystemClassifier.Classify((INamedTypeSymbol)syntax.TargetSymbol, cancellationToken).Model)
       .Where(static model => model is not null)
@@ -37,7 +41,7 @@ public sealed class RoxyGenerator : IIncrementalGenerator {
 
   private static void RegisterModule(IncrementalGeneratorInitializationContext context) {
     var modules = context.SyntaxProvider.ForAttributeWithMetadataName(KnownTypes.MODULE_ATTRIBUTE,
-        static (node, _) => node is StructDeclarationSyntax,
+        static (node, _) => IsStruct(node),
         static (syntax, cancellationToken)
           => ModuleClassifier.Classify((INamedTypeSymbol)syntax.TargetSymbol, cancellationToken).Model)
       .Where(static model => model is not null)
@@ -70,7 +74,7 @@ public sealed class RoxyGenerator : IIncrementalGenerator {
   private static IncrementalValueProvider<EquatableArray<ComponentModel>> LocalComponents(
     IncrementalGeneratorInitializationContext context, string attribute)
     => context.SyntaxProvider.ForAttributeWithMetadataName(attribute,
-        static (node, _) => node is StructDeclarationSyntax,
+        static (node, _) => IsStruct(node),
         static (syntax, _) =>
         {
           var type = (INamedTypeSymbol)syntax.TargetSymbol;

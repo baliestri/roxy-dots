@@ -8,7 +8,7 @@ namespace {{ namespace }}
 {{ container }}
 {
 {{~ end ~}}
-partial struct {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulable<{{ name }}>{{ end }}
+partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISchedulable<{{ name }}>{{ end }}
 {
   /// <summary>Prepares a runner bound to <paramref name="world" />. The runner does not own the World.</summary>
   public static Runner Prepare(global::Roxy.Entities.World world) => new(world);
