@@ -54,6 +54,7 @@ public readonly ref struct QueryReadScope {
     (_dispatch ?? new ChunkDispatch()).Run(owner, _plan!, _token, _since, work, null, commands);
   }
 
+  /// <summary>Enumerates the chunks the query selects.</summary>
   public Enumerator GetEnumerator() {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
@@ -64,11 +65,13 @@ public readonly ref struct QueryReadScope {
   public ref readonly T Resource<T>() where T : unmanaged
     => ref Owner.GetResource<T>(_token, AccessKind.Read);
 
+  /// <summary>Ends the access. Disposing it again does nothing.</summary>
   public void Dispose()
     => _owner?.Release(_token);
 
   private World Owner => _owner ?? throw new InvalidOperationException("Scope has no owning World.");
 
+  /// <summary>Enumerates the chunks of a read traversal.</summary>
   public ref struct Enumerator {
     private QueryCursor _cursor;
     private readonly World? _owner;
@@ -82,6 +85,7 @@ public readonly ref struct QueryReadScope {
       _cursor = new QueryCursor(plan, since);
     }
 
+    /// <summary>The chunk at the current position.</summary>
     public QueryReadChunk Current {
       get
       {
@@ -91,6 +95,7 @@ public readonly ref struct QueryReadScope {
       }
     }
 
+    /// <summary>Advances to the next selected chunk. Returns false when there is none.</summary>
     public bool MoveNext() {
       Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
       return _cursor.MoveNext();

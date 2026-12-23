@@ -17,6 +17,7 @@ public readonly ref struct OptionalWrite<T> where T : unmanaged, IComponent {
   public OptionalWrite(ref T value)
     => _value = ref value;
 
+  /// <summary>Whether the entity has the component.</summary>
   public bool HasValue => !Unsafe.IsNullRef(ref _value);
 
   /// <summary>The component itself, not a copy. Fails when there is none.</summary>

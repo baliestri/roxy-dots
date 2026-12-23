@@ -23,6 +23,7 @@ public sealed class QueryBuilder {
     _components = components;
   }
 
+  /// <summary>Requires <typeparamref name="T" /> without giving access to its data. Tags are accepted.</summary>
   public QueryBuilder All<T>() where T : unmanaged, IComponent {
     _all.Add(_owner.ResolveQueryComponent<T>().Id);
     return this;
@@ -35,6 +36,9 @@ public sealed class QueryBuilder {
     return this;
   }
 
+  /// <summary>
+  ///   Adds <typeparamref name="T" /> to the Any group. An entity needs at least one component of the group.
+  /// </summary>
   public QueryBuilder Any<T>() where T : unmanaged, IComponent {
     var component = _owner.ResolveQueryComponent<T>();
     _any.Add(component.Id);
@@ -42,11 +46,15 @@ public sealed class QueryBuilder {
     return this;
   }
 
+  /// <summary>
+  ///   Excludes entities that have <typeparamref name="T" />. One that can be disabled excludes only while enabled.
+  /// </summary>
   public QueryBuilder None<T>() where T : unmanaged, IComponent {
     _none.Add(_owner.ResolveQueryComponent<T>().Id);
     return this;
   }
 
+  /// <summary>Requires <typeparamref name="T" /> and authorizes reading it. Tags are rejected.</summary>
   public QueryBuilder Read<T>() where T : unmanaged, IComponent {
     var component = _owner.ResolveQueryComponent<T>();
     if (component.IsTag) {
@@ -57,6 +65,10 @@ public sealed class QueryBuilder {
     return this;
   }
 
+  /// <summary>
+  ///   Requires <typeparamref name="T" /> and authorizes writing it, so the query needs write access. Tags are
+  ///   rejected.
+  /// </summary>
   public QueryBuilder Write<T>() where T : unmanaged, IComponent {
     var component = _owner.ResolveQueryComponent<T>();
     if (component.IsTag) {
@@ -107,6 +119,9 @@ public sealed class QueryBuilder {
     return this;
   }
 
+  /// <summary>
+  ///   Creates a reusable query from the current description. Later changes to this builder do not affect it.
+  /// </summary>
   public PreparedQuery Prepare() {
     _owner.EnsureQueryAlive();
     var definition = QueryDefinition.Create(_components, CollectionsMarshal.AsSpan(_all),

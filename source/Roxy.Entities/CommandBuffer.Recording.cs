@@ -24,9 +24,14 @@ public sealed partial class CommandBuffer {
   public void Add<T>(DeferredEntity entity, in T value) where T : unmanaged, IComponent
     => RecordValue(CommandKind.AddValue, Target(entity), in value);
 
+  /// <summary>
+  ///   Records the removal of <typeparamref name="T" />. Playback fails with
+  ///   <see cref="PlaybackError.ComponentAbsent" /> when the entity lacks it.
+  /// </summary>
   public void Remove<T>(Entity entity) where T : unmanaged, IComponent
     => RecordWithoutValue<T>(CommandKind.Remove, Target(entity));
 
+  /// <inheritdoc cref="Remove{T}(Entity)" />
   public void Remove<T>(DeferredEntity entity) where T : unmanaged, IComponent
     => RecordWithoutValue<T>(CommandKind.Remove, Target(entity));
 
@@ -49,9 +54,11 @@ public sealed partial class CommandBuffer {
   public void SetEnabled<T>(DeferredEntity entity, bool enabled) where T : unmanaged, IEnableableComponent
     => RecordWithoutValue<T>(enabled ? CommandKind.Enable : CommandKind.Disable, Target(entity));
 
+  /// <summary>Records the destruction of an entity together with its components.</summary>
   public void Destroy(Entity entity)
     => Append(Record(CommandKind.Destroy, Target(entity), default, 0), []);
 
+  /// <inheritdoc cref="Destroy(Entity)" />
   public void Destroy(DeferredEntity entity)
     => Append(Record(CommandKind.Destroy, Target(entity), default, 0), []);
 

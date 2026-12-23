@@ -31,18 +31,23 @@ public readonly struct DeferredEntity : IEquatable<DeferredEntity> {
   /// <summary>Identifies the recording; a buffer starts a new one on every Reset.</summary>
   internal int Epoch { get; }
 
+  /// <summary>Whether both values refer to the same creation of the same recording of one buffer.</summary>
   public bool Equals(DeferredEntity other)
     => ReferenceEquals(Owner, other.Owner) && Index == other.Index && Epoch == other.Epoch;
 
+  /// <inheritdoc />
   public override bool Equals(object? obj)
     => obj is DeferredEntity other && Equals(other);
 
+  /// <inheritdoc />
   public override int GetHashCode()
     => HashCode.Combine(RuntimeHelpers.GetHashCode(Owner), Index, Epoch);
 
+  /// <inheritdoc cref="Equals(DeferredEntity)" />
   public static bool operator ==(DeferredEntity left, DeferredEntity right)
     => left.Equals(right);
 
+  /// <summary>Whether the values refer to different creations.</summary>
   public static bool operator !=(DeferredEntity left, DeferredEntity right)
     => !left.Equals(right);
 }

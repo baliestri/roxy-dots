@@ -40,6 +40,7 @@ public readonly ref struct QueryReadChunk {
     }
   }
 
+  /// <summary>The number of rows, including those that <see cref="Matches" /> leaves out.</summary>
   public int Count {
     get
     {
@@ -48,6 +49,7 @@ public readonly ref struct QueryReadChunk {
     }
   }
 
+  /// <summary>Borrows the entity of every row, in the same order as the component columns.</summary>
   public unsafe ReadOnlySpan<Entity> Entities {
     get
     {

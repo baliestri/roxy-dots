@@ -17,6 +17,7 @@ public readonly ref struct OptionalRead<T> where T : unmanaged, IComponent {
   public OptionalRead(ref readonly T value)
     => _value = ref value;
 
+  /// <summary>Whether the entity has the component.</summary>
   public bool HasValue => !Unsafe.IsNullRef(in _value);
 
   /// <summary>The component itself, not a copy. Fails when there is none.</summary>

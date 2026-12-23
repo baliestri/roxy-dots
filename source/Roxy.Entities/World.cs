@@ -44,11 +44,15 @@ public sealed partial class World : IDisposable {
     _emptyArchetype = _archetypes.GetOrCreate([]);
   }
 
+  /// <summary>
+  ///   Identifies this World in the entities it creates. It is unique within the process and never zero.
+  /// </summary>
   public ulong Id { get; }
 
   /// <summary>The pool of the runtime that created this World, or null. Disposing the World leaves it alone.</summary>
   internal WorkerPool? Workers { get; }
 
+  /// <summary>The number of living entities.</summary>
   public uint EntityCount {
     get
     {
@@ -57,6 +61,7 @@ public sealed partial class World : IDisposable {
     }
   }
 
+  /// <summary>Releases the native storage. Entities and scopes of this World cannot be used afterwards.</summary>
   public void Dispose() {
     if (_access.IsDisposed) {
       return;
@@ -68,6 +73,7 @@ public sealed partial class World : IDisposable {
     _resources.Dispose();
   }
 
+  /// <summary>Whether the entity belongs to this World and is alive. Handles of other Worlds are accepted.</summary>
   public bool Exists(Entity entity) {
     EnsureAlive();
     return entity.WorldId == Id && _entities.TryLocate(entity.Index, entity.Generation, out var _);

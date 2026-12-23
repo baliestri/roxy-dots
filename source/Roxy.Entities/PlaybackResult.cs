@@ -11,8 +11,10 @@ namespace Roxy.Entities;
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct PlaybackResult(int AppliedCount, int FailedCommandIndex, PlaybackError Error) {
+  /// <summary>Whether every recorded command was applied.</summary>
   public bool Succeeded => Error == PlaybackError.None;
 
+  /// <summary>The group of <see cref="Error" />, which suggests how to react to it.</summary>
   public PlaybackErrorCategory Category
     => Error switch {
       PlaybackError.None => PlaybackErrorCategory.None,

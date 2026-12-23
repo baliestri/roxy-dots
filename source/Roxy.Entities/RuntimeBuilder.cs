@@ -16,6 +16,10 @@ public sealed class RuntimeBuilder {
   private bool _built;
   private WorkerPool? _workers;
 
+  /// <summary>
+  ///   Registers a component without a layout hash. Snapshots match it by <paramref name="displayName" />. Equivalent
+  ///   repeated registrations are idempotent; conflicting ones fail.
+  /// </summary>
   public RuntimeBuilder RegisterComponent<T>(string displayName) where T : unmanaged, IComponent
     => Register<T>(displayName, false, 0);
 
@@ -27,6 +31,10 @@ public sealed class RuntimeBuilder {
   public RuntimeBuilder RegisterComponent<T>(string displayName, ulong layoutHash) where T : unmanaged, IComponent
     => Register<T>(displayName, false, layoutHash);
 
+  /// <summary>
+  ///   Registers a tag, a component without data. Snapshots match it by <paramref name="displayName" />. Equivalent
+  ///   repeated registrations are idempotent; conflicting ones fail.
+  /// </summary>
   public RuntimeBuilder RegisterTag<T>(string displayName) where T : unmanaged, IComponent
     => Register<T>(displayName, true, 0);
 
@@ -106,6 +114,7 @@ public sealed class RuntimeBuilder {
     return this;
   }
 
+  /// <summary>Creates the runtime and closes this builder, which accepts no further calls.</summary>
   public Runtime Build() {
     ThrowIfBuilt();
     // Mappers may be added before or after their type, so they are matched only now.

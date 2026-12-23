@@ -9,6 +9,7 @@ using Roxy.Entities.Storage;
 namespace Roxy.Entities;
 
 public sealed partial class World {
+  /// <summary>Creates an entity without components. Fails while any access is active.</summary>
   public Entity Create() {
     EnsureAlive();
     var token = _access.Acquire(AccessKind.Structural);
@@ -45,6 +46,9 @@ public sealed partial class World {
     }
   }
 
+  /// <summary>
+  ///   Destroys an entity and its components. Fails when it is not alive or while any access is active.
+  /// </summary>
   public void Destroy(Entity entity) {
     EnsureAlive();
     var token = _access.Acquire(AccessKind.Structural);
@@ -56,12 +60,23 @@ public sealed partial class World {
     }
   }
 
+  /// <summary>
+  ///   Adds <typeparamref name="T" /> with its data set to zero bytes, or adds a tag. Fails when the entity already has
+  ///   it or while any access is active.
+  /// </summary>
   public void Add<T>(Entity entity) where T : unmanaged, IComponent
     => AddCore(entity, default(T), false);
 
+  /// <summary>
+  ///   Adds <typeparamref name="T" /> with a shallow copy of <paramref name="value" />. Tags are rejected. Fails when
+  ///   the entity already has the component or while any access is active.
+  /// </summary>
   public void Add<T>(Entity entity, in T value) where T : unmanaged, IComponent
     => AddCore(entity, in value, true);
 
+  /// <summary>
+  ///   Removes <typeparamref name="T" /> and its data. Fails when the entity lacks it or while any access is active.
+  /// </summary>
   public void Remove<T>(Entity entity) where T : unmanaged, IComponent {
     EnsureAlive();
     var token = _access.Acquire(AccessKind.Structural);

@@ -17,11 +17,13 @@ public sealed class Runtime {
     _resources = resources ?? ResourceRegistry.Empty;
   }
 
+  /// <summary>The component types registered in this runtime.</summary>
   public ComponentRegistry Components { get; }
 
   /// <summary>The pool the application lent to this runtime, or null. The runtime does not own it.</summary>
   public WorkerPool? Workers { get; }
 
+  /// <summary>Creates a new World using the shared native allocator.</summary>
   public World CreateWorld()
     => CreateWorld(AlignedNativeAllocator.Shared);
 

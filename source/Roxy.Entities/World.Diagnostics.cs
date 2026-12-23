@@ -6,6 +6,7 @@ using Roxy.Entities.Storage;
 namespace Roxy.Entities;
 
 public sealed partial class World {
+  /// <summary>Returns the current counters of this World.</summary>
   public WorldStatistics GetStatistics() {
     EnsureAlive();
     // Every value comes from a maintained counter; nothing is enumerated or formatted here.
