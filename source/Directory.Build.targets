@@ -52,7 +52,7 @@
       <Version>$(FileVersion)</Version>
       <InformationalVersion>$(FormattedVersion)</InformationalVersion>
       <ProductVersion>$(FormattedVersion)</ProductVersion>
-      <PackageVersion>$(BuildVersion)</PackageVersion>
+      <PackageVersion>$(BuildVersion)$(PackagePrerelease)</PackageVersion>
       <NuGetVersion>$(BuildVersion)</NuGetVersion>
       <AssemblyVersion>$(FileVersion)</AssemblyVersion>
     </PropertyGroup>
