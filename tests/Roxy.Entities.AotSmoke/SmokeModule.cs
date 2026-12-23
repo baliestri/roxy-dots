@@ -6,4 +6,6 @@ namespace Roxy.Entities.AotSmoke;
 /// <summary>The module of the smoke assembly; its registration is generated at build time.</summary>
 [Module]
 [Registers<SmokeComponents.Value<int>>]
+[Registers<SmokeComponents.Value<Entity>>]
+[RegistersResource<SmokeComponents.Squad>("squad")]
 internal partial struct SmokeModule;

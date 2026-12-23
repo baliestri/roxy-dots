@@ -19,11 +19,13 @@ public readonly ref struct WriteScope {
   public ref T Get<T>(Entity entity) where T : unmanaged, IComponent
     => ref Owner.GetWrite<T>(_token, entity);
 
+  /// <summary>Replaces the data of <typeparamref name="T" /> on the entity. It never adds the component.</summary>
   public void Set<T>(Entity entity, in T value) where T : unmanaged, IComponent {
     var snapshot = value;
     Owner.GetWrite<T>(_token, entity) = snapshot;
   }
 
+  /// <inheritdoc cref="ReadScope.Has{T}" />
   public bool Has<T>(Entity entity) where T : unmanaged, IComponent
     => Owner.Has<T>(_token, entity);
 
@@ -44,6 +46,7 @@ public readonly ref struct WriteScope {
   public ref T Resource<T>() where T : unmanaged
     => ref Owner.GetResource<T>(_token, AccessKind.Write);
 
+  /// <summary>Ends the access. Disposing it again does nothing.</summary>
   public void Dispose()
     => _owner?.Release(_token);
 

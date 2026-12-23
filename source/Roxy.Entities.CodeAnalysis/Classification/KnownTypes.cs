@@ -14,6 +14,7 @@ internal static class KnownTypes {
   internal const string TAG_ATTRIBUTE = "Roxy.Entities.TagAttribute";
   internal const string MODULE_ATTRIBUTE = "Roxy.Entities.ModuleAttribute";
   internal const string REGISTERS_ATTRIBUTE = "Roxy.Entities.RegistersAttribute`1";
+  internal const string REGISTERS_RESOURCE_ATTRIBUTE = "Roxy.Entities.RegistersResourceAttribute`1";
   internal const string SYSTEM_ATTRIBUTE = "Roxy.Entities.SystemAttribute";
   internal const string INPUT_ATTRIBUTE = "Roxy.Entities.InputAttribute";
   internal const string RESOURCE_ATTRIBUTE = "Roxy.Entities.ResourceAttribute";
@@ -70,6 +71,16 @@ internal static class KnownTypes {
 
     return false;
   }
+
+  /// <summary>The keywords that declare the type, which every partial declaration of it has to repeat.</summary>
+  internal static string KeywordOf(INamedTypeSymbol type)
+    => type switch {
+      { IsRecord: true, TypeKind: TypeKind.Struct } => "record struct",
+      { IsRecord: true } => "record",
+      { TypeKind: TypeKind.Struct } => "struct",
+      { TypeKind: TypeKind.Interface } => "interface",
+      var _ => "class"
+    };
 
   internal static bool Implements(ITypeSymbol type, string metadataName) {
     foreach (var candidate in type.AllInterfaces)

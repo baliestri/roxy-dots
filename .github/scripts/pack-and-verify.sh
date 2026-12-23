@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 # Packs every published project into artifacts/packages and checks what each package contains.
 # Usage: pack-and-verify.sh [expected-version]
+#        pack-and-verify.sh --stride
 # The solution must be restored. Without an expected version, the one resolved from Git is used.
+# With --stride, only Roxy.Entities.Stride is packed: it belongs to Roxy.Stride.slnx and is not released yet.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+stride=false
+if [ "${1:-}" = --stride ]; then
+  stride=true
+  shift
+fi
 expected_version="${1:-}"
 output=artifacts/packages
 
@@ -56,18 +63,32 @@ pack() {
   done
 }
 
+# The exact text also proves that the dependency does not exclude the generator and analyzers.
+require_runtime() {
+  if ! grep -Fq "<dependency id=\"Roxy.Entities\" version=\"$1\" include=\"All\" />" <<<"$nuspec"; then
+    printf '%s\n' "$nuspec" >&2
+    fail "'${nupkg}' must depend on all of Roxy.Entities $1."
+  fi
+}
+
 rm -rf "$output"
+
+if [ "$stride" = true ]; then
+  pack Roxy.Entities.Stride
+  # The beta of Stride makes this package a preview of the version that the others have.
+  require_runtime "${expected_version%-preview}"
+  if grep -Fq 'Stride.AssetCompiler' <<<"$nuspec"; then
+    fail "'${nupkg}' must leave the asset compiler to the application."
+  fi
+  exit 0
+fi
 
 pack Roxy.Entities \
   analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.dll \
   analyzers/dotnet/cs/Roxy.Entities.CodeAnalysis.CodeFixes.dll
-if grep -Fq 'GodotSharp' <<<"$nuspec"; then
-  fail "'${nupkg}' must not depend on Godot."
+if grep -Eq 'GodotSharp|Stride' <<<"$nuspec"; then
+  fail "'${nupkg}' must not depend on an engine."
 fi
 
 pack Roxy.Entities.Godot
-# The exact text also proves that the dependency does not exclude the generator and analyzers.
-if ! grep -Fq "<dependency id=\"Roxy.Entities\" version=\"${expected_version}\" include=\"All\" />" <<<"$nuspec"; then
-  printf '%s\n' "$nuspec" >&2
-  fail "'${nupkg}' must depend on all of Roxy.Entities ${expected_version}."
-fi
+require_runtime "$expected_version"

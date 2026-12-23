@@ -205,8 +205,8 @@ public sealed class RegistryTests {
 
   [Fact]
   public void Snapshot_owns_its_collections_and_indexes_by_id_not_enumeration_order() {
-    var position = new RegisteredComponent(new ComponentTypeId(1), 12, false, nameof(Position));
-    var velocity = new RegisteredComponent(new ComponentTypeId(2), 12, false, nameof(Velocity));
+    var position = new RegisteredComponent(typeof(Position), new ComponentTypeId(1), 12, false, nameof(Position));
+    var velocity = new RegisteredComponent(typeof(Velocity), new ComponentTypeId(2), 12, false, nameof(Velocity));
     var registrations = new Dictionary<object, RegisteredComponent>(ReferenceEqualityComparer.Instance) {
       [ComponentKey<Velocity>.Value] = velocity,
       [ComponentKey<Position>.Value] = position
@@ -214,7 +214,8 @@ public sealed class RegistryTests {
     var registry = new ComponentRegistry(registrations);
 
     registrations.Clear();
-    registrations.Add(ComponentKey<Player>.Value, new RegisteredComponent(new ComponentTypeId(1), 0, true, "Player"));
+    registrations.Add(ComponentKey<Player>.Value,
+      new RegisteredComponent(typeof(Player), new ComponentTypeId(1), 0, true, "Player"));
 
     Assert.Equal(2, registry.Count);
     Assert.Equal(position, registry.Resolve<Position>());

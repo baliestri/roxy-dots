@@ -3,9 +3,10 @@ dotnet = ["lts", "8"]
 
 [vars]
 # Modified (staged or not) and untracked C# files since HEAD, as a ';' separated list for `dotnet jb --include`.
+# The Stride projects belong to Roxy.Stride.slnx, and CleanupCode fails when it finds nothing to clean.
 changed_cs = """
-{% set tracked = exec(command='git diff --name-only --diff-filter=d HEAD -- "*.cs"') %}\
-{% set untracked = exec(command='git ls-files --others --exclude-standard -- "*.cs"') %}\
+{% set tracked = exec(command='git diff --name-only --diff-filter=d HEAD -- "*.cs" ":(exclude)*/Roxy.Entities.Stride*"') %}\
+{% set untracked = exec(command='git ls-files --others --exclude-standard -- "*.cs" ":(exclude)*/Roxy.Entities.Stride*"') %}\
 {{ [tracked | trim, untracked | trim] | join(sep="\n") | trim | split(pat="\n") | join(sep=";") }}"""
 
 [tasks.restore]
@@ -109,6 +110,34 @@ run = [
 [tasks."godot:smoke"]
 description = "Run Roxy.Entities.Godot.Smoke in headless Godot 4.4 and 4.8 (Linux x64)"
 run = "./tests/Roxy.Entities.Godot.Smoke/run.sh"
+
+[tasks."stride:restore"]
+description = "Restore Roxy.Stride.slnx, and what the asset compiler of Stride needs on Linux"
+run = [
+  "dotnet restore tests/Roxy.Entities.Stride.Smoke.Restore",
+  "dotnet restore Roxy.Stride.slnx",
+]
+
+[tasks."stride:smoke"]
+description = "Run Roxy.Entities.Stride.Smoke under JIT and NativeAOT (Linux x64, with xvfb-run and lavapipe)"
+depends = ["stride:restore"]
+run = "./tests/Roxy.Entities.Stride.Smoke/run.sh"
+
+[tasks."stride:pack"]
+description = "Pack Roxy.Entities.Stride (Release) into artifacts/packages"
+run = "dotnet pack source/Roxy.Entities.Stride/Roxy.Entities.Stride.csproj -c Release -o artifacts/packages"
+
+[tasks."stride:validate"]
+description = "Run inspectcode, cleanupcode, builds, and tests on Roxy.Stride.slnx (Linux x64)"
+depends = ["stride:restore"]
+run = [
+  "dotnet build Roxy.Stride.slnx -c Debug --no-restore",
+  "./.github/scripts/inspect-stride.sh",
+  """dotnet jb cleanupcode --profile="Built-in: Full Cleanup" --include="source/Roxy.Entities.Stride/**.cs;tests/Roxy.Entities.Stride.Tests/**.cs;tests/Roxy.Entities.Stride.Smoke/**.cs" Roxy.Stride.slnx""",
+  "dotnet build Roxy.Stride.slnx -c Release --no-restore",
+  "dotnet test --project tests/Roxy.Entities.Stride.Tests -c Debug -- --minimum-expected-tests 1",
+  "dotnet test --project tests/Roxy.Entities.Stride.Tests -c Release -- --minimum-expected-tests 1",
+]
 
 [tasks.benchmark]
 description = "Run Roxy.Entities.Benchmarks in Release (--quick)"

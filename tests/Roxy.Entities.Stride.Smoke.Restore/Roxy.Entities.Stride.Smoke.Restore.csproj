@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Restored, never built or shipped. The asset compiler of Stride downloads its own dependencies with an embedded NuGet
+    client that rejects the signatures of old packages on Linux. Restoring them with the SDK first leaves them in the
+    cache, with their signatures verified. Pruning would skip exactly those packages.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Stride.AssetCompiler" />
+    <!-- System.Private.Uri 4.3.0, which only the asset compiler asks for. Any other advisory still fails the restore. -->
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-x5qj-9vmx-7g6g" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-5f2m-466j-3848" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-xhfc-gr8f-ffwc" />
+  </ItemGroup>
+</Project>

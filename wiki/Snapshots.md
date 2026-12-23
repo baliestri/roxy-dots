@@ -9,18 +9,16 @@ The types are in the `Roxy.Entities.Serialization` namespace.
 ## Example
 
 This complete `Program.cs` saves a World with a component that refers to another entity, restores it into a
-second World, and patches the reference so that it points into the new World:
+second World, where the reference points at the restored entity:
 
 ```csharp
 using System;
 using System.Buffers;
-using System.Runtime.InteropServices;
 using Roxy.Entities;
 using Roxy.Entities.Serialization;
 
 var runtime = new RuntimeBuilder()
   .AddModule<GameModule>()
-  .RegisterResource<Score>("Score") // only registered resources are saved
   .Build();
 
 using var source = runtime.CreateWorld();
@@ -35,12 +33,12 @@ var buffer = new ArrayBufferWriter<byte>();
 WorldSnapshot.Write(source, buffer);
 
 using var target = runtime.CreateWorld(); // must be empty
-WorldSnapshot.Read(target, buffer.WrittenSpan, new SnapshotOptions { EntityRemapper = new FollowsRemapper() });
+WorldSnapshot.Read(target, buffer.WrittenSpan);
 
 Console.WriteLine(target.EntityCount);   // 2
 Console.WriteLine(target.Exists(leader)); // False: the old handle names the source World
 
-// The restored follower is found through a query; its Follows was patched to name the target World.
+// The restored follower is found through a query; its Follows names the target World.
 var followed = default(Entity);
 var follows = target.Query().Read<Follows>().Prepare();
 using (var read = follows.Read())
@@ -58,6 +56,7 @@ using (var scope = target.Read())
 }
 
 [Module]
+[RegistersResource<Score>("Score")] // only registered resources are saved
 public partial struct GameModule;
 
 [Component]
@@ -76,31 +75,6 @@ public struct Score
 {
   public int Points;
 }
-
-public sealed class FollowsRemapper : IEntityRemapper
-{
-  public void RemapComponent(string displayName, Span<byte> rawData, int count, int stride, ulong sourceWorldId,
-    ulong targetWorldId)
-  {
-    if (displayName != "Follows") // a module registers a component under its full type name
-    {
-      return;
-    }
-
-    foreach (ref var follows in MemoryMarshal.Cast<byte, Follows>(rawData))
-    {
-      if (follows.Target.WorldId == sourceWorldId)
-      {
-        // Entity has no public constructor: its first field, WorldId, is rewritten in place.
-        MemoryMarshal.Write(MemoryMarshal.AsBytes(new Span<Follows>(ref follows)), targetWorldId);
-      }
-    }
-  }
-
-  public void RemapResource(string displayName, Span<byte> rawData, ulong sourceWorldId, ulong targetWorldId)
-  {
-  }
-}
 ```
 
 ## Writing
@@ -116,9 +90,10 @@ public sealed class FollowsRemapper : IEntityRemapper
     every component column, and which rows have each [enableable component](Queries.md) enabled;
   - the change version of the World and of each column, so that change filters behave the same after a
     restore;
-  - unless `IncludeResources` is false, the resources registered with `RuntimeBuilder.RegisterResource`.
+  - unless `IncludeResources` is false, the resources registered with `[RegistersResource<T>]` on a module or with
+    `RuntimeBuilder.RegisterResource`.
 - Components are written as the bytes they occupy in memory, with no conversion. A pointer or a handle inside
-  a component is written as a number; an `Entity` is the one handle that can be patched on restore.
+  a component is written as a number; an `Entity` is the one handle that is mapped on restore.
 
 ## Restoring
 
@@ -130,7 +105,7 @@ public sealed class FollowsRemapper : IEntityRemapper
 - The target may belong to another Runtime, as long as its registrations match; see below.
 - Restored entities keep their index and generation, and take the `World.Id` of the target. Handles kept from
   the source World name the source, so the target reports them as not existing. Find restored entities through
-  a [query](Queries.md), or keep references to them inside components and patch those.
+  a [query](Queries.md), or keep references to them inside components, which are mapped.
 - A restore that fails partway can leave the target partly filled. Dispose it and restore into a new World.
 
 ## Matching components and resources
@@ -146,14 +121,15 @@ public sealed class FollowsRemapper : IEntityRemapper
   `FieldOffset`. Reordering, renaming or retyping a field changes the hash even when the size stays the same,
   and the restore fails instead of putting the old bytes into the new layout. Renaming or moving a nested
   struct or an enum keeps the hash, since its bytes mean the same; so does adding a method or a property
-  without a backing field. Fields of a type from another assembly are seen only as far as its public metadata.
+  without a backing field. Layout attributes of a type from another assembly are not seen.
 - A component registered by hand has no hash unless one is given, with
   `RuntimeBuilder.RegisterComponent<T>(displayName, layoutHash)`; resources take one the same way, with
-  `RegisterResource<T>(displayName, layoutHash)`. Any nonzero value that changes when the bytes change will do,
-  such as a version number you raise by hand. Zero means no hash: the check is skipped when either the snapshot
-  or the target has none, so only the size is compared, as before.
+  `RegisterResource<T>(displayName, layoutHash)`, or from the module that lists them. Any nonzero value that
+  changes when the bytes change will do, such as a version number you raise by hand. Zero means no hash: the
+  check is skipped when either the snapshot or the target has none, so only the size is compared, as before.
 - Writing fails with `InvalidOperationException` when two component types share one display name.
-- Resources are saved only when they are registered with `RuntimeBuilder.RegisterResource<T>(displayName)`.
+- Resources are saved only when they are registered, with `[RegistersResource<T>("name")]` on a module or with
+  `RuntimeBuilder.RegisterResource<T>(displayName)`.
   A resource set on the World without that registration is left out of the snapshot without an error. On
   restore, every resource in the snapshot must be registered in the target under the same name and with the
   same size.
@@ -162,18 +138,39 @@ public sealed class FollowsRemapper : IEntityRemapper
 
 ## Entities inside components
 
-An `Entity` stored in a component or a resource keeps the World id of the source after a restore, so it no
-longer refers to anything. `SnapshotOptions.EntityRemapper` takes an `IEntityRemapper` that rewrites those
-handles while the data is restored:
+A restored entity keeps its index and generation, but belongs to another World. An `Entity` stored in a component
+or a resource is therefore mapped while the data is restored: if it names the source World, it now names the
+target.
+
+- **Generated modules** map every `Entity` in the components they register and in the resources listed with
+  `[RegistersResource<T>("name")]`: private fields, nested structs, inline arrays, and `Entity?` included. A handle
+  they cannot reach is reported as [ROXY0008](diagnostics/ROXY0008.md).
+- **Types registered by hand** are mapped by a function given to the builder, for a component or a resource:
+
+  ```csharp
+  builder.RegisterResource<Selection>("Selection")
+    .MapEntityReferences<Selection>(static (ref Selection selection, EntityReferenceMap map) =>
+      selection.Current = map.Map(selection.Current));
+  ```
+
+  It may come before or after the registration. Several functions for one type all run.
+- A handle to an entity destroyed before the snapshot keeps its old generation, so it still names nothing.
+  `default` and handles of a third World are left alone.
+- `SnapshotOptions.MapEntityReferences = false` leaves every handle as it was saved.
+
+World ids restart at 1 in each process, so a handle that was not mapped can still work by coincidence when a save
+is loaded by a new process. Test a restore into a second World.
+
+### Remapping by hand
+
+`SnapshotOptions.EntityRemapper` takes an `IEntityRemapper`, which sees the raw bytes before anything is mapped. It
+suits data that no function by type can describe:
 
 - `RemapComponent` is called once for each chunk column of each component, with the component's display name,
   the column's bytes, the number of values, and the size of one value, before the target can see them.
 - `RemapResource` is called once for each resource, with its bytes.
-- Both receive the source and target World ids. Index and generation need no change, because restored entities
-  keep theirs.
-- `Entity` exposes `WorldId`, `Index`, and `Generation` but has no public constructor. Its layout is sequential,
-  with `WorldId` first, so a remapper writes the target id over the first eight bytes of the handle, as in the
-  example.
+- Both receive the source and target World ids. Index and generation need no change.
+- Afterwards, the handles it left on the source World are mapped as above, unless `MapEntityReferences` is false.
 
 ## Format and compatibility
 

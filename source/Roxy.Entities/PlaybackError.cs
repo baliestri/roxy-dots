@@ -5,11 +5,24 @@ namespace Roxy.Entities;
 
 /// <summary>Describes why a recorded command could not be applied.</summary>
 public enum PlaybackError {
+  /// <summary>Every command was applied.</summary>
   None,
+
+  /// <summary>The target is not a valid handle, such as the default value.</summary>
   InvalidEntity,
+
+  /// <summary>The target was destroyed before the command ran.</summary>
   EntityNotAlive,
+
+  /// <summary>The entity already has the component that the command adds.</summary>
   ComponentAlreadyPresent,
+
+  /// <summary>The entity lacks the component that the command needs.</summary>
   ComponentAbsent,
+
+  /// <summary>Memory ran out while the command was applied.</summary>
   ResourceExhausted,
+
+  /// <summary>The command threw an exception, which playback rethrows.</summary>
   Unexpected
 }

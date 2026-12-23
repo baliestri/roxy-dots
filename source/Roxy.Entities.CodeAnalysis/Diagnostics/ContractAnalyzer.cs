@@ -35,13 +35,14 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
 
       var modules = new ConcurrentBag<INamedTypeSymbol>();
       var inaccessible = new ConcurrentBag<INamedTypeSymbol>();
-      start.RegisterSymbolAction(symbol => AnalyzeType(symbol, modules, inaccessible), SymbolKind.NamedType);
-      start.RegisterCompilationEndAction(end => ReportAssemblyRules(end, modules, inaccessible));
+      var unmapped = new ConcurrentBag<Violation>();
+      start.RegisterSymbolAction(symbol => AnalyzeType(symbol, modules, inaccessible, unmapped), SymbolKind.NamedType);
+      start.RegisterCompilationEndAction(end => ReportAssemblyRules(end, modules, inaccessible, unmapped));
     });
   }
 
   private static void AnalyzeType(SymbolAnalysisContext context, ConcurrentBag<INamedTypeSymbol> modules,
-    ConcurrentBag<INamedTypeSymbol> inaccessible) {
+    ConcurrentBag<INamedTypeSymbol> inaccessible, ConcurrentBag<Violation> unmapped) {
     var type = (INamedTypeSymbol)context.Symbol;
     var component = ComponentClassifier.Classify(type);
     Report(context, component.Violations);
@@ -49,10 +50,25 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
       inaccessible.Add(type);
     }
 
+    if (component.Model is { IsTag: false } &&
+        !type.IsGenericType) {
+      EntityReferences.Of(type, type.ContainingAssembly, out var unreachable);
+      if (unreachable is not null) {
+        unmapped.Add(new Violation(DiagnosticIds.UNMAPPED_REFERENCE, type.Locations[0], unreachable));
+      }
+    }
+
     var system = SystemClassifier.Classify(type, context.CancellationToken);
     Report(context, system.Violations);
     Report(context, system.Advisories);
-    Report(context, ModuleClassifier.Classify(type, context.CancellationToken).Violations);
+    foreach (var violation in ModuleClassifier.Classify(type, context.CancellationToken).Violations)
+      if (string.Equals(violation.Id, DiagnosticIds.UNMAPPED_REFERENCE, StringComparison.Ordinal)) {
+        unmapped.Add(violation);
+      }
+      else {
+        Report(context, [violation]);
+      }
+
     if (KnownTypes.HasAttribute(type, KnownTypes.MODULE_ATTRIBUTE)) {
       modules.Add(type);
     }
@@ -60,7 +76,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
 
   // Rules that depend on every declaration of the assembly are decided once, at the end of the compilation.
   private static void ReportAssemblyRules(CompilationAnalysisContext context, ConcurrentBag<INamedTypeSymbol> modules,
-    ConcurrentBag<INamedTypeSymbol> inaccessible) {
+    ConcurrentBag<INamedTypeSymbol> inaccessible, ConcurrentBag<Violation> unmapped) {
     if (modules.IsEmpty) {
       // Without a module nothing is registered by generated code, so private components are legitimate.
       return;
@@ -79,6 +95,10 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
         context.ReportDiagnostic(Diagnostic.Create(Descriptors.Get(DiagnosticIds.INACCESSIBLE_COMPONENT),
           type.Locations[0], type.Name));
       }
+
+    foreach (var violation in unmapped)
+      context.ReportDiagnostic(Diagnostic.Create(Descriptors.Get(violation.Id), violation.Location,
+        violation.Subject));
   }
 
   private static void Report(SymbolAnalysisContext context, ImmutableArray<Violation> violations) {

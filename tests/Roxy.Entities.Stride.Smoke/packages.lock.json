@@ -1,0 +1,1179 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "Meziantou.Analyzer": {
+        "type": "Direct",
+        "requested": "[3.0.359, )",
+        "resolved": "3.0.359",
+        "contentHash": "CBaezvN539ze4Sdr357ulqInzj5KpEWLNNDy+OGwLFPD64MWzG0cxylnuHteoTyFZd/97d8o8NB7qsxIfJL6TA=="
+      },
+      "Microsoft.DotNet.ILCompiler": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "O8+/xiJoOgR94cpaIfSdEITpP8l2p2etdFdU1i86FEOTN5/ra1wpjRShV5ZTSLfOeDKlWxGUw7SZ+oCXYDZ/aA=="
+      },
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "Q9Ipt6b/cL2Kf6bxu432xjUUccvzBcsUq/4Ki8a+ZcDvs2Vz4U4jmVzt/iOKfFooEXmiLS4NQPgp/GmOny8y/Q=="
+      },
+      "Stride.AssetCompiler": {
+        "type": "Direct",
+        "requested": "[4.5.12-beta, )",
+        "resolved": "4.5.12-beta",
+        "contentHash": "v9ZeJLFZr7uGqTWOYOYTASQ8WwnEkAJm+Kqc2VGeOElVeiVxHv2wWdClD+UGkK3jND2W8YaDXWk9+KYGVPCsRA==",
+        "dependencies": {
+          "Mono.Options": "6.12.0.148",
+          "Stride.Assets.Models": "4.5.12-beta",
+          "Stride.Core.Assets.Quantum": "4.5.12-beta",
+          "Stride.Core.MicroThreading": "4.5.12-beta",
+          "Stride.CrashReport": "4.5.12-beta",
+          "Stride.CrashReporter": "5.2.0"
+        }
+      },
+      "BitMiracle.LibTiff.NET": {
+        "type": "Transitive",
+        "resolved": "2.4.660",
+        "contentHash": "Drd0fDFVrR3v19IJtqiDVnjgcVZoGlzFw/CYni1OQ5/xVYvjPNp18E9eu+dH/RmpIUw6Pn/JhE/H+Yc3kHI89A=="
+      },
+      "CommunityToolkit.HighPerformance": {
+        "type": "Transitive",
+        "resolved": "8.4.0",
+        "contentHash": "flxspiBs0G/0GMp7IK2J2ijV9bTG6hEwFc/z6ekHqB6nwRJ4Ry2yLdx+TkbCUYFCl4XhABkAwomeKbT6zM2Zlg=="
+      },
+      "Humanizer.Core": {
+        "type": "Transitive",
+        "resolved": "2.14.1",
+        "contentHash": "lQKvtaTDOXnoVJ20ibTuSIOf2i0uO0MPbDhd1jm238I+U/2ZnRENj0cktKZhtchBMtCUSRQ5v4xBCUbKNmyVMw=="
+      },
+      "JetBrains.Lifetimes": {
+        "type": "Transitive",
+        "resolved": "2024.3.0",
+        "contentHash": "4k66dCqaYTGX+uvtI8AFas2HWLlxIGNOD8aoXypPgH/zjucV4PkfS+hY+1uKaE2QbwZLlgaG85VPmk3s5ps86Q=="
+      },
+      "JetBrains.RdFramework": {
+        "type": "Transitive",
+        "resolved": "2024.3.0",
+        "contentHash": "w4qDOYhdquo0NofaHIUHxzC4fWG9V/tetHrnnQbLsyTJQh4/AoMgYtA5ckz2CrKD9mH2tEtjq9+KnM/Wb+GAIw==",
+        "dependencies": {
+          "JetBrains.Lifetimes": "2024.3.0"
+        }
+      },
+      "JetBrains.Rider.PathLocator": {
+        "type": "Transitive",
+        "resolved": "1.0.12",
+        "contentHash": "o9UBRvL8UD7uVi1j8csWPzb1P+3VpCuBVswRKGrzHPT3SBQnXKMTHhsRxqGlfO0ECfVyRyBdiueI6IxGsz6oSg==",
+        "dependencies": {
+          "JetBrains.RdFramework": "2024.3.0"
+        }
+      },
+      "K4os.Compression.LZ4": {
+        "type": "Transitive",
+        "resolved": "1.3.6",
+        "contentHash": "RxGhoJBjZCgGeZgDqOP4Krs1cR9PHInbz6d2N19Dic0Y6ZACzVKbR3uSpqfEZf4RiUbHk9aiog2eS22nQPTc2A=="
+      },
+      "K4os.Compression.LZ4.Legacy": {
+        "type": "Transitive",
+        "resolved": "1.3.6",
+        "contentHash": "xRwevzdEPnhtKrURA5c0HHSQqnzCaiCOM6GTawkZjs4L15IkdsOLwPB0d0J0Z7MTHxZFF/d0ddCqGUJNTiZffw==",
+        "dependencies": {
+          "K4os.Compression.LZ4": "1.3.6"
+        }
+      },
+      "Microsoft.Build.Framework": {
+        "type": "Transitive",
+        "resolved": "17.11.48",
+        "contentHash": "C3WIMt2wBl4++NX3jSEpTq5KXBhvAV154R4JrYHkfy9JSBcXWiL0mkgpspk5xSdOj+fS/uz7zluIy6bMM1fkkQ=="
+      },
+      "Microsoft.Build.Locator": {
+        "type": "Transitive",
+        "resolved": "1.10.12",
+        "contentHash": "L4yL8b1oYyoxmFWWpPHqIVb5uGJSDSCd/RQDV5SsJkBRB3fRxSfUl3KYjNQfMdf9RNvoqCDeXaGGISjaY6f8Pg=="
+      },
+      "Microsoft.CodeAnalysis.Analyzers": {
+        "type": "Transitive",
+        "resolved": "5.3.0-2.25625.1",
+        "contentHash": "4Yhh2fnu3G+J0J1lDc8WZVgMjgbynSeTfkl5IFJMFrmiIO0sc7Tjx+f3sFVV8Sd35PrIUWfof0RWc3lAMl7Azg=="
+      },
+      "Microsoft.CodeAnalysis.Common": {
+        "type": "Transitive",
+        "resolved": "5.3.0",
+        "contentHash": "uC0qk3jzTQY7i90ehfnCqaOZpBUGJyPMiHJ3c0jOb8yaPBjWzIhVdNxPbeVzI74DB0C+YgBKPLqUkgFZzua5Mg==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.Analyzers": "5.3.0-2.25625.1"
+        }
+      },
+      "Microsoft.CodeAnalysis.Workspaces.Common": {
+        "type": "Transitive",
+        "resolved": "5.3.0",
+        "contentHash": "QSf1ge9A+XFZbGL+gIqXYBIKlm8QdQVLvHDPZiydG11W6mJY7XBMusrsgIEz6L8GYMzGJKTM78m9icliGMF7NA==",
+        "dependencies": {
+          "Humanizer.Core": "2.14.1",
+          "Microsoft.CodeAnalysis.Analyzers": "5.3.0-2.25625.1",
+          "Microsoft.CodeAnalysis.Common": "[5.3.0]",
+          "System.Composition": "9.0.0"
+        }
+      },
+      "Microsoft.CodeAnalysis.Workspaces.MSBuild": {
+        "type": "Transitive",
+        "resolved": "5.3.0",
+        "contentHash": "2Mg/ppo5dza1e4DJWX4+RIHMc3FgnYzuHTaLRZDupiK1LTi/PAZ1PBpF/iivHVNKQKwipHE984gy37MbM0RO9Q==",
+        "dependencies": {
+          "Humanizer.Core": "2.14.1",
+          "Microsoft.Build.Framework": "17.11.48",
+          "Microsoft.CodeAnalysis.Analyzers": "5.3.0-2.25625.1",
+          "Microsoft.CodeAnalysis.Workspaces.Common": "[5.3.0]",
+          "Microsoft.Extensions.DependencyInjection": "9.0.0",
+          "Microsoft.Extensions.Logging": "9.0.0",
+          "Microsoft.Extensions.Logging.Abstractions": "9.0.0",
+          "Microsoft.Extensions.Options": "9.0.0",
+          "Microsoft.Extensions.Primitives": "9.0.0",
+          "Microsoft.VisualStudio.SolutionPersistence": "1.0.52",
+          "System.Composition": "9.0.0"
+        }
+      },
+      "Microsoft.Diagnostics.NETCore.Client": {
+        "type": "Transitive",
+        "resolved": "0.2.410101",
+        "contentHash": "I4hMjlbPcM5R+M4ThD2Zt1z58M8uZnWkDbFLXHntOOAajajEucrw4XYNSaoi5rgoqksgxQ3g388Vof4QzUNwdQ==",
+        "dependencies": {
+          "Microsoft.Bcl.AsyncInterfaces": "1.1.0",
+          "Microsoft.Extensions.Logging": "2.1.1"
+        }
+      },
+      "Microsoft.Diagnostics.Runtime": {
+        "type": "Transitive",
+        "resolved": "3.1.512801",
+        "contentHash": "0lMUDr2oxNZa28D6NH5BuSQEe5T9tZziIkvkD44YkkCGQXPJqvFjLq5ZQq1hYLl3RjQJrY+hR0jFgap+EWPDTw==",
+        "dependencies": {
+          "Microsoft.Diagnostics.NETCore.Client": "0.2.410101"
+        }
+      },
+      "Microsoft.Direct3D.D3D12": {
+        "type": "Transitive",
+        "resolved": "1.619.3",
+        "contentHash": "kikyM3en4pWbeW0vKgh3WdAPs/yZz2RXsbYMKaQQlANTYW8VBlxCklnG6HeCIAHy18heedsEYBpeGu5CWqvqYA=="
+      },
+      "Microsoft.DotNet.PlatformAbstractions": {
+        "type": "Transitive",
+        "resolved": "3.1.6",
+        "contentHash": "jek4XYaQ/PGUwDKKhwR8K47Uh1189PFzMeLqO83mXrXQVIpARZCcfuDedH50YDTepBkfijCZN5U/vZi++erxtg=="
+      },
+      "Microsoft.Extensions.DependencyInjection": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "MCPrg7v3QgNMr0vX4vzRXvkNGgLg8vKWX0nKCWUxu2uPyMsaRgiRc1tHBnbTcfJMhMKj2slE/j2M9oGkd25DNw==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "9.0.0"
+        }
+      },
+      "Microsoft.Extensions.DependencyInjection.Abstractions": {
+        "type": "Transitive",
+        "resolved": "9.0.3",
+        "contentHash": "TfaHPSe39NyL2wxkisRxXK7xvHGZYBZ+dy3r+mqGvnxKgAPdHkMu3QMQZI4pquP6W5FIQBqs8FJpWV8ffCgDqQ=="
+      },
+      "Microsoft.Extensions.DependencyModel": {
+        "type": "Transitive",
+        "resolved": "10.0.6",
+        "contentHash": "xHMiq0J/wbyKDQ/tHB1FxylNWZLLlSf61Fw8XRneG6KTovjabNJiWtQoJ1MKCk71Bjr1TG1wAPVe8QZYphihLQ=="
+      },
+      "Microsoft.Extensions.FileSystemGlobbing": {
+        "type": "Transitive",
+        "resolved": "6.0.0",
+        "contentHash": "ip8jnL1aPiaPeKINCqaTEbvBFDmVx9dXQEBZ2HOBRXPD1eabGNqP/bKlsIcp7U2lGxiXd5xIhoFcmY8nM4Hdiw=="
+      },
+      "Microsoft.Extensions.Logging": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "crjWyORoug0kK7RSNJBTeSE6VX8IQgLf3nUpTB9m62bPXp/tzbnOsnbe8TXEG0AASNaKZddnpHKw7fET8E++Pg==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection": "9.0.0",
+          "Microsoft.Extensions.Logging.Abstractions": "9.0.0",
+          "Microsoft.Extensions.Options": "9.0.0"
+        }
+      },
+      "Microsoft.Extensions.Logging.Abstractions": {
+        "type": "Transitive",
+        "resolved": "9.0.3",
+        "contentHash": "H/MBMLt9A/69Ux4OrV7oCKt3DcMT04o5SCqDolulzQA66TLFEpYYb4qedMs/uwrLtyHXGuDGWKZse/oa8W9AZw==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "9.0.3"
+        }
+      },
+      "Microsoft.Extensions.Options": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "y2146b3jrPI3Q0lokKXdKLpmXqakYbDIPDV6r3M8SqvSf45WwOTzkyfDpxnZXJsJQEpAsAqjUq5Pu8RCJMjubg==",
+        "dependencies": {
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "9.0.0",
+          "Microsoft.Extensions.Primitives": "9.0.0"
+        }
+      },
+      "Microsoft.Extensions.Primitives": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "N3qEBzmLMYiASUlKxxFIISP4AiwuPTHF5uCh+2CWSwwzAJiIYx0kBJsS30cp1nvhSySFAVi30jecD307jV+8Kg=="
+      },
+      "Microsoft.TemplateEngine.Abstractions": {
+        "type": "Transitive",
+        "resolved": "10.0.100",
+        "contentHash": "TroKYhUYiy+Dmg38EDyzuwCHZ8zf/RMFoHPpeHB6EVh4FiTgHbZyjbTH880OwaxsZ3lEvDLJ31ZmPrATYNYvlg==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "9.0.3"
+        }
+      },
+      "Microsoft.TemplateEngine.Core": {
+        "type": "Transitive",
+        "resolved": "10.0.100",
+        "contentHash": "+TtR6GD0JC/qmVXoN68kj8/TISpFgv2Riy1fGYhu8u9B0ucUOw6ZwTbwSO5JhXLGeABzvElI0bhVxIaOegXNvg==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "9.0.3",
+          "Microsoft.TemplateEngine.Abstractions": "10.0.100",
+          "Microsoft.TemplateEngine.Core.Contracts": "10.0.100",
+          "Microsoft.TemplateEngine.Utils": "10.0.100",
+          "Newtonsoft.Json": "13.0.3"
+        }
+      },
+      "Microsoft.TemplateEngine.Core.Contracts": {
+        "type": "Transitive",
+        "resolved": "10.0.100",
+        "contentHash": "GJ9sH65vfuHp04EmL/Y3T2W4FvcqfgWpGnA2anMg/o3TKX4WixPkxwhndyu2HEBOtHbxyZzh6OwnpnpXJ3P95Q==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "9.0.3",
+          "Microsoft.TemplateEngine.Abstractions": "10.0.100"
+        }
+      },
+      "Microsoft.TemplateEngine.Edge": {
+        "type": "Transitive",
+        "resolved": "10.0.100",
+        "contentHash": "+FX0pV+fZprFzCT/4jAdQYBK9emcaLItBX4PvSIkDr2D1sqXFY/7nCrDavq3fF5gamsXVpRJGmZQ+djDb3+HjQ==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "9.0.3",
+          "Microsoft.TemplateEngine.Abstractions": "10.0.100",
+          "Microsoft.TemplateEngine.Utils": "10.0.100",
+          "Newtonsoft.Json": "13.0.3",
+          "NuGet.Configuration": "6.13.2",
+          "NuGet.Credentials": "6.13.2",
+          "NuGet.Protocol": "6.13.2"
+        }
+      },
+      "Microsoft.TemplateEngine.IDE": {
+        "type": "Transitive",
+        "resolved": "10.0.100",
+        "contentHash": "UqalLNhtp5wR8Og2dPrdsuSeK+w7Vr6Tvt5NZ40YxHpevmG2M1cT8vHijGMvu9EEfWqV+7zUNAW2+08w596Juw==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "9.0.3",
+          "Microsoft.TemplateEngine.Abstractions": "10.0.100",
+          "Microsoft.TemplateEngine.Edge": "10.0.100",
+          "Microsoft.TemplateEngine.Orchestrator.RunnableProjects": "10.0.100",
+          "Microsoft.TemplateEngine.Utils": "10.0.100",
+          "Newtonsoft.Json": "13.0.3",
+          "NuGet.Configuration": "6.13.2",
+          "NuGet.Credentials": "6.13.2",
+          "NuGet.Protocol": "6.13.2"
+        }
+      },
+      "Microsoft.TemplateEngine.Orchestrator.RunnableProjects": {
+        "type": "Transitive",
+        "resolved": "10.0.100",
+        "contentHash": "S+x+KTj6VdfCsN68vGhu12qPHkQ1C9X61LUkl0SkDZtboYmFLwVdKrBFIBw589holTDABUC3tNhB4mopJf05WA==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "9.0.3",
+          "Microsoft.TemplateEngine.Core": "10.0.100",
+          "Microsoft.TemplateEngine.Core.Contracts": "10.0.100",
+          "Newtonsoft.Json": "13.0.3"
+        }
+      },
+      "Microsoft.TemplateEngine.Utils": {
+        "type": "Transitive",
+        "resolved": "10.0.100",
+        "contentHash": "R3MSnxuX1hrC5JpzSDby0tGcgZ468MwIUtO100T66GAiK0EqUvbvmy5WTh79yeOs0x+PYnsDjMR5a4HE7hCsZQ==",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "9.0.3",
+          "Microsoft.TemplateEngine.Abstractions": "10.0.100",
+          "Newtonsoft.Json": "13.0.3"
+        }
+      },
+      "Microsoft.VisualStudio.Setup.Configuration.Interop": {
+        "type": "Transitive",
+        "resolved": "3.14.2075",
+        "contentHash": "SH4pYl7XBUjL6sRAk+l2jsK7B9VbiKPEKkzJdmNxgexeHpAP7T+VlZk0w3NHgPG1UGQ3fxnhc427cM2o9GUYYA=="
+      },
+      "Microsoft.VisualStudio.SolutionPersistence": {
+        "type": "Transitive",
+        "resolved": "1.0.52",
+        "contentHash": "oNv2JtYXhpdJrX63nibx1JT3uCESOBQ1LAk7Dtz/sr0+laW0KRM6eKp4CZ3MHDR2siIkKsY8MmUkeP5DKkQQ5w=="
+      },
+      "Microsoft.Web.Xdt": {
+        "type": "Transitive",
+        "resolved": "3.2.0",
+        "contentHash": "jxdgphbXQgdrd8hid3ndsM2PnyNeMAoluYnoJqvN2lex3uyF2o2cqwJOOWoYQ6ErwgPjH0HI2ig+970izoDOTQ=="
+      },
+      "Mono.Options": {
+        "type": "Transitive",
+        "resolved": "6.12.0.148",
+        "contentHash": "kf6bdXnP4IzqIp4bJ1YKPI3/PAcOV6qm4mznChJ3c92zHQUXTWJSp0+h+Cfcii0O6m/EgW7KA+tbCiB2al0DDA=="
+      },
+      "Newtonsoft.Json": {
+        "type": "Transitive",
+        "resolved": "13.0.3",
+        "contentHash": "HrC5BXdl00IP9zeV+0Z848QWPAoCr9P3bDEZguI+gkLcBKAOxix/tLEAAHC+UvDNPv4a2d18lOReHMOagPa+zQ=="
+      },
+      "NuGet.Commands": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "1D4425Hfb2jXCkHywnQJwZh2PxPVhbgSa8tiofsTX4yXA5hyoBLgZFbMMOmaPbWZUf87LuBKHi2nx3hZEhMqbw==",
+        "dependencies": {
+          "Microsoft.Extensions.FileSystemGlobbing": "6.0.0",
+          "NuGet.Credentials": "7.9.0",
+          "NuGet.ProjectModel": "7.9.0"
+        }
+      },
+      "NuGet.Common": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "OWFEzHpwvgzSaHYmWzfbyTm6oBOy/BFSFEDk73zM9jiJaxdopYZ/DrqIQogaM3F+ZGTppBJffmzu5adetEI/YA==",
+        "dependencies": {
+          "NuGet.Frameworks": "7.9.0"
+        }
+      },
+      "NuGet.Configuration": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "oY9XZp+TWjOmiGmU4R4JWBRY3F4TAVo7tqPr/z7MOsFcEpdYHMryjNSscoLBxUTR3WmFmYgO0Gvu4eRbz6pzOg==",
+        "dependencies": {
+          "NuGet.Common": "7.9.0",
+          "System.Security.Cryptography.ProtectedData": "8.0.0"
+        }
+      },
+      "NuGet.Credentials": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "K+etX+2rEk7nLVd3a6vA/7hjARtiDORoaGgIUYul4hj3VSXC1Icj+PSdBygjQ0c4CmUC3i+Zqoaz7F1EwD+DBw==",
+        "dependencies": {
+          "NuGet.Protocol": "7.9.0"
+        }
+      },
+      "NuGet.DependencyResolver.Core": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "0OVtQufJaPMJGdGpjuPmsDwvYX1SdE1L0XDCGfSnIPDj/tyUKILAuVrjHINPFl7smrsdtmoIlIJkEEDYpd1LMQ==",
+        "dependencies": {
+          "NuGet.Configuration": "7.9.0",
+          "NuGet.LibraryModel": "7.9.0",
+          "NuGet.Protocol": "7.9.0"
+        }
+      },
+      "NuGet.Frameworks": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "w2adPmgUafmW9ON1MzDjuHmViN0vtiPV48Dz3OE6px8BiGSqrnWHOjwFEPOEPAZx20J1c7bxp90Hxo9l4xGWtw=="
+      },
+      "NuGet.LibraryModel": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "96/6qeHY4CfOpMyk6XyOBbNF1QD50iFNFs2rs0ppBG3EYF5FyWZHvRHZoq3COXM2zlKmqrGt0EBCUkgdXvyGfw==",
+        "dependencies": {
+          "NuGet.Common": "7.9.0",
+          "NuGet.Versioning": "7.9.0"
+        }
+      },
+      "NuGet.PackageManagement": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "nqU1j+5EkwGnXEaOx3hvPRDJN7Fx+NKkAjBtDoiDtpSQGTQSxmwo+txfn2QQTvRlITTWdOMh0SE2mdmFryLmjg==",
+        "dependencies": {
+          "Microsoft.Web.Xdt": "3.2.0",
+          "NuGet.Commands": "7.9.0",
+          "NuGet.Resolver": "7.9.0",
+          "System.ComponentModel.Composition": "4.5.0"
+        }
+      },
+      "NuGet.Packaging": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "Q2jxuud5kJLV0rUzsC02iC5ts8QsQu9UVyMvF8lULY3TwHL/W/PrnQ9bQFvMR7jJkzF1uilRPI1o+7VOtc2XMg==",
+        "dependencies": {
+          "Newtonsoft.Json": "13.0.3",
+          "NuGet.Configuration": "7.9.0",
+          "NuGet.Versioning": "7.9.0",
+          "System.Security.Cryptography.Pkcs": "8.0.1"
+        }
+      },
+      "NuGet.ProjectModel": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "RIDWJdbA/1P+IA+QjjhG7RTAN1eEmJJFKtXMRz5dNoHX7EmIdpUURdiygmgykHHuhXX4aPAMZ49OONT3SITtOQ==",
+        "dependencies": {
+          "NuGet.DependencyResolver.Core": "7.9.0"
+        }
+      },
+      "NuGet.Protocol": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "Ts0qPUGJYfFHhlNSSWWrkaSG6++WqS6ry32WmQA7eNdzTc9SumyhDflITcusBYkT6pEQD5BI1UEByakciV3s0A==",
+        "dependencies": {
+          "NuGet.Packaging": "7.9.0"
+        }
+      },
+      "NuGet.Resolver": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "AeambHAB0Cq/BFR84mQvV92kPJAglFt8eVQTAYey58wEfgQaajk/RysHJVX3wP9Hr7/NfpDLIIsJdVH4Yub+og==",
+        "dependencies": {
+          "NuGet.Protocol": "7.9.0"
+        }
+      },
+      "NuGet.Versioning": {
+        "type": "Transitive",
+        "resolved": "7.9.0",
+        "contentHash": "r4sZuVpVqwSBLe4qYDrnpScqdyctlRXg0HSF5OoCGkeBc8b+o8BBYHuI/u1RoWYX78PbieijU13TBt71/Xf3lw=="
+      },
+      "ServiceWire": {
+        "type": "Transitive",
+        "resolved": "5.6.0",
+        "contentHash": "Gv8yXwbmQnq64DdtvvFTPrDA+zqbx3CheefOXiWDmZMNQ9U1xlZ3+ythzzvmDQxZG/kAha0j/1M+xjlabOchfQ=="
+      },
+      "Silk.NET.Assimp": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "kr1H8TdDIG/9sYCSM1ZavqXqPc5LINVJiwhecEENASJjfGKknTrRQGxPqbPAWxN3t/zb130fmO+PGay71G8rlw==",
+        "dependencies": {
+          "Silk.NET.Core": "2.23.0",
+          "Silk.NET.Maths": "2.23.0",
+          "Ultz.Native.Assimp": "6.0.2"
+        }
+      },
+      "Silk.NET.Core": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "D7AT/nnwlB+4RZ84XY8QNGBZMJI5z9l4CSSETIJ1wCfRJzRt/341y3MRZ4HbnFz4r/IGaWOEZr86iE+0/65yyQ==",
+        "dependencies": {
+          "Microsoft.DotNet.PlatformAbstractions": "3.1.6",
+          "Microsoft.Extensions.DependencyModel": "9.0.9"
+        }
+      },
+      "Silk.NET.Direct3D.Compilers": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "isYP0t48TNiVH7xUu5rRrvzBuYkVmE/2R0jLyGNzGwfnPchkP4KTkzDm+tubgRzLjZRpR21pz3Aw75EIOUijCw==",
+        "dependencies": {
+          "Silk.NET.Core": "2.23.0"
+        }
+      },
+      "Silk.NET.Direct3D11": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "BDuGPdtbN0GA9owLeCGXy5DpdJL+2a2Q1v6dCfXojOO+mk10fbGXpMbyhUmuSLsHOo98mYYmwft0UmtJilW1zg==",
+        "dependencies": {
+          "Silk.NET.Core": "2.23.0",
+          "Silk.NET.DXGI": "2.23.0"
+        }
+      },
+      "Silk.NET.Direct3D12": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "XKDJPNYRvLD0nrw8UM4jfx1ddMLgs1J/T1CaEPCIZq0iVJiS9ZNPRHkkiFcMSg3PTCBVYZj1wXjwPx2Fpk1PEA==",
+        "dependencies": {
+          "Silk.NET.Core": "2.23.0",
+          "Silk.NET.DXGI": "2.23.0"
+        }
+      },
+      "Silk.NET.DXGI": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "UBzimKRqdsLQ9EirkpwpLRHiSIZoEg0Ytczh0fUnox72yP51hr4sYhGqd16a3+v8jqmZqpJofc68eZW4KYAs5Q==",
+        "dependencies": {
+          "Silk.NET.Core": "2.23.0",
+          "Silk.NET.Maths": "2.23.0"
+        }
+      },
+      "Silk.NET.Maths": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "r8PdIVzME8EH0qAgbmRPO87I4GfgR2j8TofT7EMuRJDf1QluoQwnVypDoFJjQ2ZBSRsGYk5unYxxogI05Ogsmw=="
+      },
+      "Silk.NET.SDL": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "M9HAplL9/BUAP1IWlxPq+5xWDgXcMqQNXiqFi9elbUBQPaS8TW35lMsB95/lPT5uIi+Y83OpEozJlgkp2goKjg==",
+        "dependencies": {
+          "Silk.NET.Core": "2.23.0",
+          "Silk.NET.Maths": "2.23.0",
+          "Ultz.Native.SDL": "2.32.10"
+        }
+      },
+      "Silk.NET.SPIRV": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "3IBvO+7bwrhhYlHZvXGcSr4xLy+ENOAK4YaL0Vm4o9CKxrkzOoO1cHEkG/8O+kWD1Mw9RSMhw1ixWgeVrm0Kmw==",
+        "dependencies": {
+          "Silk.NET.Core": "2.23.0"
+        }
+      },
+      "Silk.NET.SPIRV.Cross": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "XSFDtiHY8hsPB3BVJkrhPBu5RX6cHAeg6mBEYREL+EB2WfK4bPEX34DoUkEJResbqvVnmdSRWDr3bIo1TjQONQ==",
+        "dependencies": {
+          "Silk.NET.Core": "2.23.0",
+          "Silk.NET.SPIRV": "2.23.0",
+          "Silk.NET.SPIRV.Cross.Native": "2.23.0"
+        }
+      },
+      "Silk.NET.SPIRV.Cross.Native": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "pY4LmIE8nYXkfCgExxksYlnYZZ4D3/AW13XNcpyp0jJDTkCpDsXL0nLOX7CM7tPS6xvkiERRd+Do2zegbl7Xtw=="
+      },
+      "StbImageNext": {
+        "type": "Transitive",
+        "resolved": "1.2.2",
+        "contentHash": "nhQYFv2cRpNoe6OC1/fyLh8rKwQQh3hqjBRsEe6zp0iJF8KTFHMeRY/GWM3k25DqMgns66RE4bsO6CeToakwEw=="
+      },
+      "Stride.Assets": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "g6tG3PJhFP+PfqWkkAg8DQvTPtHqAxF1Az4kOK49cCGkLGGKXuGYkrnpPJuYvHywpl0uVgGeCp9/IGFoYVBfFQ==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.CSharp.Workspaces": "5.3.0",
+          "Microsoft.CodeAnalysis.Workspaces.MSBuild": "5.3.0",
+          "Microsoft.TemplateEngine.Abstractions": "10.0.100",
+          "Microsoft.TemplateEngine.Edge": "10.0.100",
+          "Microsoft.TemplateEngine.IDE": "10.0.100",
+          "Stride.Assets.FFmpeg": "4.5.12-beta",
+          "Stride.Assets.VHACD": "4.5.12-beta",
+          "Stride.Core.Assets": "4.5.12-beta",
+          "Stride.Core.Assets.Quantum": "4.5.12-beta",
+          "Stride.Engine": "4.5.12-beta",
+          "Stride.Foundation": "4.5.12-beta",
+          "Stride.TextureConverter": "4.5.12-beta"
+        }
+      },
+      "Stride.Assets.FFmpeg": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "yFEQRlKo9O2HdSRWzensJsvMHM/eyv/d72GmUh/y0BmG862vhXZye9ahQnLbPSaTUFXa7KIrteqF+VkvQoSTjA==",
+        "dependencies": {
+          "Stride.Core": "4.5.12-beta"
+        }
+      },
+      "Stride.Assets.Models": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "rYeTfXXtmwaqGjQusgMPsSyNUMcJrR+9eCAqBoyz0okArsrzsodbIxASf2pgNPrL98xuPtu5qikk8nxAekO3Hw==",
+        "dependencies": {
+          "Stride.Assets": "4.5.12-beta",
+          "Stride.Importer.3D": "4.5.12-beta",
+          "Stride.Importer.Common": "4.5.12-beta"
+        }
+      },
+      "Stride.Assets.VHACD": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "ISO3yx/v2f7/u2O+anB7TOKaYbltkTYjh0WeZJ59yrDtsrjELnvRGu6dip5txRtLTyOskNW90jy1vNkBkWOvrw==",
+        "dependencies": {
+          "Stride.Core": "4.5.12-beta"
+        }
+      },
+      "Stride.Core": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "KmYyFE63tWmI4w9yTYYDmVHsiPOvIcEnDZyUZT9LGMCxgPRu7HtPFzm+uh5BeS9YIqvlIiq+ajzNoQBNNuX7lw=="
+      },
+      "Stride.Core.Assets": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "ZmKTboUvyhmgdHc6MeRtAxN+NluHoGPU6gV9YlFvCqXEdJmHzMwcmMlUOD040zYnfT6DsLyN8aEdS8bURfPRoA==",
+        "dependencies": {
+          "Microsoft.Build.Locator": "1.10.12",
+          "Stride.Core.BuildEngine.Common": "4.5.12-beta",
+          "Stride.Core.Packages": "4.5.12-beta"
+        }
+      },
+      "Stride.Core.Assets.Quantum": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "j4xqvjzPoc2l/EAn/DM/q1bPKj8NMafq08NK1S1cC2itJd/yZbbAZcXqszfTIe0FP1nSgyrSwEKmbtYq2r5JbQ==",
+        "dependencies": {
+          "Stride.Core.Assets": "4.5.12-beta",
+          "Stride.Core.Quantum": "4.5.12-beta"
+        }
+      },
+      "Stride.Core.BuildEngine.Common": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "62Jzg2decvRb+Lr/CfkWfy0tSaxKweSZnw2izzRiNgDHeLeBRrEcNGh11jTa2tcT5olVhBTso8H7mUY443EWTw==",
+        "dependencies": {
+          "ServiceWire": "5.6.0",
+          "Stride.Core.Design": "4.5.12-beta",
+          "Stride.Core.MicroThreading": "4.5.12-beta"
+        }
+      },
+      "Stride.Core.Design": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "eJr3E0Zq1iKiefPTCXaUKvsmkK/7PNTeTUYarwVqQ9RweZHRnyhc5aNzvT39cnVUzKF+eLL4JSsVIEuZBT+iug==",
+        "dependencies": {
+          "JetBrains.Rider.PathLocator": "1.0.12",
+          "Microsoft.Extensions.DependencyModel": "10.0.6",
+          "Microsoft.VisualStudio.Setup.Configuration.Interop": "3.14.2075",
+          "Microsoft.VisualStudio.SolutionPersistence": "1.0.52",
+          "NuGet.Configuration": "7.9.0",
+          "Stride.Core.Mathematics": "4.5.12-beta",
+          "Stride.Core.MicroThreading": "4.5.12-beta",
+          "Stride.Core.Serialization": "4.5.12-beta",
+          "Stride.Core.Yaml": "4.5.12-beta",
+          "System.Management": "10.0.0"
+        }
+      },
+      "Stride.Core.IO": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "KyzB7hLCC/BFeIPbMIo/KEqnnGtgH7fB8JvMmfushFNu7JhAUPKPHwPQGFuVyHjd4TH+kSrNzMiGJnOtvQ5oQw==",
+        "dependencies": {
+          "Stride.Core": "4.5.12-beta"
+        }
+      },
+      "Stride.Core.Mathematics": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "mA2nYYK8zJ/hAz0eSLlxMsaxyc9tOp8pKDucOa8V9YNpmcqUr4gdbX3bCyz/FzibEQ7waNFRNOOSnOMKw055OA==",
+        "dependencies": {
+          "Stride.Core": "4.5.12-beta"
+        }
+      },
+      "Stride.Core.MicroThreading": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "tSTfWJGYr1gPhsWKysFOfozdmjeEwCA4Gnb2kl71dH3w3EecUvlyjsV+t2givrXL9BDYNRoONBjR99YIpfKLUA==",
+        "dependencies": {
+          "Stride.Core": "4.5.12-beta"
+        }
+      },
+      "Stride.Core.Packages": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "EY/kg4D90uIi5nvPghczzac+QJG79jvvNleVRAZGIN+6z55Be8DFErDJZRCI5XhWYoEB3qk+XIAe4lwSdfIggw==",
+        "dependencies": {
+          "NuGet.Commands": "7.9.0",
+          "NuGet.PackageManagement": "7.9.0",
+          "NuGet.Protocol": "7.9.0",
+          "NuGet.Resolver": "7.9.0",
+          "Stride.Core.Design": "4.5.12-beta",
+          "System.Security.Cryptography.Pkcs": "10.0.15"
+        }
+      },
+      "Stride.Core.Quantum": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "9mGmHUKz/ZIeqr8JCkaHeuihshUG5jkzL9UjbxImM9oRkyp3rMuaBe6Ex1q0RcX5klAQMVmVdLOZTfjWGYVNKg==",
+        "dependencies": {
+          "Stride.Core.Design": "4.5.12-beta"
+        }
+      },
+      "Stride.Core.Reflection": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "dYtJGDL4Ia7fzLJb7AGlgesw51JCbr3Sz73c/RcRrshdF9cpVznwcflffEiRDSZNmlm6P0HkgtYdBjWacT8mQw==",
+        "dependencies": {
+          "Stride.Core.Serialization": "4.5.12-beta"
+        }
+      },
+      "Stride.Core.Serialization": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "ksq6lUzgXErWA5sIbObblFi+BAIhvOqYhVf+evf8DVfAgwsW3lJJGBOJUvm2e6exuQ5kntVpp6Wxa2bjliMd8w==",
+        "dependencies": {
+          "K4os.Compression.LZ4.Legacy": "1.3.6",
+          "Stride.Core.IO": "4.5.12-beta"
+        }
+      },
+      "Stride.Core.Yaml": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "NcE9/uaYhJyeIEIWOyAUU+u6DjHP2ib8cA1fDZ3GUdSEz30VAwGrjJ/cfhT8aqz+3xHNBJmyC44Etj0h5XhqAg==",
+        "dependencies": {
+          "Stride.Core.Reflection": "4.5.12-beta"
+        }
+      },
+      "Stride.CrashReport": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "9MI+xx+8994OUJbp9DbFGrbxLUl69cblirdgovMU00JYZU7MTucNP3D9SZoQFgR7e4Gmn6VjnDv71Iz22MdK8Q==",
+        "dependencies": {
+          "Microsoft.Diagnostics.Runtime": "3.1.512801"
+        }
+      },
+      "Stride.CrashReporter": {
+        "type": "Transitive",
+        "resolved": "5.2.0",
+        "contentHash": "zsMgNiRWDvSrDm2EMm9QN3Q4c0NZN7e3bkOdonPTcg15YmUCk0oYJ4TFzXfKl8dZwsdp6wVkmCvRVKF9IB8PTA=="
+      },
+      "Stride.Dependencies.Assimp": {
+        "type": "Transitive",
+        "resolved": "6.0.6.1",
+        "contentHash": "E8hfU6PmGnWMIPprvvC6qQrB/JStVtjr981BoBx/I3CAFmFW1mVAiccR0qXAbhsEU78Lae/C/QpQx22/MT+ACA=="
+      },
+      "Stride.Dependencies.SpirvCross": {
+        "type": "Transitive",
+        "resolved": "0.70.0.1",
+        "contentHash": "jUF0+SDIAFoPYWgQNUClGTszbsGxXn2TGu5YcBtF1kjwFfsGjLtWNQQGBI61U+ESo0FJMAoHLcWxbrnLTrLEgQ=="
+      },
+      "Stride.Dependencies.SpirvToDxil": {
+        "type": "Transitive",
+        "resolved": "26.3.1.3",
+        "contentHash": "MFh9JsoLnErsxqMeuAymLiGdvpQ+cmqz+tsqH3wQ1k70z74sMDg7uMEcoRx7wT4sQpiaK5AGU+Re7vr4J8clZA=="
+      },
+      "Stride.Dependencies.SPIRVTools": {
+        "type": "Transitive",
+        "resolved": "2026.5.1",
+        "contentHash": "2A/hFCftlSrrn9alcsMYdnfDK+oK+yqeXRY/o3u8WvCfZxtfXdlNoJF6eXt5jVrDY7Q08uudXVqL0E3KuY4xgg=="
+      },
+      "Stride.Foundation": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "sPDfPYgRjGQjroMDxr33gWmE/NnSp+u7dR1wtlhRys930/7E7tnL4f7/QOVqbh5JdgxHJUrNjSD8bxIKqTpTQw==",
+        "dependencies": {
+          "StbImageNext": "1.2.2",
+          "Stride.Core.Mathematics": "4.5.12-beta",
+          "Stride.Core.Serialization": "4.5.12-beta"
+        }
+      },
+      "Stride.Games": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "QdvLzCkriDdMWB93favPxVqlzl1d2wZgwKCTscEjWJg+fwqVGZpuzY97Hnnvou1dgOA9B6kcEp9fqQEp5uJ1tA==",
+        "dependencies": {
+          "Silk.NET.Sdl": "2.23.0",
+          "Stride.Graphics": "4.5.12-beta"
+        }
+      },
+      "Stride.Graphics": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "+RurRFyzvolDJM8bX15kUfGgP2CljUDsluW9SjCLcB8SqrnRkjwy3ScODSVTMUqGkbxcFwg3WyrOlpbN30MG7g==",
+        "dependencies": {
+          "Microsoft.Direct3D.D3D12": "1.619.3",
+          "Silk.NET.DXGI": "2.23.0",
+          "Silk.NET.Direct3D.Compilers": "2.23.0",
+          "Silk.NET.Direct3D11": "2.23.0",
+          "Silk.NET.Direct3D12": "2.23.0",
+          "Silk.NET.Sdl": "2.23.0",
+          "Stride.Foundation": "4.5.12-beta",
+          "Stride.Shaders.Effects": "4.5.12-beta",
+          "Vortice.Vulkan": "3.4.0",
+          "WinPixEventRuntime": "1.0.240308001"
+        }
+      },
+      "Stride.Importer.3D": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "AF9Zb1NCO63Wiws3aKXOeCBmLh9aDYqurjqpEvxNYX9O6tJ84w7HgqjyzEtaxSS8r3pI7IZe/Rvt3ciT1P8wiA==",
+        "dependencies": {
+          "Silk.NET.Assimp": "2.23.0",
+          "Stride.Dependencies.Assimp": "6.0.6.1",
+          "Stride.Importer.Common": "4.5.12-beta"
+        }
+      },
+      "Stride.Importer.Common": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "OcpW64+w4K6zHdRW3IrBj5HICtFiEN6fX0SSYTO5BZMTL00ZXibuFgNfmfz5kmLkIolv3CGLG2RMWEWu+13Bvg==",
+        "dependencies": {
+          "Stride.Assets": "4.5.12-beta",
+          "Stride.Engine": "4.5.12-beta"
+        }
+      },
+      "Stride.Input": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "ZX/YlhVwVsCtsJI6HG9JUV4hLnjAgg3NWsVWXavbFWiFc8lRlewopNxdmMYr9CaqqSagh9I5Lc2YEvlgvtML8A==",
+        "dependencies": {
+          "Silk.NET.Sdl": "2.23.0",
+          "Stride.Games": "4.5.12-beta"
+        }
+      },
+      "Stride.Rendering": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "6qmSuXwHqd2cYl1LajEr6Bcl5cSoip2psnZXEvpRrnnM1SH22lUp6cpr+T+FZ5hxD0q+/MH6zlMzZF96KqzN3g==",
+        "dependencies": {
+          "Stride.Games": "4.5.12-beta"
+        }
+      },
+      "Stride.Shaders": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "7ZoPY7yLb6jwS4gk4gP3y322Bk6e0LpalFSsh/SFx22q3juzbXL7yw1BGlN9pau7gU9oelv3IU1USD5tbMHG3g==",
+        "dependencies": {
+          "Stride.Core": "4.5.12-beta",
+          "Stride.Core.Mathematics": "4.5.12-beta"
+        }
+      },
+      "Stride.Shaders.Compilers": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "yy+nQ3dbfqwlRHxGh3cpf1nKsuhy9rLlxSYqqVw68dHldGgFrCkQknUz5mXxDPORbK9fh5mm8J1vhLXARngvGA==",
+        "dependencies": {
+          "CommunityToolkit.HighPerformance": "8.4.0",
+          "Silk.NET.Direct3D.Compilers": "2.23.0",
+          "Silk.NET.Direct3D11": "2.23.0",
+          "Silk.NET.SPIRV.Cross": "2.23.0",
+          "Stride.Dependencies.SpirvCross": "0.70.0.1",
+          "Stride.Dependencies.SpirvToDxil": "26.3.1.3",
+          "Stride.Shaders": "4.5.12-beta",
+          "Stride.Shaders.Effects": "4.5.12-beta",
+          "Stride.Shaders.Parsers": "4.5.12-beta"
+        }
+      },
+      "Stride.Shaders.Effects": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "QRs653s2AQdhb5lhnlG9tYjHJA0e5x+rzCXj6PTRSbOUKHPKQVZRmBtTBepO68Yqmsb/G5UZcOfLf2p7K0WasQ==",
+        "dependencies": {
+          "Stride.Foundation": "4.5.12-beta",
+          "Stride.Shaders": "4.5.12-beta"
+        }
+      },
+      "Stride.Shaders.Parsers": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "LuuBNRX9BoeFuTz473R86YYd/jla9zVWEXZjhOby4l/R7k2iXd0zyy/UBN+FXJY2Fnpn9vVxNnsu3MkxyfePNg==",
+        "dependencies": {
+          "CommunityToolkit.HighPerformance": "8.4.0",
+          "Stride.Dependencies.SPIRVTools": "2026.5.1",
+          "Stride.Shaders": "4.5.12-beta",
+          "Stride.Shaders.Spirv": "4.5.12-beta"
+        }
+      },
+      "Stride.Shaders.Spirv": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "pnjqhvu/LRR7f1nU1K2z9WoUhyWLNtgnu1beuSwyd8GGuDtHTJFVLHcbRcZG+43X3saBlEhVi2xPSWKKZn1kOg==",
+        "dependencies": {
+          "CommunityToolkit.HighPerformance": "8.4.0"
+        }
+      },
+      "Stride.TextureConverter": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "JjWF+J3qIwUjSl26d+Wx8wFYmnOE0mkP5r7jTxGDkYb91liaAL4NHN1TJsQraL2AYDjyZJUK8u0VxYPw+cg68A==",
+        "dependencies": {
+          "BitMiracle.LibTiff.NET": "2.4.660",
+          "StbImageNext": "1.2.2",
+          "Stride.Graphics": "4.5.12-beta"
+        }
+      },
+      "System.CodeDom": {
+        "type": "Transitive",
+        "resolved": "10.0.0",
+        "contentHash": "QWERdKi/tQAx+MbrPxTGcpchqMANnVXNiv2r2tILBBB38E74buD+fABSUhozZ1G9kjbadFB0m+HPFMkhJPeFvA=="
+      },
+      "System.ComponentModel.Composition": {
+        "type": "Transitive",
+        "resolved": "4.5.0",
+        "contentHash": "+iB9FoZnfdqMEGq6np28X6YNSUrse16CakmIhV3h6PxEWt7jYxUN3Txs1D8MZhhf4QmyvK0F/EcIN0f4gGN0dA==",
+        "dependencies": {
+          "System.Security.Permissions": "4.5.0"
+        }
+      },
+      "System.Composition": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "3Djj70fFTraOarSKmRnmRy/zm4YurICm+kiCtI0dYRqGJnLX6nJ+G3WYuFJ173cAPax/gh96REcbNiVqcrypFQ==",
+        "dependencies": {
+          "System.Composition.AttributedModel": "9.0.0",
+          "System.Composition.Convention": "9.0.0",
+          "System.Composition.Hosting": "9.0.0",
+          "System.Composition.Runtime": "9.0.0",
+          "System.Composition.TypedParts": "9.0.0"
+        }
+      },
+      "System.Composition.AttributedModel": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "iri00l/zIX9g4lHMY+Nz0qV1n40+jFYAmgsaiNn16xvt2RDwlqByNG4wgblagnDYxm3YSQQ0jLlC/7Xlk9CzyA=="
+      },
+      "System.Composition.Convention": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "+vuqVP6xpi582XIjJi6OCsIxuoTZfR0M7WWufk3uGDeCl3wGW6KnpylUJ3iiXdPByPE0vR5TjJgR6hDLez4FQg==",
+        "dependencies": {
+          "System.Composition.AttributedModel": "9.0.0"
+        }
+      },
+      "System.Composition.Hosting": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "OFqSeFeJYr7kHxDfaViGM1ymk7d4JxK//VSoNF9Ux0gpqkLsauDZpu89kTHHNdCWfSljbFcvAafGyBoY094btQ==",
+        "dependencies": {
+          "System.Composition.Runtime": "9.0.0"
+        }
+      },
+      "System.Composition.Runtime": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "w1HOlQY1zsOWYussjFGZCEYF2UZXgvoYnS94NIu2CBnAGMbXFAX8PY8c92KwUItPmowal68jnVLBCzdrWLeEKA=="
+      },
+      "System.Composition.TypedParts": {
+        "type": "Transitive",
+        "resolved": "9.0.0",
+        "contentHash": "aRZlojCCGEHDKqh43jaDgaVpYETsgd7Nx4g1zwLKMtv4iTo0627715ajEFNpEEBTgLmvZuv8K0EVxc3sM4NWJA==",
+        "dependencies": {
+          "System.Composition.AttributedModel": "9.0.0",
+          "System.Composition.Hosting": "9.0.0",
+          "System.Composition.Runtime": "9.0.0"
+        }
+      },
+      "System.Management": {
+        "type": "Transitive",
+        "resolved": "10.0.0",
+        "contentHash": "LE3rDZoPzulou78Tsq+3ALhUs4vatQ03v2QWbYVIenVPneUH/+LTUmHyyl098OxIFLQI6sNkZs8YHbUnT/sm3A==",
+        "dependencies": {
+          "System.CodeDom": "10.0.0"
+        }
+      },
+      "System.Security.Cryptography.Pkcs": {
+        "type": "Transitive",
+        "resolved": "10.0.15",
+        "contentHash": "4jEv/lXDuQkh60lPU3hlwASErXdv1ZMKmsxVuBfZWiVKT5Q2QGo58kTa6rN519+PU+m4Hsj1m3yT8fN+Xw0XZw=="
+      },
+      "System.Security.Cryptography.ProtectedData": {
+        "type": "Transitive",
+        "resolved": "8.0.0",
+        "contentHash": "+TUFINV2q2ifyXauQXRwy4CiBhqvDEDZeVJU7qfxya4aRYOKzVBpN+4acx25VcPB9ywUN6C0n8drWl110PhZEg=="
+      },
+      "System.Security.Permissions": {
+        "type": "Transitive",
+        "resolved": "4.5.0",
+        "contentHash": "9gdyuARhUR7H+p5CjyUB/zPk7/Xut3wUSP8NJQB6iZr8L3XUXTMdoLeVAg9N4rqF8oIpE7MpdqHdDHQ7XgJe0g=="
+      },
+      "Ultz.Native.Assimp": {
+        "type": "Transitive",
+        "resolved": "6.0.2",
+        "contentHash": "sLlr+PPldAB8+7Nfq/By/hm4lW0yfLD3JZf7Cy7sEPjt9yG6kBX86oftD1EnYauq6bpDQxrmMj9fziFwyegbcQ=="
+      },
+      "Ultz.Native.SDL": {
+        "type": "Transitive",
+        "resolved": "2.32.10",
+        "contentHash": "XSm79DEYh48nrkof1QbBvC5XclBZnpcaTbjbSpMBUAT2qoZ8DwftI3+YEKkmLO3pYpSuPg9yhdPt2jbxyxQdHQ=="
+      },
+      "Vortice.Vulkan": {
+        "type": "Transitive",
+        "resolved": "3.4.0",
+        "contentHash": "/aX1E96uhDv0ObAPFiGEave3z7vDr11CTChdO1gQ14g/X8Nf+faF9vKwVGI9m7uXNqEIUqg6ktfgI8bwAjsQbA=="
+      },
+      "WinPixEventRuntime": {
+        "type": "Transitive",
+        "resolved": "1.0.240308001",
+        "contentHash": "ZpVzMVEbtpoS8u/V3XHUSYNm3POblHQNCute3XAoK57fj61p7ALElpoiXw0Zw0KZTYYGkckQrKdBRy9tLk5dVQ=="
+      },
+      "roxy.entities": {
+        "type": "Project"
+      },
+      "roxy.entities.stride": {
+        "type": "Project",
+        "dependencies": {
+          "Roxy.Entities": "[1.0.0, )",
+          "Stride.Engine": "[4.5.12-beta, )"
+        }
+      },
+      "Microsoft.Bcl.AsyncInterfaces": {
+        "type": "CentralTransitive",
+        "requested": "[11.0.1, )",
+        "resolved": "1.1.0",
+        "contentHash": "1Am6l4Vpn3/K32daEqZI+FFr96OlZkgwK2LcT3pZ2zWubR5zTPW3/FkO1Rat9kb7oQOa4rxgl9LJHc5tspCWfg=="
+      },
+      "Microsoft.CodeAnalysis.CSharp": {
+        "type": "CentralTransitive",
+        "requested": "[5.9.0, 5.9.0]",
+        "resolved": "5.3.0",
+        "contentHash": "SQFNGQF4f7UfDXKxMzzGNMr3fjrPDIjLfmRvvVgDCw+dyvEHDaRfHuKA5q0Pr0/JW0Gcw89TxrxrS/MjwBvluQ==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.Analyzers": "5.3.0-2.25625.1",
+          "Microsoft.CodeAnalysis.Common": "[5.3.0]"
+        }
+      },
+      "Microsoft.CodeAnalysis.CSharp.Workspaces": {
+        "type": "CentralTransitive",
+        "requested": "[5.9.0, 5.9.0]",
+        "resolved": "5.3.0",
+        "contentHash": "mRwxchBs3ewXK4dqK4R/eVCx99VIq1k/lhwArlu+fJuV0uzmbkTTRw4jR9gN9sOcAQfX0uV9KQlmCk1yC0JNog==",
+        "dependencies": {
+          "Humanizer.Core": "2.14.1",
+          "Microsoft.CodeAnalysis.Analyzers": "5.3.0-2.25625.1",
+          "Microsoft.CodeAnalysis.CSharp": "[5.3.0]",
+          "Microsoft.CodeAnalysis.Common": "[5.3.0]",
+          "Microsoft.CodeAnalysis.Workspaces.Common": "[5.3.0]",
+          "System.Composition": "9.0.0"
+        }
+      },
+      "Stride.Engine": {
+        "type": "CentralTransitive",
+        "requested": "[4.5.12-beta, )",
+        "resolved": "4.5.12-beta",
+        "contentHash": "RD63AWzijc7yfnbJKd77ld/ChTo5T7497xVK/FHEeh+IoU+eVhyJrqhrAg5axNDEDzTYYky//8FcSCNqP9J1ew==",
+        "dependencies": {
+          "Stride.Core.MicroThreading": "4.5.12-beta",
+          "Stride.Input": "4.5.12-beta",
+          "Stride.Rendering": "4.5.12-beta",
+          "Stride.Shaders.Compilers": "4.5.12-beta"
+        }
+      }
+    },
+    "net10.0/linux-x64": {
+      "Microsoft.DotNet.ILCompiler": {
+        "type": "Direct",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "O8+/xiJoOgR94cpaIfSdEITpP8l2p2etdFdU1i86FEOTN5/ra1wpjRShV5ZTSLfOeDKlWxGUw7SZ+oCXYDZ/aA==",
+        "dependencies": {
+          "runtime.linux-x64.Microsoft.DotNet.ILCompiler": "10.0.16"
+        }
+      },
+      "runtime.linux-x64.Microsoft.DotNet.ILCompiler": {
+        "type": "Transitive",
+        "resolved": "10.0.16",
+        "contentHash": "HZDFJFmqu0yDankHU23o/qepDztPWjm0N0GUYeVMHvCncwACUe754MRNF1k4+Wh3PmZSYdyZXARjtBXhvC3hkA=="
+      },
+      "Silk.NET.SPIRV.Cross.Native": {
+        "type": "Transitive",
+        "resolved": "2.23.0",
+        "contentHash": "pY4LmIE8nYXkfCgExxksYlnYZZ4D3/AW13XNcpyp0jJDTkCpDsXL0nLOX7CM7tPS6xvkiERRd+Do2zegbl7Xtw=="
+      },
+      "Stride.Assets": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "g6tG3PJhFP+PfqWkkAg8DQvTPtHqAxF1Az4kOK49cCGkLGGKXuGYkrnpPJuYvHywpl0uVgGeCp9/IGFoYVBfFQ==",
+        "dependencies": {
+          "Microsoft.CodeAnalysis.CSharp.Workspaces": "5.3.0",
+          "Microsoft.CodeAnalysis.Workspaces.MSBuild": "5.3.0",
+          "Microsoft.TemplateEngine.Abstractions": "10.0.100",
+          "Microsoft.TemplateEngine.Edge": "10.0.100",
+          "Microsoft.TemplateEngine.IDE": "10.0.100",
+          "Stride.Assets.FFmpeg": "4.5.12-beta",
+          "Stride.Assets.VHACD": "4.5.12-beta",
+          "Stride.Core.Assets": "4.5.12-beta",
+          "Stride.Core.Assets.Quantum": "4.5.12-beta",
+          "Stride.Engine": "4.5.12-beta",
+          "Stride.Foundation": "4.5.12-beta",
+          "Stride.TextureConverter": "4.5.12-beta"
+        }
+      },
+      "Stride.Assets.FFmpeg": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "yFEQRlKo9O2HdSRWzensJsvMHM/eyv/d72GmUh/y0BmG862vhXZye9ahQnLbPSaTUFXa7KIrteqF+VkvQoSTjA==",
+        "dependencies": {
+          "Stride.Core": "4.5.12-beta"
+        }
+      },
+      "Stride.Assets.VHACD": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "ISO3yx/v2f7/u2O+anB7TOKaYbltkTYjh0WeZJ59yrDtsrjELnvRGu6dip5txRtLTyOskNW90jy1vNkBkWOvrw==",
+        "dependencies": {
+          "Stride.Core": "4.5.12-beta"
+        }
+      },
+      "Stride.CrashReport": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "9MI+xx+8994OUJbp9DbFGrbxLUl69cblirdgovMU00JYZU7MTucNP3D9SZoQFgR7e4Gmn6VjnDv71Iz22MdK8Q==",
+        "dependencies": {
+          "Microsoft.Diagnostics.Runtime": "3.1.512801"
+        }
+      },
+      "Stride.Dependencies.Assimp": {
+        "type": "Transitive",
+        "resolved": "6.0.6.1",
+        "contentHash": "E8hfU6PmGnWMIPprvvC6qQrB/JStVtjr981BoBx/I3CAFmFW1mVAiccR0qXAbhsEU78Lae/C/QpQx22/MT+ACA=="
+      },
+      "Stride.Dependencies.SpirvCross": {
+        "type": "Transitive",
+        "resolved": "0.70.0.1",
+        "contentHash": "jUF0+SDIAFoPYWgQNUClGTszbsGxXn2TGu5YcBtF1kjwFfsGjLtWNQQGBI61U+ESo0FJMAoHLcWxbrnLTrLEgQ=="
+      },
+      "Stride.Dependencies.SpirvToDxil": {
+        "type": "Transitive",
+        "resolved": "26.3.1.3",
+        "contentHash": "MFh9JsoLnErsxqMeuAymLiGdvpQ+cmqz+tsqH3wQ1k70z74sMDg7uMEcoRx7wT4sQpiaK5AGU+Re7vr4J8clZA=="
+      },
+      "Stride.Dependencies.SPIRVTools": {
+        "type": "Transitive",
+        "resolved": "2026.5.1",
+        "contentHash": "2A/hFCftlSrrn9alcsMYdnfDK+oK+yqeXRY/o3u8WvCfZxtfXdlNoJF6eXt5jVrDY7Q08uudXVqL0E3KuY4xgg=="
+      },
+      "Stride.Graphics": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "+RurRFyzvolDJM8bX15kUfGgP2CljUDsluW9SjCLcB8SqrnRkjwy3ScODSVTMUqGkbxcFwg3WyrOlpbN30MG7g==",
+        "dependencies": {
+          "Microsoft.Direct3D.D3D12": "1.619.3",
+          "Silk.NET.DXGI": "2.23.0",
+          "Silk.NET.Direct3D.Compilers": "2.23.0",
+          "Silk.NET.Direct3D11": "2.23.0",
+          "Silk.NET.Direct3D12": "2.23.0",
+          "Silk.NET.Sdl": "2.23.0",
+          "Stride.Foundation": "4.5.12-beta",
+          "Stride.Shaders.Effects": "4.5.12-beta",
+          "Vortice.Vulkan": "3.4.0",
+          "WinPixEventRuntime": "1.0.240308001"
+        }
+      },
+      "Stride.Shaders.Compilers": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "yy+nQ3dbfqwlRHxGh3cpf1nKsuhy9rLlxSYqqVw68dHldGgFrCkQknUz5mXxDPORbK9fh5mm8J1vhLXARngvGA==",
+        "dependencies": {
+          "CommunityToolkit.HighPerformance": "8.4.0",
+          "Silk.NET.Direct3D.Compilers": "2.23.0",
+          "Silk.NET.Direct3D11": "2.23.0",
+          "Silk.NET.SPIRV.Cross": "2.23.0",
+          "Stride.Dependencies.SpirvCross": "0.70.0.1",
+          "Stride.Dependencies.SpirvToDxil": "26.3.1.3",
+          "Stride.Shaders": "4.5.12-beta",
+          "Stride.Shaders.Effects": "4.5.12-beta",
+          "Stride.Shaders.Parsers": "4.5.12-beta"
+        }
+      },
+      "Stride.TextureConverter": {
+        "type": "Transitive",
+        "resolved": "4.5.12-beta",
+        "contentHash": "JjWF+J3qIwUjSl26d+Wx8wFYmnOE0mkP5r7jTxGDkYb91liaAL4NHN1TJsQraL2AYDjyZJUK8u0VxYPw+cg68A==",
+        "dependencies": {
+          "BitMiracle.LibTiff.NET": "2.4.660",
+          "StbImageNext": "1.2.2",
+          "Stride.Graphics": "4.5.12-beta"
+        }
+      },
+      "System.Management": {
+        "type": "Transitive",
+        "resolved": "10.0.0",
+        "contentHash": "LE3rDZoPzulou78Tsq+3ALhUs4vatQ03v2QWbYVIenVPneUH/+LTUmHyyl098OxIFLQI6sNkZs8YHbUnT/sm3A==",
+        "dependencies": {
+          "System.CodeDom": "10.0.0"
+        }
+      },
+      "System.Security.Cryptography.Pkcs": {
+        "type": "Transitive",
+        "resolved": "10.0.15",
+        "contentHash": "4jEv/lXDuQkh60lPU3hlwASErXdv1ZMKmsxVuBfZWiVKT5Q2QGo58kTa6rN519+PU+m4Hsj1m3yT8fN+Xw0XZw=="
+      },
+      "Ultz.Native.Assimp": {
+        "type": "Transitive",
+        "resolved": "6.0.2",
+        "contentHash": "sLlr+PPldAB8+7Nfq/By/hm4lW0yfLD3JZf7Cy7sEPjt9yG6kBX86oftD1EnYauq6bpDQxrmMj9fziFwyegbcQ=="
+      },
+      "Ultz.Native.SDL": {
+        "type": "Transitive",
+        "resolved": "2.32.10",
+        "contentHash": "XSm79DEYh48nrkof1QbBvC5XclBZnpcaTbjbSpMBUAT2qoZ8DwftI3+YEKkmLO3pYpSuPg9yhdPt2jbxyxQdHQ=="
+      }
+    }
+  }
+}

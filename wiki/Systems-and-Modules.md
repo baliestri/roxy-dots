@@ -99,6 +99,7 @@ public readonly partial struct RegenerationSystem : ISystem
 
 - A system is a non-generic `readonly partial struct` marked with `[System]` that implements `ISystem`. Types
   that contain it must be partial and non-generic. Its fields are immutable configuration, not per-run state.
+  A `readonly partial record struct` works the same way.
 - It declares exactly one `Execute`: an instance, synchronous, non-generic method returning `void`.
 - Parameters, in any order:
   - `ref T`: a component column, read and write;
@@ -317,12 +318,15 @@ public readonly partial struct ReportSystem : ISystem
 
 ## Modules
 
-- An assembly declares at most one module: a non-generic, top-level `partial struct` marked with `[Module]`.
-  The generator makes it implement `IModule` and register every non-generic `[Component]` and `[Tag]` declared
-  in that assembly, in a deterministic order, using the qualified type name as the display name.
+- An assembly declares at most one module: a non-generic, top-level `partial struct`, or
+  `partial record struct`, marked with `[Module]`. The generator makes it implement `IModule` and register
+  every non-generic `[Component]` and `[Tag]` declared in that assembly, in a deterministic order, using the
+  qualified type name as the display name.
 - Closed generic components are never registered automatically; list each one with `[Registers<T>]` on the
   module, for example `[Registers<Value<int>>]`. A system that uses an unlisted closed type fails in `Prepare`
   like any unregistered component.
+- List each resource that [snapshots](Snapshots.md) save with `[RegistersResource<T>("name")]` on the module. It
+  registers the resource with a layout hash and maps the entities it refers to.
 - The application chooses modules explicitly with `RuntimeBuilder.AddModule<TModule>()`. Components of another
   assembly come from that assembly's module.
 - Modules compose with each other and with manual registration. Registering the same type again with a

@@ -4,6 +4,7 @@
 namespace Roxy.Entities.Registration;
 
 internal readonly record struct RegisteredComponent(
+  Type Type,
   ComponentTypeId Id,
   int StorageSize,
   bool IsTag,
@@ -14,4 +15,7 @@ internal readonly record struct RegisteredComponent(
 
   /// <summary>The hash of the type's fields given at registration, or zero when none was given.</summary>
   internal ulong LayoutHash { get; init; }
+
+  /// <summary>What maps the handles inside a value on restore, or null when nothing was registered for the type.</summary>
+  internal EntityReferenceMapping? References { get; init; }
 }

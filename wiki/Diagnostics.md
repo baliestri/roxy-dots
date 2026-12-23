@@ -22,6 +22,7 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0005](diagnostics/ROXY0005.md) | Error | A tag declares instance fields, including auto-property backing fields |
 | [ROXY0006](diagnostics/ROXY0006.md) | Error | A component or tag is not accessible to the assembly's module |
 | [ROXY0007](diagnostics/ROXY0007.md) | Error | A component is too large to fit in a chunk |
+| [ROXY0008](diagnostics/ROXY0008.md) | Warning | A component or resource holds an `Entity` that snapshots do not map |
 
 ## Systems
 
@@ -65,7 +66,7 @@ that has no errors.
 | --- | --- | --- |
 | [ROXY0201](diagnostics/ROXY0201.md) | Error | A module is not a non-generic, top-level partial struct |
 | [ROXY0202](diagnostics/ROXY0202.md) | Error | An assembly declares more than one module |
-| [ROXY0203](diagnostics/ROXY0203.md) | Error | `[Registers<T>]` on a type that is not a module |
+| [ROXY0203](diagnostics/ROXY0203.md) | Error | `[Registers<T>]` or `[RegistersResource<T>]` on a type that is not a module |
 
 ## Automatic fixes
 

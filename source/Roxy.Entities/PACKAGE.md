@@ -56,8 +56,8 @@ the .NET SDK 10.0.405 or a later patch to build.
 - **Jobs, native collections, and snapshots.** `IJob`, `IJobFor`, `IJobParallelFor`, `IJobParallelForBatch`, and
   `JobHandle`; custom unmanaged memory via `INativeAllocator`, `NativeAllocators.Persistent`, and
   `ArenaAllocator`; `NativeArray<T>`, `NativeList<T>`, `NativeHashMap<TKey, TValue>`, and `NativeQueue<T>` with
-  deferred `Dispose(JobHandle)`; and reflection-free binary `WorldSnapshot` serialization with optional
-  `IEntityRemapper`.
+  deferred `Dispose(JobHandle)`; and reflection-free binary `WorldSnapshot` serialization that
+  maps entity references to the restored World.
 - **Compile-time diagnostics.** `ROXY` errors for contract violations, warnings for concrete safety or cost pitfalls
   (such as structural calls inside `Execute` or oversized components), and automatic declaration code fixes.
 

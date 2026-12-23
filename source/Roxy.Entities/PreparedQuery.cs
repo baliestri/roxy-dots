@@ -36,11 +36,19 @@ public sealed class PreparedQuery {
     throw new InvalidOperationException("Query does not declare access to the requested component.");
   }
 
+  /// <summary>
+  ///   Acquires read access and starts a traversal. Fails when the query declares writes or the access conflicts with
+  ///   an active one. Dispose the scope to end the access.
+  /// </summary>
   public QueryReadScope Read() {
     var token = _owner.AcquireQuery(_plan, AccessKind.Read);
     return new QueryReadScope(_owner, _plan, token, Remember(token), _dispatch);
   }
 
+  /// <summary>
+  ///   Acquires write access and starts a traversal. Fails when the access conflicts with an active one. Dispose the
+  ///   scope to end the access.
+  /// </summary>
   public QueryWriteScope Write() {
     var token = _owner.AcquireQuery(_plan, AccessKind.Write);
     return new QueryWriteScope(_owner, _plan, token, Remember(token), _dispatch);

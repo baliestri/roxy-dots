@@ -42,6 +42,9 @@ internal static class Descriptors {
       compilationEnd: true);
     Add(builder, DiagnosticIds.OVERSIZED_COMPONENT, "Component does not fit in a chunk",
       "Component '{0}' is larger than 16,368 bytes, so not even one entity with it fits in a chunk");
+    Add(builder, DiagnosticIds.UNMAPPED_REFERENCE, "Entity reference is not mapped by snapshots",
+      "'{0}' holds an Entity that generated code cannot reach, so it still names the source World after a snapshot is restored; map it with RuntimeBuilder.MapEntityReferences",
+      DiagnosticSeverity.Warning, true);
     Add(builder, DiagnosticIds.INVALID_SYSTEM_SHAPE, "System has an unsupported shape",
       "System '{0}' must be a non-generic readonly partial struct that implements ISystem, and every containing type must be partial and non-generic");
     Add(builder, DiagnosticIds.EXECUTE_COUNT, "System must declare exactly one Execute method",
@@ -89,7 +92,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",
       "'{0}' is an additional [Module]; an assembly declares at most one module", compilationEnd: true);
     Add(builder, DiagnosticIds.REGISTERS_WITHOUT_MODULE, "Registers attribute outside a module",
-      "'{0}' uses [Registers<T>] but is not marked with [Module]");
+      "'{0}' uses [Registers<T>] or [RegistersResource<T>] but is not marked with [Module]");
   }
 
   // What can be told about [RunBefore] and [RunAfter] from one system alone.

@@ -13,17 +13,40 @@ namespace Roxy.Entities.Godot;
 [Component]
 [StructLayout(LayoutKind.Sequential)]
 public struct InstanceTransform : IComponent {
+  /// <summary>The X coordinate of the X axis.</summary>
   public float BasisXX;
+
+  /// <summary>The X coordinate of the Y axis.</summary>
   public float BasisYX;
+
+  /// <summary>The X coordinate of the Z axis.</summary>
   public float BasisZX;
+
+  /// <summary>The X coordinate of the origin.</summary>
   public float OriginX;
+
+  /// <summary>The Y coordinate of the X axis.</summary>
   public float BasisXY;
+
+  /// <summary>The Y coordinate of the Y axis.</summary>
   public float BasisYY;
+
+  /// <summary>The Y coordinate of the Z axis.</summary>
   public float BasisZY;
+
+  /// <summary>The Y coordinate of the origin.</summary>
   public float OriginY;
+
+  /// <summary>The Z coordinate of the X axis.</summary>
   public float BasisXZ;
+
+  /// <summary>The Z coordinate of the Y axis.</summary>
   public float BasisYZ;
+
+  /// <summary>The Z coordinate of the Z axis.</summary>
   public float BasisZZ;
+
+  /// <summary>The Z coordinate of the origin.</summary>
   public float OriginZ;
 
   /// <summary>Converts a Godot transform.</summary>

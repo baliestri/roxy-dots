@@ -27,6 +27,7 @@ internal static class RunnerTemplateModel {
     var model = TemplateRenderer.CreateObject();
     model.SetValue("namespace", system.Namespace, true);
     model.SetValue("containers", ToArray(system.Containers), true);
+    model.SetValue("keyword", system.Keyword, true);
     model.SetValue("name", system.Name, true);
     model.SetValue("system_parameter", systemParameter, true);
     model.SetValue("row_filter", system.RowFilter, true);

@@ -10,4 +10,11 @@ public sealed class SnapshotOptions {
 
   /// <summary>Gets an optional remapper that patches embedded <see cref="Entity" /> handles during restore.</summary>
   public IEntityRemapper? EntityRemapper { get; init; }
+
+  /// <summary>
+  ///   Gets whether a restore makes the <see cref="Entity" /> handles inside components and resources name the target
+  ///   <see cref="World" />, using the mappers registered for each type. Runs after <see cref="EntityRemapper" />.
+  ///   Defaults to true; writing ignores it.
+  /// </summary>
+  public bool MapEntityReferences { get; init; } = true;
 }

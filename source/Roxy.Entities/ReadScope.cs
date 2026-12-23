@@ -19,6 +19,9 @@ public readonly ref struct ReadScope {
   public ref readonly T Get<T>(Entity entity) where T : unmanaged, IComponent
     => ref Owner.GetRead<T>(_token, entity);
 
+  /// <summary>
+  ///   Whether the entity has <typeparamref name="T" />, enabled or not. Fails when the entity is not alive.
+  /// </summary>
   public bool Has<T>(Entity entity) where T : unmanaged, IComponent
     => Owner.Has<T>(_token, entity);
 
@@ -30,6 +33,7 @@ public readonly ref struct ReadScope {
   public ref readonly T Resource<T>() where T : unmanaged
     => ref Owner.GetResource<T>(_token, AccessKind.Read);
 
+  /// <summary>Ends the access. Disposing it again does nothing.</summary>
   public void Dispose()
     => _owner?.Release(_token);
 

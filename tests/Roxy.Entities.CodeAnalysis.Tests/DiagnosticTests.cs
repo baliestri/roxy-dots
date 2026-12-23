@@ -89,7 +89,8 @@ public sealed class DiagnosticTests {
       { "ROXY0201", "[Module] public struct M;", "M" },
       { "ROXY0201", "public partial class Outer { [Module] public partial struct M; }", "M" },
       { "ROXY0202", "[Module] public partial struct M; [Module] public partial struct N;", "N" },
-      { "ROXY0203", "[Registers<Position>] public partial struct NotModule;", "NotModule" }
+      { "ROXY0203", "[Registers<Position>] public partial struct NotModule;", "NotModule" },
+      { "ROXY0203", "[RegistersResource<int>(\"count\")] public partial struct NotModule;", "NotModule" }
     };
 
   [Theory]

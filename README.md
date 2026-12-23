@@ -43,8 +43,8 @@ An ECS foundation, usable end to end:
 - **Serialization and snapshots.** Versioned binary snapshots via `WorldSnapshot.Write` and
   `WorldSnapshot.Read` preserving entity indices, generations, free-list state, archetype SoA columns,
   enableable bitsets, change versions, and explicitly registered resources
-  (`RuntimeBuilder.RegisterResource<T>`) across runtimes without reflection, with optional `IEntityRemapper`
-  support.
+  (`[RegistersResource<T>]`) across runtimes without reflection. Entity references inside components and
+  resources are mapped to the restored World.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
@@ -129,6 +129,11 @@ The package carries the source generator, analyzers, and code fixes, so no other
 dotnet add package Roxy.Entities.Godot
 ```
 
+### Stride
+
+`Roxy.Entities.Stride` draws crowds of entities through one instanced model, in Stride 4.5. It is not on NuGet.org yet,
+because Stride 4.5 is in beta. See the [Stride guide](wiki/Stride.md).
+
 ### Building from source
 
 Running the tests also needs the .NET 8 runtime, because the runtime tests cover both targets.
@@ -143,6 +148,11 @@ dotnet test --solution Roxy.slnx -c Release -- --minimum-expected-tests 1
 Interactive WebAssembly mini-games showcasing `Roxy.Entities` are published live at
 [baliestri.github.io/roxy-dots-samples](https://baliestri.github.io/roxy-dots-samples/) and maintained in the
 [baliestri/roxy-dots-samples](https://github.com/baliestri/roxy-dots-samples) repository.
+
+The same repository has a
+[Godot project](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Godot.Crowd) that draws a moving
+crowd through `CrowdRenderer`, or with one Node per entity for comparison. With 50,000 entities, the median frame took
+1.49 ms instead of 61.82 ms [on the machine we measured](wiki/Godot.md#compared-with-one-node-per-entity).
 
 ## Documentation
 
@@ -159,6 +169,8 @@ The [wiki](wiki/Home.md) is the reference:
 - [Jobs](wiki/Jobs.md)
 - [Native collections and allocators](wiki/Native-Collections.md)
 - [Snapshots](wiki/Snapshots.md)
+- [Godot](wiki/Godot.md)
+- [Stride](wiki/Stride.md)
 - [Diagnostics](wiki/Diagnostics.md)
 - [Memory and observability](wiki/Memory-and-Observability.md)
 - [Benchmarks](wiki/Benchmarks.md)

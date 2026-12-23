@@ -12,6 +12,7 @@ internal static class DiagnosticIds {
   internal const string TAG_WITH_FIELDS = "ROXY0005";
   internal const string INACCESSIBLE_COMPONENT = "ROXY0006";
   internal const string OVERSIZED_COMPONENT = "ROXY0007";
+  internal const string UNMAPPED_REFERENCE = "ROXY0008";
   internal const string INVALID_SYSTEM_SHAPE = "ROXY0101";
   internal const string EXECUTE_COUNT = "ROXY0102";
   internal const string INVALID_EXECUTE_SHAPE = "ROXY0103";
