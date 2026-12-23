@@ -134,6 +134,11 @@ dotnet add package Roxy.Entities.Godot
 `Roxy.Entities.Stride` draws crowds of entities through one instanced model, in Stride 4.5. It is not on NuGet.org yet,
 because Stride 4.5 is in beta. See the [Stride guide](wiki/Stride.md).
 
+### MonoGame and FNA
+
+These frameworks need no integration package: reference `Roxy.Entities` and use it from the `Game`. See the
+[MonoGame and FNA guide](wiki/MonoGame.md).
+
 ### Building from source
 
 Running the tests also needs the .NET 8 runtime, because the runtime tests cover both targets.
@@ -154,6 +159,15 @@ The same repository has a
 crowd through `CrowdRenderer`, or with one Node per entity for comparison. With 50,000 entities, the median frame took
 1.49 ms instead of 61.82 ms [on the machine we measured](wiki/Godot.md#compared-with-one-node-per-entity).
 
+It also has crowds for other engines and frameworks:
+
+- [Stride](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Stride.Crowd), through `CrowdRenderer` or
+  with one Stride entity per item
+- MonoGame and FNA [in 2D](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Sprite.Crowd), with
+  `SpriteBatch`
+- MonoGame and FNA [in 3D](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Model.Crowd), with hardware
+  instancing or one draw call per entity
+
 ## Documentation
 
 The [wiki](wiki/Home.md) is the reference:
@@ -171,6 +185,7 @@ The [wiki](wiki/Home.md) is the reference:
 - [Snapshots](wiki/Snapshots.md)
 - [Godot](wiki/Godot.md)
 - [Stride](wiki/Stride.md)
+- [MonoGame and FNA](wiki/MonoGame.md)
 - [Diagnostics](wiki/Diagnostics.md)
 - [Memory and observability](wiki/Memory-and-Observability.md)
 - [Benchmarks](wiki/Benchmarks.md)
