@@ -22,6 +22,7 @@ partial {{ keyword }} {{ name }} : global::Roxy.Entities.IModule
 }
 {{~ for mapper in mappers ~}}
 
+[global::System.Obsolete]
 file static class {{ mapper.name }}
 {
   internal static void Map(ref {{ mapper.type }} value, global::Roxy.Entities.Serialization.EntityReferenceMap map)

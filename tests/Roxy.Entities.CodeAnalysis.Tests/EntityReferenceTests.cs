@@ -21,6 +21,7 @@ public sealed class EntityReferenceTests {
     using Roxy.Entities;
     using Roxy.Entities.Serialization;
 
+    #pragma warning disable CS0612 // Holders of obsolete fields read them through an obsolete property.
     [Module] public partial struct GameModule;
 
     public static class Program
@@ -75,6 +76,21 @@ public sealed class EntityReferenceTests {
       + "public struct Pair { public int A; public Entity E; } public struct Box<T>(T data) where T : unmanaged { public T Data { get; set; } = data; }",
       "[Component] public struct Holder(Entity e) : IComponent { public Box<int> B = new(e); public Entity Handle => B.Get(); } "
       + "public struct Box<T>(Entity e) where T : unmanaged { private Entity _e = e; public T Data = default; public Entity Get() => _e; }",
+      "[Component] public struct Holder(Entity e) : IComponent { [Obsolete(\"x\", true)] public Entity Old = e; [Obsolete] public Entity Handle => Old; }",
+      "[Component] public struct Holder(Entity e) : IComponent { [Obsolete(\"x\", true)] public readonly Entity Old = e; [Obsolete] public Entity Handle => Old; }",
+      "[Component] public struct Holder(Entity e) : IComponent { public Inner I = new(e); public Entity Handle => I.Get(); } "
+      + "public struct Inner(Entity e) { [Obsolete(\"x\", true)] public Entity Old = e; [Obsolete] public Entity Get() => Old; }",
+      "[Component] public struct Holder(Entity e) : IComponent { public Box<int> B = new(e); public Entity Handle => B.Get(); } "
+      + "public struct Box<T>(Entity e) where T : unmanaged { [Obsolete(\"x\", true)] public Entity Old = e; public T Data = default; [Obsolete] public Entity Get() => Old; }",
+      "[Component] public struct Holder(Entity e) : IComponent { public Box<Entity> B = new(e); public Entity Handle => B.Get(); } "
+      + "public struct Box<T>(T e) where T : unmanaged { [Obsolete(\"x\", true)] public T Old = e; [Obsolete] public T Get() => Old; }",
+      "[Component] public struct Holder(Entity e) : IComponent { public Box<Entity> B = new(e); public Entity Handle => B.Get(); } "
+      + "public struct Box<T>(T e) where T : unmanaged { [Obsolete(\"x\", true)] public T Old { get; set; } = e; [Obsolete] public T Get() => Old; }",
+      "[Component] public struct Holder(Entity e) : IComponent { [Obsolete(\"x\", true)] public Inner I = new(e); [Obsolete] public Entity Handle => I.E; } "
+      + "[Obsolete(\"x\", true)] public struct Inner(Entity e) { public Entity E = e; }",
+      "[Component] public struct Holder(Entity e) : IComponent { [Obsolete(\"x\", true)] private Inner I = new(e); [Obsolete] public Entity Handle => I.E; } "
+      + "[Obsolete(\"x\", true)] public struct Inner(Entity e) { public Entity E = e; }",
+      "[Component] public struct Holder(Entity e) : IComponent { [Obsolete(\"x\", true)] public Entity? Old = e; [Obsolete] public Entity Handle => Old!.Value; }",
       "[Component] [StructLayout(LayoutKind.Explicit)] public struct Holder(Entity e) : IComponent { [FieldOffset(0)] public int Kind = 1; [FieldOffset(8)] public Entity Handle = e; }"
     };
 

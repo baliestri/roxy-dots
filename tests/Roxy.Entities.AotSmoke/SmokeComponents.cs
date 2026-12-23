@@ -30,8 +30,27 @@ internal static class SmokeComponents {
 
     private Entity Scout { get; } = leader;
 
+    [Obsolete("Use the leader.", true)]
+    internal Entity Former = leader;
+
+    [Obsolete("Use the leader.", true)]
+    internal Retired<Entity> Past = new(leader);
+
+    [Obsolete("Reads what is obsolete.")]
+    private readonly bool FormerIs(Entity entity)
+      => Former == entity && Past.Data == entity;
+
     internal readonly bool AllAre(Entity entity)
-      => _leader == entity && _deputy == entity && _members[2] == entity && _boxed.Data == entity && Scout == entity;
+      => _leader == entity && _deputy == entity && _members[2] == entity && _boxed.Data == entity && Scout == entity
+#pragma warning disable CS0618
+         && FormerIs(entity);
+#pragma warning restore CS0618
+  }
+
+  [Obsolete("Gone.", true)]
+  internal struct Retired<T>(T data) where T : unmanaged {
+    [Obsolete("Gone.", true)]
+    internal T Data = data;
   }
 
   [InlineArray(3)]
