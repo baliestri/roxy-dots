@@ -11,6 +11,7 @@
     <Copyright>Copyright (c) 2026 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
     <PackageProjectUrl>https://github.com/baliestri/roxy-dots</PackageProjectUrl>
     <PackageTags>ecs;dots;data-oriented;godot;multimesh;gamedev;performance</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
     <RepositoryUrl>https://github.com/baliestri/roxy-dots</RepositoryUrl>
@@ -33,6 +34,7 @@
     <ProjectReference Include="../Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
+    <None Include="../../docs/brand/icon-128.png" Pack="true" PackagePath="icon.png" Visible="false" />
     <None Include="../../LICENSE.md" Pack="true" PackagePath="LICENSE.md" Visible="false" />
   </ItemGroup>
 </Project>
