@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="966" height="200" viewBox="0 0 966 200" role="img" aria-label="Roxy DOTS">
+<g transform="scale(.390625)">
+  <rect width="512" height="512" rx="112" fill="#3A0A34"/>
+  <g fill="#FFE6DA">
+    <rect x="92" y="92" width="100" height="100" rx="26"/>
+    <rect x="92" y="206" width="100" height="100" rx="26"/>
+    <rect x="92" y="320" width="100" height="100" rx="26"/>
+  </g>
+  <circle cx="313" cy="199" r="78" fill="none" stroke="#FFE6DA" stroke-width="58"/>
+  <circle cx="370" cy="370" r="50" fill="#FF5470"/>
+</g>
+<g transform="translate(236 64) scale(.9)">
+  <g fill="none" stroke="#3A0A34" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10 90V46C10 23 24 10 46 10"/>
+    <circle cx="108" cy="50" r="40"/>
+    <path d="M176 10L244 90M244 10L176 90"/>
+    <path d="M280 10L315 88M350 10L301 120"/>
+    <circle cx="464" cy="50" r="40"/>
+    <path d="M504 -40V90"/>
+    <path d="M670 -26V90M642 10H698"/>
+    <path d="M788 26C784 14 772 10 760 10C744 10 734 18 734 30C734 44 746 47 761 50C778 53 790 57 790 71C790 84 777 90 761 90C746 90 735 84 731 72"/>
+  </g>
+  <circle cx="578" cy="50" r="46" fill="#E8304F"/>
+</g>
+</svg>

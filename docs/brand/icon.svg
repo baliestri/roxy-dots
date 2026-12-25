@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Roxy DOTS">
+  <rect width="512" height="512" rx="112" fill="#3A0A34"/>
+  <g fill="#FFE6DA">
+    <rect x="92" y="92" width="100" height="100" rx="26"/>
+    <rect x="92" y="206" width="100" height="100" rx="26"/>
+    <rect x="92" y="320" width="100" height="100" rx="26"/>
+  </g>
+  <circle cx="313" cy="199" r="78" fill="none" stroke="#FFE6DA" stroke-width="58"/>
+  <circle cx="370" cy="370" r="50" fill="#FF5470"/>
+</svg>
