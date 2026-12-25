@@ -1,4 +1,9 @@
-# Roxy DOTS
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+    <img src="docs/brand/logo-light.svg" alt="Roxy DOTS" width="420">
+  </picture>
+</h1>
 
 A data-oriented runtime for .NET, inspired by the philosophy of Unity DOTS and independent of any engine,
 renderer, physics library, or game loop.
