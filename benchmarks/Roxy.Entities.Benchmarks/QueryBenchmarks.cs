@@ -153,6 +153,26 @@ internal static class QueryBenchmarks {
     BenchmarkMeasurement.Run(FormattableString.Invariant($"write-scope/random-get n={size} passes={passes}"),
       size * passes, samples, () => ResetPositions(update), () => LookupPasses(world, order, passes),
       () => ChecksumQuery(read), expected, static () => { });
+
+    // The same work through lookups. A query hands them out per chunk, so one entity of its own drives the loop.
+    world.Add(world.Create(), new Health(0));
+    var writing = world.Query().All<Health>().WriteLookup<Position>().ReadLookup<Velocity>().Prepare();
+    var positions = writing.Lookup<Position>();
+    var velocities = writing.Lookup<Velocity>();
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"write-lookup/random-find n={size} passes={passes}"),
+      size * passes, samples, () => ResetPositions(update),
+      () => WriteLookupPasses(writing, positions, velocities, order, passes), () => ChecksumQuery(read), expected,
+      static () => { });
+
+    var reading = world.Query().All<Health>().ReadLookup<Velocity>().Prepare();
+    var sources = reading.Lookup<Velocity>();
+    var sum = 0d;
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"read-scope/random-get n={size} passes={passes}"),
+      size * passes, samples, () => sum = 0, () => sum = ReadPasses(world, order, passes), () => (long)sum,
+      expected, static () => { });
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"read-lookup/random-find n={size} passes={passes}"),
+      size * passes, samples, () => sum = 0, () => sum = ReadLookupPasses(reading, sources, order, passes),
+      () => (long)sum, expected, static () => { });
   }
 
   internal static Entity[] Populate(World world, int size) {
@@ -223,6 +243,41 @@ internal static class QueryBenchmarks {
     for (var pass = 0; pass < passes; pass++)
       foreach (var entity in order)
         scope.Get<Position>(entity).Value += scope.Get<Velocity>(entity).Value;
+  }
+
+  private static void WriteLookupPasses(PreparedQuery query, QueryLookup<Position> positions,
+    QueryLookup<Velocity> velocities, Entity[] order, int passes) {
+    using var scope = query.Write();
+    foreach (var chunk in scope) {
+      var targets = chunk.WriteLookup(positions);
+      var sources = chunk.ReadLookup(velocities);
+      for (var pass = 0; pass < passes; pass++)
+        foreach (var entity in order)
+          targets.Find(entity).Value.Value += sources.Find(entity).Value.Value;
+    }
+  }
+
+  private static double ReadPasses(World world, Entity[] order, int passes) {
+    var sum = 0d;
+    using var scope = world.Read();
+    for (var pass = 0; pass < passes; pass++)
+      foreach (var entity in order)
+        sum += scope.Get<Velocity>(entity).Value.X;
+    return sum;
+  }
+
+  private static double ReadLookupPasses(PreparedQuery query, QueryLookup<Velocity> velocities, Entity[] order,
+    int passes) {
+    var sum = 0d;
+    using var scope = query.Read();
+    foreach (var chunk in scope) {
+      var sources = chunk.ReadLookup(velocities);
+      for (var pass = 0; pass < passes; pass++)
+        foreach (var entity in order)
+          sum += sources.Find(entity).Value.Value.X;
+    }
+
+    return sum;
   }
 
   internal static void ResetPositions(PreparedQuery update) {
