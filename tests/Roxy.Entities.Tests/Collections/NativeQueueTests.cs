@@ -49,6 +49,15 @@ public sealed class NativeQueueTests {
     Assert.Equal(0, tracking.ActiveBlocks);
   }
 
+  [Fact]
+  public void Use_after_dispose_names_the_collection() {
+    var queue = new NativeQueue<int>(4);
+    queue.Dispose();
+
+    var exception = Assert.Throws<ObjectDisposedException>(() => queue.Enqueue(1));
+    Assert.Equal("NativeQueue", exception.ObjectName);
+  }
+
   private struct DrainJob : IJob {
     public NativeQueue<int> Queue;
     public int[] Sum;

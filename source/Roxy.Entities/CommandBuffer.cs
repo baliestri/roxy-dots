@@ -1,6 +1,8 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using Roxy.Entities.Commands;
 
 namespace Roxy.Entities;
@@ -64,7 +66,10 @@ public sealed partial class CommandBuffer : IDisposable {
   }
 
   internal static void RequireRecording(CommandBufferState state) {
-    ObjectDisposedException.ThrowIf(state == CommandBufferState.Disposed, typeof(CommandBuffer));
+    if (state == CommandBufferState.Disposed) {
+      ThrowDisposed();
+    }
+
     if (state != CommandBufferState.Recording) {
       throw new InvalidOperationException("The command buffer is not recording; call Reset first.");
     }
@@ -75,4 +80,11 @@ public sealed partial class CommandBuffer : IDisposable {
       throw new InvalidOperationException("The command buffer is playing back.");
     }
   }
+
+  // Not ObjectDisposedException.ThrowIf with a Type: on .NET 10 the JIT inlines it down to the reflection cache of
+  // the runtime, and compiling the caller then allocates the statics of that cache on the calling thread.
+  [DoesNotReturn]
+  [MethodImpl(MethodImplOptions.NoInlining)]
+  private static void ThrowDisposed()
+    => throw new ObjectDisposedException(typeof(CommandBuffer).FullName);
 }

@@ -285,8 +285,12 @@ public unsafe struct NativeHashMap<TKey, TValue> : IDisposable
     _header->Capacity = capacity;
   }
 
-  private readonly void ThrowIfDisposed()
-    => ObjectDisposedException.ThrowIf(_allocator is null || _header is null, nameof(NativeHashMap<,>));
+  private readonly void ThrowIfDisposed() {
+    if (_allocator is null ||
+        _header is null) {
+      NativeMemoryHelper.ThrowDisposed(nameof(NativeHashMap<,>));
+    }
+  }
 
   [StructLayout(LayoutKind.Auto)]
   private struct Header {

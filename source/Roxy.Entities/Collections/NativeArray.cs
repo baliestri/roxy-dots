@@ -97,6 +97,9 @@ public unsafe struct NativeArray<T> : IDisposable where T : unmanaged {
     return NativeMemoryHelper.ScheduleFree(allocator, (nint)pointer, dependency);
   }
 
-  private readonly void ThrowIfDisposed()
-    => ObjectDisposedException.ThrowIf(_allocator is null, nameof(NativeArray<>));
+  private readonly void ThrowIfDisposed() {
+    if (_allocator is null) {
+      NativeMemoryHelper.ThrowDisposed(nameof(NativeArray<>));
+    }
+  }
 }
