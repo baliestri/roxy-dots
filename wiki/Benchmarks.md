@@ -48,7 +48,8 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - **Allocators.** Allocating blocks of 64 bytes and releasing them, one by one with the persistent allocator and
   all at once by resetting an `ArenaAllocator`.
 - **Snapshots.** Writing a World into a reused buffer and restoring it into a new, empty World, reported per
-  entity, with the size of the snapshot.
+  entity, with the size of the snapshot. The same snapshot is also restored with one component converted, into a type
+  of the same size and into one twice as large, which splits the chunks.
 - **Random lookup.** The same entities, in the same random order, through `Get` of a write scope and through a
   `WriteLookup<T>` with a `ReadLookup<T>`, and then only reading, through `Get` of a read scope and through a
   `ReadLookup<T>`. Compare the two of each pair with each other, and all four with sequential traversal.
