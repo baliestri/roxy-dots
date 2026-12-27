@@ -35,6 +35,7 @@ internal static class KnownTypes {
   internal const string ENTITY = "Roxy.Entities.Entity";
   internal const string WORLD = "Roxy.Entities.World";
   internal const string COMMAND_BUFFER = "Roxy.Entities.CommandBuffer";
+  internal const string ENTITY_BLUEPRINT = "Roxy.Entities.EntityBlueprint";
 
   private readonly static SymbolDisplayFormat _metadataFormat = new(
     typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);

@@ -14,7 +14,7 @@ public sealed class StructuralCallTests {
     using Roxy.Entities;
     [Component] public struct Position : IComponent { public float X; }
     [Component] public struct Health : IComponent { public int Value; }
-    public sealed class Services { public World World = null!; public CommandBuffer Commands = null!; }
+    public sealed class Services { public World World = null!; public CommandBuffer Commands = null!; public EntityBlueprint Blueprint = null!; }
 
     """;
 
@@ -27,6 +27,9 @@ public sealed class StructuralCallTests {
   [InlineData("services.Commands.Playback();", "services.Commands.Playback()")]
   [InlineData("services.World.SetResource(new Health());", "services.World.SetResource(new Health())")]
   [InlineData("services.World.RemoveResource<Health>();", "services.World.RemoveResource<Health>()")]
+  [InlineData("services.Blueprint.Create();", "services.Blueprint.Create()")]
+  [InlineData("services.Blueprint.Create(new Health());", "services.Blueprint.Create(new Health())")]
+  [InlineData("services.Blueprint.CreateMany(3).Dispose();", "services.Blueprint.CreateMany(3)")]
   [InlineData("var world = services.World; System.Action a = () => world.Create(); a();", "world.Create()")]
   [InlineData("var world = services.World; void Local() { world.Destroy(entity); } Local();",
     "world.Destroy(entity)")]
@@ -38,7 +41,7 @@ public sealed class StructuralCallTests {
     Assert.Equal(text, Text(diagnostic));
     var message = diagnostic.GetMessage(CultureInfo.InvariantCulture);
     Assert.DoesNotContain("{0}", message, StringComparison.Ordinal);
-    Assert.Matches("'(World|CommandBuffer)\\.[A-Za-z]+'", message);
+    Assert.Matches("'(World|CommandBuffer|EntityBlueprint)\\.[A-Za-z]+'", message);
     AssertGeneratesARunnerThatCompiles(source);
   }
 
@@ -77,6 +80,8 @@ public sealed class StructuralCallTests {
   [InlineData(
     "public readonly struct NotASystem(Services services) { public void Execute() => services.World.Create(); }")]
   [InlineData("public static class Setup { public static void Execute(World world) => world.Create(); }")]
+  [InlineData(
+    "public static class Spawn { public static void Execute(EntityBlueprint blueprint) { blueprint.Create(); blueprint.CreateMany(2).Dispose(); } }")]
   public async Task Structural_call_outside_the_execute_of_a_system_is_not_reported(string source)
     => Assert.Empty(await AnalyzeAsync(source));
 

@@ -23,7 +23,8 @@ It is not affiliated with Unity.
 An ECS foundation, usable end to end:
 
 - **Storage.** Entities are handles bound to a World. Components are unmanaged structs stored in native,
-  structure-of-arrays chunks grouped by archetype.
+  structure-of-arrays chunks grouped by archetype. A blueprint creates entities, one by one or many at once, with all
+  their components from the start.
 - **Queries.** Prepared once, they traverse chunks through spans, with read and write permissions declared up
   front and checked. They can take optional components, look up components of other entities, deliver only the
   chunks that changed, and skip components that are disabled without being removed.

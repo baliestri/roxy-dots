@@ -7,7 +7,7 @@ using Roxy.Entities.Memory;
 
 namespace Roxy.Entities.Storage;
 
-internal sealed class ChunkStore : IDisposable {
+internal sealed partial class ChunkStore : IDisposable {
   private readonly INativeAllocator _allocator;
   private readonly List<ChunkDescriptor?> _chunks = [null];
   private readonly PreparationFaults _faults;
