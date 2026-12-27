@@ -9,46 +9,57 @@ namespace Roxy.Entities.AotSmoke;
 
 /// <summary>
 ///   Restores a snapshot of an older version of a game: a renamed, a converted and a dropped component, and a converted
-///   resource, with chunks that no longer fit the current layout.
+///   and a dropped resource, with chunks that no longer fit the current layout.
 /// </summary>
 internal static class MigrationSmoke {
   private const int ENTITIES = 1500;
-  private const ulong OLD_LAYOUT = 1;
-  private const ulong NEW_LAYOUT = 2;
+
+  // What the generator computes for the fields of HealthV1 and LeaderV1. A hash that changes makes saves unreadable.
+  private const ulong OLD_HEALTH = 0x6195F3837D0733C9UL;
+  private const ulong OLD_LEADER = 0x482374BDA28B9D68UL;
+  private const ulong CURRENT_LAYOUT = 1;
 
   internal static void Run() {
     var old = new RuntimeBuilder()
-      .RegisterComponent<Speed>("Velocity", OLD_LAYOUT)
-      .RegisterComponent<HealthV1>("Health", OLD_LAYOUT)
-      .RegisterComponent<Mana>("Mana", OLD_LAYOUT)
-      .RegisterResource<LeaderV1>("Leader", OLD_LAYOUT)
+      .RegisterComponent<Speed>("Velocity")
+      .RegisterComponent<SavedHealth>("Health", OLD_HEALTH)
+      .RegisterComponent<Mana>("Mana")
+      .RegisterResource<LeaderV1>("Leader", OLD_LEADER)
+      .RegisterResource<int>("Weather")
       .Build();
     using var source = old.CreateWorld();
     var leader = Populate(source);
     var buffer = new ArrayBufferWriter<byte>();
     WorldSnapshot.Write(source, buffer);
 
-    var current = new RuntimeBuilder()
-      .RegisterComponent<Speed>("Speed", OLD_LAYOUT)
+    var chunks = source.GetStatistics().ChunkCount;
+    Restore(new RuntimeBuilder().AddModule<SmokeModule>().Build(), buffer.WrittenSpan, leader, chunks);
+    Restore(DeclareByHand(), buffer.WrittenSpan, leader, chunks);
+    VerifyRefusal(buffer.WrittenSpan);
+  }
+
+  private static Runtime DeclareByHand()
+    => new RuntimeBuilder()
+      .RegisterComponent<Speed>("Speed")
       .RenameComponent<Speed>("Velocity")
-      .RegisterComponent<Health>("Health", NEW_LAYOUT)
-      .MigrateComponent<HealthV1, Health>("Health", OLD_LAYOUT)
+      .RegisterComponent<Health>("Health", CURRENT_LAYOUT)
+      .MigrateComponent<HealthV1, Health>("Health", OLD_HEALTH)
       .MapEntityReferences(static (ref Health health, EntityReferenceMap map) =>
         health.LastHitBy = map.Map(health.LastHitBy))
       .DropComponent("Mana")
-      .RegisterResource<Leader>("Leader", NEW_LAYOUT)
-      .MigrateResource<LeaderV1, Leader>("Leader", OLD_LAYOUT)
+      .DropResource("Weather")
+      .RegisterResource<Leader>("Leader", CURRENT_LAYOUT)
+      .MigrateResource<LeaderV1, Leader>("Leader", OLD_LEADER)
       .MapEntityReferences(static (ref Leader value, EntityReferenceMap map) =>
         value.Entity = map.Map(value.Entity))
       .Build();
-    using var target = current.CreateWorld();
-    WorldSnapshot.Read(target, buffer.WrittenSpan);
 
+  private static void Restore(Runtime runtime, ReadOnlySpan<byte> snapshot, Entity leader, int savedChunks) {
+    using var target = runtime.CreateWorld();
+    WorldSnapshot.Read(target, snapshot);
     Check(target.EntityCount == ENTITIES, "A migrated snapshot lost entities.");
-    Check(target.GetStatistics().ChunkCount > source.GetStatistics().ChunkCount,
-      "Chunks that no longer fit must be split.");
+    Check(target.GetStatistics().ChunkCount > savedChunks, "Chunks that no longer fit must be split.");
     Verify(target, leader);
-    VerifyRefusal(buffer.WrittenSpan);
   }
 
   private static Entity Populate(World world) {
@@ -59,15 +70,16 @@ internal static class MigrationSmoke {
       leader = index == 0 ? entity : leader;
       last = entity;
       world.Add(entity, new Speed { Value = index });
-      world.Add(entity, new HealthV1 { Value = index, LastHitBy = leader });
+      world.Add(entity, new SavedHealth { Value = index, LastHitBy = leader });
       world.Add(entity, new Mana { Value = index });
       if (index % 3 == 0) {
         using var write = world.Write();
-        write.SetEnabled<HealthV1>(entity, false);
+        write.SetEnabled<SavedHealth>(entity, false);
       }
     }
 
     world.SetResource(new LeaderV1 { Entity = leader });
+    world.SetResource(ENTITIES);
     using var read = world.Read();
     Check(read.Get<Mana>(leader).Value == 0 && read.Get<Mana>(last).Value == ENTITIES - 1,
       "The component to drop was not saved.");
@@ -102,7 +114,7 @@ internal static class MigrationSmoke {
   }
 
   private static void VerifyRefusal(ReadOnlySpan<byte> snapshot) {
-    using var target = new RuntimeBuilder().RegisterComponent<Health>("Health", NEW_LAYOUT).Build().CreateWorld();
+    using var target = new RuntimeBuilder().RegisterComponent<Health>("Health", CURRENT_LAYOUT).Build().CreateWorld();
     try {
       WorldSnapshot.Read(target, snapshot);
     }
@@ -120,13 +132,22 @@ internal static class MigrationSmoke {
   }
 
   [Component]
+  [FormerName("Velocity")]
   internal struct Speed : IComponent {
     public int Value;
   }
 
+  // The component of the old version, which only writes the snapshot.
   [Component]
   [StructLayout(LayoutKind.Sequential)]
-  internal struct HealthV1 : IEnableableComponent, IMigratesTo<Health> {
+  internal struct SavedHealth : IEnableableComponent {
+    public Entity LastHitBy;
+    public int Value;
+  }
+
+  [FormerName("Health")]
+  [StructLayout(LayoutKind.Sequential)]
+  internal struct HealthV1 : IMigratesTo<Health> {
     public Entity LastHitBy;
     public int Value;
 
@@ -147,7 +168,8 @@ internal static class MigrationSmoke {
     public int Value;
   }
 
-  private struct LeaderV1 : IMigratesTo<Leader> {
+  [FormerName("Leader")]
+  internal struct LeaderV1 : IMigratesTo<Leader> {
     public Entity Entity;
 
     public readonly Leader Migrate()
@@ -155,7 +177,7 @@ internal static class MigrationSmoke {
   }
 
   [StructLayout(LayoutKind.Sequential)]
-  private struct Leader {
+  internal struct Leader {
     public long Rank;
     public Entity Entity;
   }

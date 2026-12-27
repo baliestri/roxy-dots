@@ -8,4 +8,7 @@ namespace Roxy.Entities.AotSmoke;
 [Registers<SmokeComponents.Value<int>>]
 [Registers<SmokeComponents.Value<Entity>>]
 [RegistersResource<SmokeComponents.Squad>("squad")]
+[RegistersResource<MigrationSmoke.Leader>("Leader")]
+[DropsComponent("Mana")]
+[DropsResource("Weather")]
 internal partial struct SmokeModule;
