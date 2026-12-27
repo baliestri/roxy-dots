@@ -1,7 +1,7 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
-    <img src="docs/brand/logo-light.svg" alt="Roxy DOTS" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.png">
+    <img src="docs/brand/logo-light.png" alt="Roxy DOTS" width="420">
   </picture>
 </h1>
 
@@ -198,6 +198,10 @@ The [wiki](wiki/Home.md) is the reference:
 ## Contributing
 
 See [CONTRIBUTING](CONTRIBUTING.md) for how to build, validate, and submit changes.
+
+## The name
+
+Roxy is named after Roxy Migurdia, a character from _Mushoku Tensei_. The logo shows her made of blocks.
 
 ## License
 
