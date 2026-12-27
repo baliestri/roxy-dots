@@ -534,3 +534,8 @@ tasks/
 
 ### Godot ###
 .godot/
+
+### devenv ###
+.devenv*
+devenv.local.nix
+devenv.local.yaml

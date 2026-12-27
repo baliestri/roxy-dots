@@ -14,8 +14,8 @@ a separate package; `Roxy.Entities` itself depends on no engine.
   Vulkan on Windows. Direct3D and other platforms are untested.
 
 Stride 4.5 is in beta, so the package is not on NuGet.org yet: a stable package cannot depend on a beta. Until then, build
-it from this repository with `mise run pack` and `mise run stride:pack`, and add `artifacts/packages` as a package source. Stride 4.4 is not
-supported, because it depends on an image library with known vulnerabilities.
+it from this repository with `devenv tasks run roxy:pack` and `devenv tasks run stride:pack`, and add
+`artifacts/packages` as a package source. Stride 4.4 is not supported, because it depends on an image library with known vulnerabilities.
 
 The package brings `Roxy.Entities` with it, including the source generator and the analyzers.
 
