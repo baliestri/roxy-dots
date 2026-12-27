@@ -54,8 +54,8 @@ internal static partial class SmokeSystems {
     public void Execute(in Position position, [Resource] in SpawnSettings settings,
       [Resource] ref SpawnStatistics statistics) {
       var spawned = commands.Create();
-      commands.Add(spawned, new Position(position.Value));
       commands.Add(spawned, new Health(settings.Health));
+      commands.Add(spawned, new Position(position.Value));
       statistics.Spawned++;
     }
   }
