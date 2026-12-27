@@ -133,16 +133,22 @@ internal static class CreationBenchmarks {
 
   [Component]
   private struct Scale(float value) : IComponent {
+    [SuppressMessage("ReSharper", "UnusedMember.Local",
+      Justification = "The value is only written, to give the component a column.")]
     public float Value = value;
   }
 
   [Component]
   private struct Lifetime(float value) : IComponent {
+    [SuppressMessage("ReSharper", "UnusedMember.Local",
+      Justification = "The value is only written, to give the component a column.")]
     public float Value = value;
   }
 
   [Component]
   private struct Team(int value) : IComponent {
+    [SuppressMessage("ReSharper", "UnusedMember.Local",
+      Justification = "The value is only written, to give the component a column.")]
     public int Value = value;
   }
 }
