@@ -115,7 +115,7 @@ public struct Score
   components the snapshot does not use.
 - Components registered by a [module](Systems-and-Modules.md) take the full name of their type, namespace
   included, as display name. Renaming a component type or moving it to another namespace makes older snapshots
-  fail to restore.
+  fail to restore, unless its former name is declared; see [Older snapshots](#older-snapshots).
 - Components registered by a module also carry a layout hash, computed when the module is generated from the
   name, type and order of every instance field, fields of nested structs included, and from `StructLayout` and
   `FieldOffset`. Reordering, renaming or retyping a field changes the hash even when the size stays the same,
@@ -132,9 +132,143 @@ public struct Score
   `RuntimeBuilder.RegisterResource<T>(displayName)`.
   A resource set on the World without that registration is left out of the snapshot without an error. On
   restore, every resource in the snapshot must be registered in the target under the same name and with the
-  same size.
-- An error in the schema throws `InvalidOperationException` naming the component or resource. A snapshot that
-  is truncated, has extra bytes at the end, or is not a snapshot throws `InvalidDataException`.
+  same size, or be declared as below.
+- An error in the schema throws `InvalidOperationException` naming the component or resource, with the size and the
+  layout hash it was saved with. A snapshot that is truncated, has extra bytes at the end, or is not a snapshot
+  throws `InvalidDataException`.
+
+## Older snapshots
+
+When a component or a resource is renamed, changes its fields, or is removed, snapshots written before stop matching
+it. `RuntimeBuilder` takes a declaration for each case:
+
+| What changed | Declaration |
+| --- | --- |
+| The name | `RenameComponent<T>(formerName)`, also for a tag |
+| The fields | `MigrateComponent<TOld, TCurrent>(formerName, layoutHash)` |
+| It no longer exists | `DropComponent(formerName)`, also for a tag |
+
+`RenameResource`, `MigrateResource`, and `DropResource` do the same for resources. They all may come before or after
+the registrations, and nothing changes in the snapshot or in how it is written.
+
+For a change of fields, keep a copy of the old struct, with the same fields in the same order, and implement
+`IMigratesTo<TCurrent>` on it. Its own name does not matter. This complete `Program.cs` writes a snapshot with the
+types of version 1 of a game and restores it with those of version 2:
+
+```csharp
+using System;
+using System.Buffers;
+using Roxy.Entities;
+using Roxy.Entities.Serialization;
+
+const ulong HealthLayout1 = 1; // any nonzero value that changes when the fields change
+const ulong HealthLayout2 = 2;
+
+// Version 1 of the game.
+var version1 = new RuntimeBuilder()
+  .RegisterComponent<HealthV1>("Health", HealthLayout1)
+  .RegisterComponent<Speed>("Velocity")
+  .RegisterComponent<Mana>("Mana")
+  .Build();
+using var source = version1.CreateWorld();
+var hero = source.Create();
+source.Add(hero, new HealthV1 { Value = 40 });
+source.Add(hero, new Speed { Value = 3 });
+source.Add(hero, new Mana { Value = 9 });
+
+var save = new ArrayBufferWriter<byte>();
+WorldSnapshot.Write(source, save);
+
+// Version 2: Health has a maximum, Velocity became Speed, and Mana is gone.
+var version2 = new RuntimeBuilder()
+  .RegisterComponent<Health>("Health", HealthLayout2)
+  .RegisterComponent<Speed>("Speed")
+  .MigrateComponent<HealthV1, Health>("Health", HealthLayout1)
+  .RenameComponent<Speed>("Velocity")
+  .DropComponent("Mana")
+  .Build();
+using var target = version2.CreateWorld();
+WorldSnapshot.Read(target, save.WrittenSpan);
+
+using var heroes = target.Query().Read<Health>().Read<Speed>().Prepare().Read();
+foreach (var chunk in heroes)
+{
+  var health = chunk.Read<Health>()[0];
+  Console.WriteLine($"{health.Current}/{health.Max}"); // 40/100
+  Console.WriteLine(chunk.Read<Speed>()[0].Value);     // 3
+}
+
+[Component]
+public struct HealthV1 : IComponent, IMigratesTo<Health> // IComponent only because version 1 is in this file too
+{
+  public int Value;
+
+  public readonly Health Migrate() => new() { Current = Value, Max = 100 };
+}
+
+[Component]
+public struct Health : IComponent
+{
+  public int Current;
+  public int Max;
+}
+
+[Component]
+public struct Speed : IComponent
+{
+  public int Value;
+}
+
+[Component]
+public struct Mana : IComponent
+{
+  public int Value;
+}
+```
+
+- **The hash** is the one the old type was registered with. For a component registered by a module, the error of a
+  restore without the migration shows it. Zero means it is unknown, and then only the size is compared.
+- **Several old versions** each convert straight to the current type. An old `Migrate` can build the next version and
+  return its `Migrate()`.
+- **Entities** can be copied from the old value as they are. They still name the source World inside `Migrate`, and are
+  mapped afterwards by what is registered for the current type.
+- **A dropped component** leaves its entities, even one that had nothing else. A dropped name cannot be in use:
+  `Build` fails when it is also registered, renamed, or migrated.
+- **A component that can be disabled** keeps the state of each entity. If the old one could not be, it starts enabled;
+  if only the old one could, the state is discarded.
+- Restored columns keep their change versions, so converting does not count as a change.
+- The compiler warns that nothing assigns the fields of an old struct that is not `public` (`CS0649`). Make it
+  `public`, or suppress the warning on it.
+
+### Which type is chosen
+
+A saved component is compared with the type registered under its name, the types renamed from it, and the migrations
+declared for it. The size, whether it is a tag, and whether it can be disabled must match, except that a migration
+only compares the size.
+
+1. An equal layout hash decides, in that order.
+2. Without one, the only candidate left is taken: the size may be enough when a side has no hash.
+3. If several are left, the restore fails and names them. Passing `withoutHash: true` to a migration makes it take the
+   snapshots that have no hash. `Build` refuses it when the current type is registered under the same name, with the
+   same size, and without a hash, because the runtime would then convert its own snapshots.
+4. With no candidate, a dropped name is skipped, and anything else fails.
+
+A change that the fields do not show, such as a new unit, keeps the hash, so an old value is read as it is. Rename the
+field to give the new layout another hash.
+
+### Splitting or joining components
+
+A migration sees one value and gives one value. To do more, keep the old component registered under another name,
+declare its former one, and convert it after the restore with ordinary queries:
+
+```csharp
+builder
+  .RegisterComponent<HealthV1>("HealthV1", HealthLayout1)
+  .RenameComponent<HealthV1>("Health"); // Health itself may be registered under that name with another layout
+```
+
+Then read `HealthV1`, add the new components, and remove it, for instance through a
+[command buffer](Command-Buffers.md). The same works for a tag that gained data, which has no value to convert.
 
 ## Entities inside components
 
@@ -167,7 +301,8 @@ is loaded by a new process. Test a restore into a second World.
 suits data that no function by type can describe:
 
 - `RemapComponent` is called once for each chunk column of each component, with the component's display name,
-  the column's bytes, the number of values, and the size of one value, before the target can see them.
+  the column's bytes, the number of values, and the size of one value, before the target can see them. A renamed or
+  migrated component has its current name and layout by then, and a dropped one is not seen.
 - `RemapResource` is called once for each resource, with its bytes.
 - Both receive the source and target World ids. Index and generation need no change.
 - Afterwards, the handles it left on the source World are mapped as above, unless `MapEntityReferences` is false.
@@ -189,6 +324,6 @@ suits data that no function by type can describe:
   managed memory; tests measure it.
 - The `Stream` overloads and restoring allocate managed memory.
 - Each chunk of the source that holds entities becomes one chunk of the target with the same rows, in the same
-  order. It becomes several when its rows no longer fit in one, because components that can be disabled were
-  registered in another order. Empty chunks are not saved.
+  order. It becomes several when its rows no longer fit in one, because a component grew or because components that
+  can be disabled were registered in another order. Empty chunks are not saved.
 - [Benchmarks](Benchmarks.md) measure writing and restoring per entity.

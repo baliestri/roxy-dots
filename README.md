@@ -50,7 +50,8 @@ An ECS foundation, usable end to end:
   `WorldSnapshot.Read` preserving entity indices, generations, free-list state, archetype SoA columns,
   enableable bitsets, change versions, and explicitly registered resources
   (`[RegistersResource<T>]`) across runtimes without reflection. Entity references inside components and
-  resources are mapped to the restored World.
+  resources are mapped to the restored World, and snapshots of older versions of a game are restored after a
+  component or resource was renamed, changed, or removed.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 

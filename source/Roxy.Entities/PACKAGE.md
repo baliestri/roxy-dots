@@ -59,7 +59,7 @@ the .NET SDK 10.0.405 or a later patch to build.
   `JobHandle`; custom unmanaged memory via `INativeAllocator`, `NativeAllocators.Persistent`, and
   `ArenaAllocator`; `NativeArray<T>`, `NativeList<T>`, `NativeHashMap<TKey, TValue>`, and `NativeQueue<T>` with
   deferred `Dispose(JobHandle)`; and reflection-free binary `WorldSnapshot` serialization that
-  maps entity references to the restored World.
+  maps entity references to the restored World and migrates snapshots of older versions of a game.
 - **Compile-time diagnostics.** `ROXY` errors for contract violations, warnings for concrete safety or cost pitfalls
   (such as structural calls inside `Execute` or oversized components), and automatic declaration code fixes.
 
