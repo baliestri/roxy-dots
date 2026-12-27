@@ -238,4 +238,27 @@ internal static partial class SmokeSystems {
     public void Execute([Resource] ref Census census)
       => census.Positions++;
   }
+
+  /// <summary>Takes one health from the target of every row that has any.</summary>
+  [System]
+  internal readonly partial struct SiphonSystem : ISystem {
+    public void Execute(in Link link, ref Velocity taken, WriteLookup<Health> healths) {
+      var found = healths.Find(link.Target);
+      if (found.HasValue) {
+        found.Value.Value--;
+        taken.Value += Vector3.UnitX;
+      }
+    }
+  }
+
+  /// <summary>Records the health of the target of every row and whether it is a player, on several threads.</summary>
+  [System]
+  [Parallel]
+  internal readonly partial struct SurveySystem : ISystem {
+    public void Execute(in Link link, ref Position seen, ReadLookup<Health> healths, ReadLookup<Player> players) {
+      var found = healths.Find(link.Target);
+      seen.Value.X = found.HasValue ? found.Value.Value : 0;
+      seen.Value.Y = players.Has(link.Target) ? 1 : 0;
+    }
+  }
 }
