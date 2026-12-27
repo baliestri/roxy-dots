@@ -14,6 +14,7 @@ public sealed class QueryBuilder {
   private readonly List<ComponentTypeId> _any = [];
   private readonly List<ComponentTypeId> _changed = [];
   private readonly ComponentRegistry _components;
+  private readonly List<QueryLookupEntry> _lookups = [];
   private readonly List<ComponentTypeId> _none = [];
   private readonly World _owner;
   private bool _hasAny;
@@ -104,6 +105,37 @@ public sealed class QueryBuilder {
   }
 
   /// <summary>
+  ///   Authorizes reading <typeparamref name="T" /> of any entity through the lookup each chunk hands out. The
+  ///   selection does not change. Tags are accepted. <see cref="Prepare" /> fails when the query also writes
+  ///   <typeparamref name="T" />.
+  /// </summary>
+  public QueryBuilder ReadLookup<T>() where T : unmanaged, IComponent
+    => Lookup(_owner.ResolveQueryComponent<T>(), QueryAccessMode.Read);
+
+  /// <summary>
+  ///   Authorizes writing <typeparamref name="T" /> of any entity through the lookup each chunk hands out, so the
+  ///   query needs write access and cannot be traversed in parallel. The selection does not change. Tags are
+  ///   rejected. <see cref="Prepare" /> fails when the query also uses <typeparamref name="T" /> as a column, in a
+  ///   change filter, or in a lookup that reads.
+  /// </summary>
+  public QueryBuilder WriteLookup<T>() where T : unmanaged, IComponent {
+    var component = _owner.ResolveQueryComponent<T>();
+    if (component.IsTag) {
+      throw new InvalidOperationException("Tags have no data storage.");
+    }
+
+    return Lookup(component, QueryAccessMode.Write);
+  }
+
+  private QueryBuilder Lookup(RegisteredComponent component, QueryAccessMode mode) {
+    _lookups.Add(new QueryLookupEntry(component.Id, mode) {
+      IsTag = component.IsTag,
+      IsEnableable = component.IsEnableable
+    });
+    return this;
+  }
+
+  /// <summary>
   ///   Requires <typeparamref name="T" /> and delivers only the chunks in which it was written since the previous
   ///   traversal of the prepared query. With several filters, one changed component is enough. Asking for write
   ///   access counts as a change, and the first traversal sees everything.
@@ -126,7 +158,7 @@ public sealed class QueryBuilder {
     _owner.EnsureQueryAlive();
     var definition = QueryDefinition.Create(_components, CollectionsMarshal.AsSpan(_all),
       CollectionsMarshal.AsSpan(_any), _hasAny, CollectionsMarshal.AsSpan(_none), CollectionsMarshal.AsSpan(_access),
-      CollectionsMarshal.AsSpan(_changed));
+      CollectionsMarshal.AsSpan(_lookups), CollectionsMarshal.AsSpan(_changed));
     return new PreparedQuery(_owner, _owner.PrepareQuery(definition));
   }
 }

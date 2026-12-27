@@ -86,6 +86,11 @@ internal sealed class ChunkDispatch : IPoolWork {
       throw new InvalidOperationException("This prepared query is already running a parallel traversal.");
     }
 
+    if (plan.Definition.Lookups.HasWrites) {
+      throw new InvalidOperationException(
+        "A query that writes through a lookup cannot run in parallel: two threads could write the same entity.");
+    }
+
     if (commands is not null &&
         _inChunk) {
       throw new InvalidOperationException(

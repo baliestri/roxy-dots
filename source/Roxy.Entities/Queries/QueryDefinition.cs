@@ -10,16 +10,21 @@ internal sealed class QueryDefinition {
   private readonly ComponentTypeId[] _changed;
 
   private QueryDefinition(ComponentRegistry components, QuerySelector selector, QueryAccess access,
-    ComponentTypeId[] changed) {
+    QueryLookups lookups, ComponentTypeId[] changed) {
     Components = components;
     Selector = selector;
     Access = access;
+    Lookups = lookups;
     _changed = changed;
   }
 
   internal ComponentRegistry Components { get; }
   internal QuerySelector Selector { get; }
   internal QueryAccess Access { get; }
+  internal QueryLookups Lookups { get; }
+
+  /// <summary>Whether a traversal needs write access, for a column or for a lookup.</summary>
+  internal bool HasWrites => Access.HasWrites || Lookups.HasWrites;
 
   /// <summary>
   ///   The components whose change a traversal waits for, canonical and required. Empty when the query delivers
@@ -30,11 +35,12 @@ internal sealed class QueryDefinition {
   internal static QueryDefinition Create(ComponentRegistry registry, ReadOnlySpan<ComponentTypeId> all,
     ReadOnlySpan<ComponentTypeId> any, bool hasAny, ReadOnlySpan<ComponentTypeId> none,
     ReadOnlySpan<QueryAccessEntry> access)
-    => Create(registry, all, any, hasAny, none, access, []);
+    => Create(registry, all, any, hasAny, none, access, [], []);
 
   internal static QueryDefinition Create(ComponentRegistry registry, ReadOnlySpan<ComponentTypeId> all,
     ReadOnlySpan<ComponentTypeId> any, bool hasAny, ReadOnlySpan<ComponentTypeId> none,
-    ReadOnlySpan<QueryAccessEntry> access, ReadOnlySpan<ComponentTypeId> changed) {
+    ReadOnlySpan<QueryAccessEntry> access, ReadOnlySpan<QueryLookupEntry> lookups,
+    ReadOnlySpan<ComponentTypeId> changed) {
     ArgumentNullException.ThrowIfNull(registry);
     var canonicalAccess = QueryAccess.Create(registry, access);
     foreach (var id in changed)
@@ -60,6 +66,7 @@ internal sealed class QueryDefinition {
       }
 
     var selector = QuerySelector.Create(registry, required.AsSpan(0, count), any, hasAny, none);
-    return new QueryDefinition(registry, selector, canonicalAccess, canonicalChanged);
+    var canonicalLookups = QueryLookups.Create(lookups, canonicalAccess, canonicalChanged);
+    return new QueryDefinition(registry, selector, canonicalAccess, canonicalLookups, canonicalChanged);
   }
 }
