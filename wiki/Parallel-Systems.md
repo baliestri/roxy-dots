@@ -140,6 +140,8 @@ public sealed class Total : IReadChunkWork
 - The system value and every input are copied once per run, as always. A `[Resource] in T` is copied once per
   run too, into what the threads share; since nothing can write a resource during the run, the value is the one
   the World holds.
+- A `ReadLookup<T>` reads a [component of any entity](Systems-and-Modules.md#components-of-other-entities) from every
+  thread. Nothing writes `T` during the run: the system cannot, and the run holds the access.
 - A warmed-up run allocates no managed memory on the calling thread.
 - `Run` of a parallel runner cannot be called again from inside its own `Execute`.
 
@@ -284,14 +286,17 @@ public sealed class Halve : IReadChunkWork
 
 - **Write a resource.** A `[Resource] ref T` is one value for the World, and every thread would write it. It
   does not compile ([ROXY0122](diagnostics/ROXY0122.md)).
+- **Write through a lookup.** A `WriteLookup<T>` reaches any entity, so two threads could write the same one. It
+  does not compile ([ROXY0127](diagnostics/ROXY0127.md)). Read through a `ReadLookup<T>` and record the change in a
+  `CommandBuffer`, or leave the writing to a system that is not parallel.
 - **Share an object without protecting it.** A field of the system that holds a reference points at the same
   object on every thread. This is reported as a warning ([ROXY0124](diagnostics/ROXY0124.md)), because the
   compiler cannot tell whether the object is safe to share; suppress it where the system is declared when it
   is.
 
-The runtime protects the columns of a chunk, which belong to one thread at a time, and nothing else. Static
-state, pointers, and whatever `Execute` reaches through other calls are the author's to keep safe, and nothing
-reports them.
+The runtime protects components and nothing else: a column the run writes belongs to one thread at a time, and
+nothing writes what a lookup reads. Static state, pointers, and whatever `Execute` reaches through other calls are
+the author's to keep safe, and nothing reports them.
 
 `[Parallel]` on a type that is not a system does nothing and is reported
 ([ROXY0125](diagnostics/ROXY0125.md)).
@@ -331,6 +336,8 @@ The generated runner uses a public form that also works with a query written by 
   returns.
 - Nothing checks what the work shares. The diagnostics above apply to generated systems only.
 - The work cannot start another parallel traversal of the same prepared query.
+- A query that declares a `WriteLookup<T>` is refused with `InvalidOperationException` before any chunk runs, even
+  when the traversal would use one thread.
 - To record commands, pass a buffer as well: `ForEachParallel(work, commands)`. The work does not record into
   that buffer. It asks each chunk for its `Commands` and records there, and what it recorded reaches the buffer
   that was passed when every chunk is done, with the [rules above](#recording-commands). The buffer must be

@@ -395,6 +395,8 @@ public readonly partial struct SettleSystem : ISystem
   | --- | --- |
   | `ref T`, `OptionalWrite<T>` | a write of `T` |
   | `in T`, `OptionalRead<T>`, `[WithChanged<T>]` | a read of `T` |
+  | `WriteLookup<T>` | a write of `T` |
+  | `ReadLookup<T>` | a read of `T` |
   | `[Resource] ref T` / `[Resource] in T` | a write / a read of the resource `T` |
   | `Entity`, `CommandBuffer`, `[WithAll]`, `[WithAny]`, `[WithNone]` | nothing |
 

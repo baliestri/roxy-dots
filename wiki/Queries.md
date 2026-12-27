@@ -29,6 +29,7 @@ A complete program that combines a query with a command buffer is on the
   and write is rejected.
 - [Optional components](#optional-components), [change filters](#change-filters), and
   [components that can be disabled](#components-that-can-be-disabled) refine the selection further.
+- [Lookups](#lookups) authorize access to a component of any entity, not only of the selected ones.
 - A chunk only hands out spans for declared components: `Write<T>` on a read-only declaration is rejected,
   and `PreparedQuery.Read()` is rejected for a plan that declares writes. Access is never elevated.
 - `Prepare()` builds the plan once. Archetypes created before or after preparation are bound when they are
@@ -97,6 +98,44 @@ using (var scope = damage.Write())
 - A component cannot be declared both required and optional, an optional component cannot be excluded with
   `None<T>`, and tags cannot be optional: they have no data.
 
+## Lookups
+
+`ReadLookup<T>()` and `WriteLookup<T>()` authorize access to `T` of any entity of the World. The selection does not
+change. Each chunk hands the lookup out:
+
+```csharp
+var harvest = world.Query().Read<Harvesting>().WriteLookup<ResourceNode>().Prepare();
+var nodeLookup = harvest.Lookup<ResourceNode>();
+
+using (var scope = harvest.Write())
+{
+  foreach (var chunk in scope)
+  {
+    var work = chunk.Read<Harvesting>();
+    var nodes = chunk.WriteLookup(nodeLookup);
+    for (var row = 0; row < work.Length; row++)
+    {
+      var node = nodes.Find(work[row].Target);
+      if (node.HasValue)
+      {
+        node.Value.Remaining--;
+      }
+    }
+  }
+}
+```
+
+- `Has` and `Find` behave as [in a system](Systems-and-Modules.md#components-of-other-entities): an entity that is
+  not alive, belongs to another World, lacks the component, or has it disabled has no value.
+- `chunk.ReadLookup<T>()` and `chunk.WriteLookup<T>()` look the type up. `PreparedQuery.Lookup<T>()` resolves it
+  once, and the handle is only valid with chunks of the query that created it.
+- `WriteLookup<T>` makes the query need `Write()`, and also authorizes `chunk.ReadLookup<T>()`.
+- `ReadLookup<T>` accepts a tag, for `Has`; `WriteLookup<T>` rejects it.
+- `Prepare()` throws `ArgumentException` when a query declares `WriteLookup<T>` and also uses `T` as a column, an
+  optional component, a change filter, or a read lookup, or `ReadLookup<T>` and also writes `T`. The result would
+  depend on the order of the rows. `All<T>`, `Any<T>` and `None<T>` combine with either.
+- A lookup and the references it returns must not be used after the scope ends.
+
 ## Change filters
 
 `Changed<T>()` requires `T` and delivers only the chunks in which `T` was written since the previous traversal
@@ -111,6 +150,7 @@ var moved = world.Query().Read<Position>().Changed<Position>().Prepare();
 - **Asking for write access is the change.** Values are not compared. These count:
   - a write span of a chunk (`Write<T>`, `TryWrite<T>`, by type or by handle), which includes every `ref`
     column and every present `OptionalWrite<T>` of a [system](Systems-and-Modules.md), in each chunk it visits;
+  - `Find` of a `WriteLookup<T>`, when it finds the component, in the chunk of the entity it was given;
   - `Get<T>` and `Set<T>` through `World.Write()`;
   - `Set` of a [command buffer](Command-Buffers.md), at playback;
   - enabling or disabling the component (see below).
