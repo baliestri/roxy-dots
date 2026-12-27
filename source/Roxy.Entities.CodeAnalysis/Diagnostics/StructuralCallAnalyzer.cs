@@ -62,6 +62,10 @@ public sealed class StructuralCallAnalyzer : DiagnosticAnalyzer {
       return method.Name is "Create" or "Destroy" or "Add" or "Remove" or "SetResource" or "RemoveResource";
     }
 
+    if (KnownTypes.Is(method.ContainingType, KnownTypes.ENTITY_BLUEPRINT)) {
+      return method.Name is "Create" or "CreateMany";
+    }
+
     return string.Equals(method.Name, PLAYBACK, StringComparison.Ordinal) &&
            KnownTypes.Is(method.ContainingType, KnownTypes.COMMAND_BUFFER);
   }
