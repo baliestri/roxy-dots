@@ -12,7 +12,8 @@ public sealed class IncrementalityTests {
     using Roxy.Entities;
     [Component] public struct P : IComponent { public float X; }
     [Tag] public struct T : IComponent;
-    [Module] public partial struct M;
+    [Module] [DropsComponent("Q")] public partial struct M;
+    [FormerName("P")] public struct OldP : Roxy.Entities.Serialization.IMigratesTo<P> { public int X; public P Migrate() => new() { X = X }; }
     """;
 
   private const string FIRST =

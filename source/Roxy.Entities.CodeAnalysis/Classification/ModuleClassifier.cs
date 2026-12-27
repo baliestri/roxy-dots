@@ -15,10 +15,12 @@ internal static class ModuleClassifier {
     var isModule = KnownTypes.HasAttribute(type, KnownTypes.MODULE_ATTRIBUTE);
     var listed = ImmutableArray.CreateBuilder<ComponentModel>();
     var resources = ImmutableArray.CreateBuilder<ResourceModel>();
+    var formerNames = ImmutableArray.CreateBuilder<FormerNameModel>();
     var unmapped = ImmutableArray.CreateBuilder<Violation>();
-    var registers = ReadRegistrations(type, location, listed, resources, unmapped);
+    var registers = ReadRegistrations(type, location, listed, resources, formerNames, unmapped);
+    var drops = ReadDrops(type, formerNames);
     if (!isModule) {
-      return registers
+      return registers || drops
         ? Invalid(DiagnosticIds.REGISTERS_WITHOUT_MODULE, location, type)
         : new ModuleClassification(null, ImmutableArray<Violation>.Empty);
     }
@@ -37,14 +39,15 @@ internal static class ModuleClassifier {
     return new ModuleClassification(
       new ModuleModel(containingNamespace, KnownTypes.KeywordOf(type), type.Name, hintName,
         new EquatableArray<ComponentModel>(listed.ToImmutable()),
-        new EquatableArray<ResourceModel>(resources.ToImmutable())),
+        new EquatableArray<ResourceModel>(resources.ToImmutable()),
+        new EquatableArray<FormerNameModel>(formerNames.ToImmutable())),
       unmapped.ToImmutable());
   }
 
   // Returns whether the type carries any registration attribute, valid or not.
   private static bool ReadRegistrations(INamedTypeSymbol type, Location location,
     ImmutableArray<ComponentModel>.Builder listed, ImmutableArray<ResourceModel>.Builder resources,
-    ImmutableArray<Violation>.Builder unmapped) {
+    ImmutableArray<FormerNameModel>.Builder formerNames, ImmutableArray<Violation>.Builder unmapped) {
     var registers = false;
     foreach (var attribute in type.GetAttributes()) {
       var isResource = KnownTypes.Is(attribute.AttributeClass, KnownTypes.REGISTERS_RESOURCE_ATTRIBUTE);
@@ -65,10 +68,12 @@ internal static class ModuleClassifier {
           resources.Add(new ResourceModel(argument.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             SymbolDisplay.FormatLiteral(name, true), LayoutHash.Of(argument),
             EntityReferences.Of(argument, type.ContainingAssembly, out unreachable)));
+          formerNames.AddRange(FormerNameClassifier.Renames(argument, true));
         }
       }
       else if (ComponentClassifier.Classify(argument).Model is { } model) {
         listed.Add(model with { References = EntityReferences.Of(argument, type.ContainingAssembly, out unreachable) });
+        formerNames.AddRange(FormerNameClassifier.Renames(argument, false));
       }
 
       // A component that is also registered on its own is reported on its declaration instead.
@@ -81,6 +86,26 @@ internal static class ModuleClassifier {
     }
 
     return registers;
+  }
+
+  // Returns whether the type drops any name, valid or not.
+  private static bool ReadDrops(INamedTypeSymbol type, ImmutableArray<FormerNameModel>.Builder formerNames) {
+    var drops = false;
+    foreach (var attribute in type.GetAttributes()) {
+      var isResource = KnownTypes.Is(attribute.AttributeClass, KnownTypes.DROPS_RESOURCE_ATTRIBUTE);
+      if (!isResource &&
+          !KnownTypes.Is(attribute.AttributeClass, KnownTypes.DROPS_COMPONENT_ATTRIBUTE)) {
+        continue;
+      }
+
+      drops = true;
+      if (attribute.ConstructorArguments is [{ Value: string name }]) {
+        formerNames.Add(new FormerNameModel(isResource ? "DropResource" : "DropComponent", string.Empty,
+          SymbolDisplay.FormatLiteral(name, true)));
+      }
+    }
+
+    return drops;
   }
 
   private static ModuleClassification Invalid(string id, Location location, INamedTypeSymbol type)

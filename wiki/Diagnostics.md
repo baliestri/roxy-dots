@@ -23,6 +23,8 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0006](diagnostics/ROXY0006.md) | Error | A component or tag is not accessible to the assembly's module |
 | [ROXY0007](diagnostics/ROXY0007.md) | Error | A component is too large to fit in a chunk |
 | [ROXY0008](diagnostics/ROXY0008.md) | Warning | A component or resource holds an `Entity` that snapshots do not map |
+| [ROXY0009](diagnostics/ROXY0009.md) | Error | A `[FormerName]` is on a struct that the module cannot use for older snapshots |
+| [ROXY0010](diagnostics/ROXY0010.md) | Warning | A struct implements `IMigratesTo<T>` without `[FormerName]`, so the module ignores it |
 
 ## Systems
 
@@ -68,7 +70,7 @@ that has no errors.
 | --- | --- | --- |
 | [ROXY0201](diagnostics/ROXY0201.md) | Error | A module is not a non-generic, top-level partial struct |
 | [ROXY0202](diagnostics/ROXY0202.md) | Error | An assembly declares more than one module |
-| [ROXY0203](diagnostics/ROXY0203.md) | Error | `[Registers<T>]` or `[RegistersResource<T>]` on a type that is not a module |
+| [ROXY0203](diagnostics/ROXY0203.md) | Error | `[Registers<T>]`, `[RegistersResource<T>]`, `[DropsComponent]`, or `[DropsResource]` on a type that is not a module |
 
 ## Automatic fixes
 

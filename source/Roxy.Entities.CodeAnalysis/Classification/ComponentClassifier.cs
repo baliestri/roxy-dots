@@ -68,7 +68,7 @@ internal static class ComponentClassifier {
     => new(null, ImmutableArray.Create(new Violation(id, location, type.Name)), false);
 
   // Generated registration lives in the same assembly, so internal is enough; private and protected are not.
-  private static bool IsAccessibleFromAssembly(INamedTypeSymbol type) {
+  internal static bool IsAccessibleFromAssembly(INamedTypeSymbol type) {
     for (var current = type; current is not null; current = current.ContainingType) {
       if (current.DeclaredAccessibility is Accessibility.Private or Accessibility.Protected
           or Accessibility.ProtectedAndInternal) {

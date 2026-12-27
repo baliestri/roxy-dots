@@ -5,6 +5,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 using Roxy.Entities.CodeAnalysis.Classification;
 using Roxy.Entities.CodeAnalysis.Models;
 
@@ -35,14 +36,28 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
 
       var modules = new ConcurrentBag<INamedTypeSymbol>();
       var inaccessible = new ConcurrentBag<INamedTypeSymbol>();
-      var unmapped = new ConcurrentBag<Violation>();
-      start.RegisterSymbolAction(symbol => AnalyzeType(symbol, modules, inaccessible, unmapped), SymbolKind.NamedType);
-      start.RegisterCompilationEndAction(end => ReportAssemblyRules(end, modules, inaccessible, unmapped));
+      var deferred = new ConcurrentBag<Violation>();
+      start.RegisterSymbolAction(symbol => AnalyzeType(symbol, modules, inaccessible, deferred), SymbolKind.NamedType);
+      var unnamed = new ConcurrentBag<INamedTypeSymbol>();
+      var migrated = new ConcurrentBag<ISymbol>();
+      start.RegisterSymbolAction(symbol => AnalyzeFormerNames(symbol, unnamed, deferred), SymbolKind.NamedType);
+      start.RegisterOperationAction(operation => FindMigrated(operation, migrated), OperationKind.Invocation);
+      start.RegisterCompilationEndAction(end =>
+      {
+        // Without a module nothing is registered by generated code, so private components are legitimate, and nothing
+        // reads a former name.
+        if (modules.IsEmpty) {
+          return;
+        }
+
+        ReportAssemblyRules(end, modules, inaccessible, deferred);
+        ReportUnnamed(end, unnamed, migrated);
+      });
     });
   }
 
   private static void AnalyzeType(SymbolAnalysisContext context, ConcurrentBag<INamedTypeSymbol> modules,
-    ConcurrentBag<INamedTypeSymbol> inaccessible, ConcurrentBag<Violation> unmapped) {
+    ConcurrentBag<INamedTypeSymbol> inaccessible, ConcurrentBag<Violation> deferred) {
     var type = (INamedTypeSymbol)context.Symbol;
     var component = ComponentClassifier.Classify(type);
     Report(context, component.Violations);
@@ -54,7 +69,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
         !type.IsGenericType) {
       EntityReferences.Of(type, type.ContainingAssembly, out var unreachable);
       if (unreachable is not null) {
-        unmapped.Add(new Violation(DiagnosticIds.UNMAPPED_REFERENCE, type.Locations[0], unreachable));
+        deferred.Add(new Violation(DiagnosticIds.UNMAPPED_REFERENCE, type.Locations[0], unreachable));
       }
     }
 
@@ -63,7 +78,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
     Report(context, system.Advisories);
     foreach (var violation in ModuleClassifier.Classify(type, context.CancellationToken).Violations)
       if (string.Equals(violation.Id, DiagnosticIds.UNMAPPED_REFERENCE, StringComparison.Ordinal)) {
-        unmapped.Add(violation);
+        deferred.Add(violation);
       }
       else {
         Report(context, [violation]);
@@ -74,14 +89,40 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
     }
   }
 
-  // Rules that depend on every declaration of the assembly are decided once, at the end of the compilation.
-  private static void ReportAssemblyRules(CompilationAnalysisContext context, ConcurrentBag<INamedTypeSymbol> modules,
-    ConcurrentBag<INamedTypeSymbol> inaccessible, ConcurrentBag<Violation> unmapped) {
-    if (modules.IsEmpty) {
-      // Without a module nothing is registered by generated code, so private components are legitimate.
-      return;
+  private static void AnalyzeFormerNames(SymbolAnalysisContext context, ConcurrentBag<INamedTypeSymbol> unnamed,
+    ConcurrentBag<Violation> deferred) {
+    var type = (INamedTypeSymbol)context.Symbol;
+    var formerNames = FormerNameClassifier.Classify(type);
+    if (formerNames.Violation is { } violation) {
+      deferred.Add(violation);
     }
 
+    if (formerNames.IsUnnamed) {
+      unnamed.Add(type);
+    }
+  }
+
+  // An application can declare the migration on the runtime builder instead, and give the name there.
+  private static void FindMigrated(OperationAnalysisContext context, ConcurrentBag<ISymbol> migrated) {
+    var method = ((IInvocationOperation)context.Operation).TargetMethod;
+    if (method.Name is "MigrateComponent" or "MigrateResource" &&
+        KnownTypes.Is(method.ContainingType, KnownTypes.RUNTIME_BUILDER)) {
+      migrated.Add(method.TypeArguments[0].OriginalDefinition);
+    }
+  }
+
+  private static void ReportUnnamed(CompilationAnalysisContext context, ConcurrentBag<INamedTypeSymbol> unnamed,
+    ConcurrentBag<ISymbol> migrated) {
+    foreach (var type in unnamed)
+      if (!migrated.Contains(type, SymbolEqualityComparer.Default)) {
+        context.ReportDiagnostic(Diagnostic.Create(Descriptors.Get(DiagnosticIds.MISSING_FORMER_NAME),
+          type.Locations[0], type.Name));
+      }
+  }
+
+  // Rules that depend on every declaration of the assembly are decided once, at the end of the compilation.
+  private static void ReportAssemblyRules(CompilationAnalysisContext context, ConcurrentBag<INamedTypeSymbol> modules,
+    ConcurrentBag<INamedTypeSymbol> inaccessible, ConcurrentBag<Violation> deferred) {
     var ordered = modules.Where(static module => module.Locations.Length != 0)
       .OrderBy(static module => module.Locations[0].SourceTree?.FilePath, StringComparer.Ordinal)
       .ThenBy(static module => module.Locations[0].SourceSpan.Start).ToImmutableArray();
@@ -96,7 +137,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
           type.Locations[0], type.Name));
       }
 
-    foreach (var violation in unmapped)
+    foreach (var violation in deferred)
       context.ReportDiagnostic(Diagnostic.Create(Descriptors.Get(violation.Id), violation.Location,
         violation.Subject));
   }
