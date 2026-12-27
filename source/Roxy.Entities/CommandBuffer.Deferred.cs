@@ -60,10 +60,26 @@ public sealed partial class CommandBuffer {
     => ReferenceEquals(deferred.Owner, this) && deferred.Epoch == _epoch &&
        (uint)deferred.Index < (uint)_deferredCount;
 
+  // Applies a creation and the components recorded right after it in one step, and returns how many commands that
+  // was. Zero means that nothing was applied, and the creation is applied on its own.
+  private int ApplyCreateWithComponents(AccessToken token, int index, in CommandRecord record) {
+    if (!IsCreation(in record)) {
+      return 0;
+    }
+
+    var count = Owner.CreateRecorded(token, Storage, index, out var entity);
+    if (count != 0) {
+      _created[record.Deferred - 1] = entity;
+    }
+
+    return count;
+  }
+
+  private bool IsCreation(in CommandRecord record)
+    => record.Deferred > 0 && record.Deferred <= _deferredCount && record.PayloadLength == 0;
+
   private PlaybackError ApplyCreate(AccessToken token, in CommandRecord record) {
-    if (record.Deferred <= 0 ||
-        record.Deferred > _deferredCount ||
-        record.PayloadLength != 0) {
+    if (!IsCreation(in record)) {
       throw new ArgumentException("Create records carry a deferred position and no payload.", nameof(record));
     }
 

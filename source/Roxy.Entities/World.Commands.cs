@@ -91,8 +91,10 @@ public sealed partial class World {
       ? long.MaxValue
       : RecordedCommandCount + count;
 
-  internal void OnCommandExecuted()
-    => ExecutedCommandCount = ExecutedCommandCount == long.MaxValue ? long.MaxValue : ExecutedCommandCount + 1;
+  internal void OnCommandsExecuted(int count)
+    => ExecutedCommandCount = long.MaxValue - ExecutedCommandCount < count
+      ? long.MaxValue
+      : ExecutedCommandCount + count;
 
   /// <summary>
   ///   Applies one recorded operation under an already active structural token. Semantic outcomes are returned;

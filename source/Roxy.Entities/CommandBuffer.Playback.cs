@@ -14,7 +14,8 @@ public sealed partial class CommandBuffer {
   /// <summary>
   ///   Applies the recorded commands in order under exclusive structural access. Misuse throws before Playing and
   ///   leaves the buffer recordable. A semantic or resource failure stops at the failing command, keeps the applied
-  ///   prefix and faults the buffer until Reset; an unexpected failure is recorded and rethrown.
+  ///   prefix and faults the buffer until Reset; an unexpected failure is recorded and rethrown. A creation and the
+  ///   components recorded right after it are applied in one step, and still count as one command each.
   /// </summary>
   public PlaybackResult Playback() {
     RequireRecording(State);
@@ -23,8 +24,16 @@ public sealed partial class CommandBuffer {
     var applied = 0;
     try {
       State = CommandBufferState.Playing;
-      for (; index < Storage.Count; index++) {
+      while (index < Storage.Count) {
         var record = Storage.GetRecord(index);
+        var count = record.Kind == CommandKind.Create ? ApplyCreateWithComponents(token, index, in record) : 0;
+        if (count != 0) {
+          index += count;
+          applied += count;
+          CountApplied(count);
+          continue;
+        }
+
         PlaybackError error;
         try {
           if (record.Kind == CommandKind.Create) {
@@ -43,9 +52,9 @@ public sealed partial class CommandBuffer {
           return Finish(new PlaybackResult(applied, index, error), CommandBufferState.Faulted);
         }
 
+        index++;
         applied++;
-        _totalApplied = _totalApplied == long.MaxValue ? long.MaxValue : _totalApplied + 1;
-        Owner.OnCommandExecuted();
+        CountApplied(1);
       }
 
       return Finish(new PlaybackResult(applied, -1, PlaybackError.None), CommandBufferState.Completed);
@@ -57,6 +66,11 @@ public sealed partial class CommandBuffer {
     finally {
       Owner.Release(token);
     }
+  }
+
+  private void CountApplied(int count) {
+    _totalApplied = long.MaxValue - _totalApplied < count ? long.MaxValue : _totalApplied + count;
+    Owner.OnCommandsExecuted(count);
   }
 
   private PlaybackResult Finish(PlaybackResult result, CommandBufferState state) {
