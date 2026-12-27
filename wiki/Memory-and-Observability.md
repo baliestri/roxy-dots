@@ -66,6 +66,8 @@ Tests measure zero managed allocation, after warm-up, for:
 - recording into reserved command buffer capacity, including creations, commands on deferred entities, and
   enabling or disabling;
 - `Set` playback and enabling or disabling playback on existing entities;
+- playback that creates entities [with their components in one step](Command-Buffers.md#creating-with-components-in-one-step),
+  into chunks with room;
 - scheduling and completing [jobs](Jobs.md) of every kind, with dependencies, measured on the calling thread;
 - creating, filling, and disposing [native collections](Native-Collections.md) allocated from an arena, including
   disposal scheduled after a job;
