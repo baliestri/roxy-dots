@@ -51,6 +51,15 @@ public sealed class NativeHashMapTests {
     Assert.Equal(0, tracking.ActiveBlocks);
   }
 
+  [Fact]
+  public void Use_after_dispose_names_the_collection() {
+    var map = new NativeHashMap<int, int>(4);
+    map.Dispose();
+
+    var exception = Assert.Throws<ObjectDisposedException>(() => map.TryAdd(1, 1));
+    Assert.Equal("NativeHashMap", exception.ObjectName);
+  }
+
   private struct ReadJob : IJob {
     public NativeHashMap<int, int> Map;
     public int[] Result;

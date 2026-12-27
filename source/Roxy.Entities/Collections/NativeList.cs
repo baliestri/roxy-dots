@@ -207,8 +207,12 @@ public unsafe struct NativeList<T> : IDisposable where T : unmanaged {
     return NativeMemoryHelper.ScheduleFreeTwo(allocator, (nint)header->Items, (nint)header, dependency);
   }
 
-  private readonly void ThrowIfDisposed()
-    => ObjectDisposedException.ThrowIf(_allocator is null || _header is null, nameof(NativeList<>));
+  private readonly void ThrowIfDisposed() {
+    if (_allocator is null ||
+        _header is null) {
+      NativeMemoryHelper.ThrowDisposed(nameof(NativeList<>));
+    }
+  }
 
   [StructLayout(LayoutKind.Auto)]
   private struct Header {

@@ -53,6 +53,15 @@ public sealed class NativeListTests {
     Assert.Equal(0, tracking.ActiveBlocks);
   }
 
+  [Fact]
+  public void Use_after_dispose_names_the_collection() {
+    var list = new NativeList<int>(4);
+    list.Dispose();
+
+    var exception = Assert.Throws<ObjectDisposedException>(() => list.Add(1));
+    Assert.Equal("NativeList", exception.ObjectName);
+  }
+
   private struct IncrementJob : IJob {
     public NativeList<int> Items;
 
