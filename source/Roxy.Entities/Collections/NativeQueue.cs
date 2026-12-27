@@ -147,8 +147,12 @@ public unsafe struct NativeQueue<T> : IDisposable where T : unmanaged {
     _header->Tail = _header->Count;
   }
 
-  private readonly void ThrowIfDisposed()
-    => ObjectDisposedException.ThrowIf(_allocator is null || _header is null, nameof(NativeQueue<>));
+  private readonly void ThrowIfDisposed() {
+    if (_allocator is null ||
+        _header is null) {
+      NativeMemoryHelper.ThrowDisposed(nameof(NativeQueue<>));
+    }
+  }
 
   [StructLayout(LayoutKind.Auto)]
   private struct Header {

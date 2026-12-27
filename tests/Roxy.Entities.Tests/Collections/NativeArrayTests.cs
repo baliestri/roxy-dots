@@ -53,6 +53,15 @@ public sealed class NativeArrayTests {
     Assert.Equal(0, tracking.ActiveBlocks);
   }
 
+  [Fact]
+  public void Use_after_dispose_names_the_collection() {
+    var array = new NativeArray<int>(4);
+    array.Dispose();
+
+    var exception = Assert.Throws<ObjectDisposedException>(() => array.AsSpan());
+    Assert.Equal("NativeArray", exception.ObjectName);
+  }
+
   private struct FillJob : IJobParallelFor {
     public NativeArray<int> Target;
 
