@@ -183,8 +183,8 @@ nothing to ask for: record the components right after `Create()`.
 var enemy = commands.Create();
 commands.Add<Enemy>(enemy);
 commands.Add(enemy, new Position { Value = spawnPoint });
-commands.Add(enemy, new Health { Value = 100 }); // created here with the three components
-commands.SetEnabled<Shield>(enemy, false);       // any other command ends the group
+commands.Add<Shield>(enemy);               // created here with the three components
+commands.SetEnabled<Shield>(enemy, false); // any other command ends the group
 ```
 
 - The first command that is not an `Add` of the same entity ends the group. A component added later migrates the
@@ -196,6 +196,7 @@ commands.SetEnabled<Shield>(enemy, false);       // any other command ends the g
 - The archetypes with only some of the components are not created, and entities already in them do not look changed
   to a [change filter](Queries.md#change-filters).
 - On the World, `Create` followed by `Add` still migrates once per component, because each call takes effect at once.
+  A [blueprint](Components-and-Storage.md#creating-with-components) creates entities there with all their components.
 
 ## Capacity
 

@@ -6,7 +6,7 @@ and where it is going; these pages describe how each part behaves today.
 | Page | Covers |
 | --- | --- |
 | [Getting started](Getting-Started.md) | Requirements, referencing the runtime, and a first program |
-| [Components and storage](Components-and-Storage.md) | Components, tags, entities, Worlds, access scopes, ownership |
+| [Components and storage](Components-and-Storage.md) | Components, tags, entities, blueprints, Worlds, access scopes, ownership |
 | [Queries](Queries.md) | Prepared queries, permissions, chunk traversal, column handles, lookups |
 | [Command buffers](Command-Buffers.md) | Recording structural changes, including entity creation, and playing them back |
 | [Resources](Resources.md) | One value per type owned by a World, outside its entities |

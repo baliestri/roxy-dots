@@ -39,7 +39,8 @@ the .NET SDK 10.0.405 or a later patch to build.
 ## What the package includes
 
 - **Storage.** `Entity` handles bound to a `World`, with unmanaged `IComponent` structs and zero-size `[Tag]`
-  markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype.
+  markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype. `EntityBlueprint` creates
+  entities, one by one or many at once, with all their components from the start.
 - **Queries.** Prepared once and traversed over `Span<T>` / `ReadOnlySpan<T>` with explicit read and write
   permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`),
   lookups of components of other entities (`ReadLookup<T>` / `WriteLookup<T>`), changed-chunk filters
