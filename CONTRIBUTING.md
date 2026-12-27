@@ -30,6 +30,7 @@ tests/
   Roxy.Entities.AotSmoke        standalone consumer, run under the JIT and published with NativeAOT
 benchmarks/
   Roxy.Entities.Benchmarks      self-contained benchmark executable
+docs/brand/                     logo, icon, social preview, and the script of the head in them
 wiki/                           reference documentation
 ```
 
