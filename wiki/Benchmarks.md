@@ -57,8 +57,8 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   changes, and recording and playing back the creation of entities with one component, to compare with the
   immediate equivalent.
 - **Creation by number of components:** entities with one, three, and six components, created with `Create` and
-  `Add` on the World and by playing a command buffer back, reported per entity. The payload growth of each sample
-  counts the chunks allocated on the way.
+  `Add` on the World, by playing a command buffer back, and with a blueprint one by one and all at once, reported
+  per entity. The payload growth of each sample counts the chunks allocated on the way.
 
 ## How it is measured
 

@@ -19,6 +19,8 @@ internal static class CreationBenchmarks {
       foreach (var components in (int[])[1, 3, 6]) {
         RunImmediate(size, components, samples);
         RunPlayback(size, components, samples);
+        RunBlueprint(size, components, samples);
+        RunBlueprintMany(size, components, samples);
       }
     }
   }
@@ -58,6 +60,78 @@ internal static class CreationBenchmarks {
         observer.Before();
       }, () => commands.Playback(), () => SumHealth(health), Expected(size), observer.After);
     observer.Report();
+  }
+
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before the World is disposed.")]
+  private static void RunBlueprint(int size, int components, int samples) {
+    using var world = CreateCreationRuntime().CreateWorld();
+    var blueprint = Describe(world, components);
+    var health = world.Query().Read<Health>().Prepare();
+    var observer = new BenchmarkMeasurement.WorldObserver(world, samples);
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"creation/blueprint components={components} n={size}"), size,
+      samples, () =>
+      {
+        DestroyAll(world, health);
+        observer.Before();
+      }, () => CreateFrom(blueprint, size, components), () => SumHealth(health), Expected(size), observer.After);
+    observer.Report();
+  }
+
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before the World is disposed.")]
+  private static void RunBlueprintMany(int size, int components, int samples) {
+    using var world = CreateCreationRuntime().CreateWorld();
+    var blueprint = Describe(world, components);
+    var health = world.Query().Read<Health>().Prepare();
+    var observer = new BenchmarkMeasurement.WorldObserver(world, samples);
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"creation/blueprint-many components={components} n={size}"),
+      size, samples, () =>
+      {
+        DestroyAll(world, health);
+        observer.Before();
+      }, () => FillMany(blueprint, size, components), () => SumHealth(health), Expected(size), observer.After);
+    observer.Report();
+  }
+
+  private static EntityBlueprint Describe(World world, int components) {
+    var builder = world.Blueprint().Add<Health>();
+    if (components >= 3) {
+      builder.Add<Position>().Add(new Velocity(Vector3.One));
+    }
+
+    if (components >= 6) {
+      builder.Add(new Scale(1)).Add(new Lifetime(2)).Add(new Team(3));
+    }
+
+    return builder.Prepare();
+  }
+
+  private static void CreateFrom(EntityBlueprint blueprint, int size, int components) {
+    if (components == 1) {
+      for (var index = 0; index < size; index++) blueprint.Create(new Health(index));
+      return;
+    }
+
+    for (var index = 0; index < size; index++)
+      blueprint.Create(new Health(index), new Position(new Vector3(index)));
+  }
+
+  private static void FillMany(EntityBlueprint blueprint, int size, int components) {
+    var next = 0;
+    using var rows = blueprint.CreateMany(size);
+    foreach (var chunk in rows) {
+      var health = chunk.Write<Health>();
+      for (var row = 0; row < health.Length; row++) health[row] = new Health(next + row);
+      if (components != 1) {
+        var positions = chunk.Write<Position>();
+        for (var row = 0; row < positions.Length; row++) positions[row] = new Position(new Vector3(next + row));
+      }
+
+      next += health.Length;
+    }
   }
 
   private static void CreateAdd(World world, Entity[] entities, int components) {
