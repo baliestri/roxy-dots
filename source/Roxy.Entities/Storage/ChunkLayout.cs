@@ -13,6 +13,10 @@ internal sealed class ChunkLayout {
   internal const int PAYLOAD_BYTES = 16384;
   internal const int ALIGNMENT = 64;
   private const int ENTITY_SIZE = 16;
+
+  /// <summary>The most rows any chunk can have: those of an entity without components.</summary>
+  internal const int MAX_CAPACITY = PAYLOAD_BYTES / ENTITY_SIZE;
+
   private readonly ColumnLayout[] _columns;
   private readonly EnableColumnLayout[] _enableColumns;
 
@@ -126,7 +130,7 @@ internal sealed class ChunkLayout {
   private static int FindCapacity(ReadOnlySpan<RegisteredComponent> components) {
     var capacity = 0;
     var lower = 1;
-    var upper = PAYLOAD_BYTES / ENTITY_SIZE;
+    var upper = MAX_CAPACITY;
     while (lower <= upper) {
       var candidate = lower + (upper - lower) / 2;
       if (Fits(components, candidate)) {

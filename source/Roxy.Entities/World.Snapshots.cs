@@ -356,43 +356,55 @@ public sealed partial class World {
     }
   }
 
+  // The target can hold fewer rows per chunk than the source did: bit columns make the capacity depend on the order of
+  // the components. A saved chunk is then split, reading it again from its start for each part.
   private void ReadChunkBlock(ref SnapshotReader reader, Archetype archetype, int[] snapshotIndices,
     RegisteredComponent[] resolvedComponents, in SnapshotReferences references) {
     var rowCount = reader.ReadInt32();
-    var layout = archetype.Layout;
-    if (rowCount <= 0 ||
-        rowCount > layout.Capacity) {
+    if (rowCount is <= 0 or > ChunkLayout.MAX_CAPACITY) {
       throw new InvalidDataException("Invalid chunk row count in snapshot.");
     }
 
-    var chunk = _chunks.AllocateRestoredChunk(archetype, rowCount);
-    for (var row = 0; row < rowCount; row++) {
-      var index = reader.ReadUInt32();
-      var generation = reader.ReadUInt32();
+    var start = reader;
+    var capacity = archetype.Layout.Capacity;
+    for (var firstRow = 0; firstRow < rowCount; firstRow += capacity) {
+      reader = start;
+      var rows = new SavedRows(rowCount, firstRow, Math.Min(capacity, rowCount - firstRow));
+      ReadChunkRows(ref reader, archetype, snapshotIndices, resolvedComponents, rows, in references);
+    }
+  }
+
+  private void ReadChunkRows(ref SnapshotReader reader, Archetype archetype, int[] snapshotIndices,
+    RegisteredComponent[] resolvedComponents, SavedRows rows, in SnapshotReferences references) {
+    var chunk = _chunks.AllocateRestoredChunk(archetype, rows.Count);
+    var entities = new SnapshotReader(rows.Take(ref reader, 2 * sizeof(uint)));
+    for (var row = 0; row < rows.Count; row++) {
+      var index = entities.ReadUInt32();
+      var generation = entities.ReadUInt32();
       _entities.BindRestoredEntity(index, generation, new EntityLocation(chunk.Id, (uint)row));
       chunk.WriteEntity(row, new Entity(Id, index, generation));
     }
 
     foreach (var snapshotIndex in snapshotIndices)
-      ReadChunkComponentData(ref reader, chunk, layout, resolvedComponents[snapshotIndex], rowCount,
+      ReadChunkComponentData(ref reader, chunk, archetype.Layout, resolvedComponents[snapshotIndex], rows,
         in references);
   }
 
-  private void ReadChunkComponentData(ref SnapshotReader reader, ChunkDescriptor chunk, ChunkLayout layout,
-    RegisteredComponent component, int rowCount, in SnapshotReferences references) {
+  private static void ReadChunkComponentData(ref SnapshotReader reader, ChunkDescriptor chunk, ChunkLayout layout,
+    RegisteredComponent component, SavedRows rows, in SnapshotReferences references) {
     if (!component.IsTag) {
       var column = layout.GetColumn(component.Id);
-      var destination = chunk.RawColumnBytes(column, rowCount);
-      reader.ReadBytes(destination.Length).CopyTo(destination);
-      references.ApplyToColumn(in component, destination, rowCount);
+      var destination = chunk.RawColumnBytes(column, rows.Count);
+      rows.Take(ref reader, component.StorageSize).CopyTo(destination);
+      references.ApplyToColumn(in component, destination, rows.Count);
       chunk.SetVersion(column.Index, reader.ReadUInt64());
     }
 
     if (component.IsEnableable) {
       layout.TryGetEnableColumn(component.Id, out var enableColumn);
-      chunk.RawEnableBytes(enableColumn, layout.EnableColumnBytes).Clear();
-      var bitBytes = ChunkLayout.BitBytes(rowCount);
-      reader.ReadBytes(bitBytes).CopyTo(chunk.RawEnableBytes(enableColumn, bitBytes));
+      var destination = chunk.RawEnableBytes(enableColumn, layout.EnableColumnBytes);
+      destination.Clear();
+      rows.CopyBits(ref reader, destination);
       if (component.IsTag) {
         chunk.SetVersion(enableColumn.VersionIndex, reader.ReadUInt64());
       }

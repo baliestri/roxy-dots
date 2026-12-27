@@ -189,5 +189,6 @@ suits data that no function by type can describe:
   managed memory; tests measure it.
 - The `Stream` overloads and restoring allocate managed memory.
 - Each chunk of the source that holds entities becomes one chunk of the target with the same rows, in the same
-  order. Empty chunks are not saved.
+  order. It becomes several when its rows no longer fit in one, because components that can be disabled were
+  registered in another order. Empty chunks are not saved.
 - [Benchmarks](Benchmarks.md) measure writing and restoring per entity.
