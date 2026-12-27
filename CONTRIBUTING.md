@@ -5,10 +5,20 @@ behaves, see the [wiki](wiki/Home.md).
 
 ## Prerequisites
 
-- .NET SDK **10.0.405**, pinned by `global.json` with `rollForward: latestPatch` and previews disabled.
-- `mise` (configured via `mise.toml`), which pins the .NET SDK (`lts`) and provides all repository tasks.
-- JetBrains ReSharper command line tools (`dotnet jb`), pinned in `dotnet-tools.json` (run `dotnet tool restore`).
-- For NativeAOT: the native toolchain listed in [Getting started](wiki/Getting-Started.md#requirements).
+There are three ways to get the tools:
+
+| Way | Provides | You install |
+| --- | --- | --- |
+| [devenv](https://devenv.sh), on Linux or WSL | The .NET SDK, the .NET 8 runtime, Node.js, the NativeAOT toolchain of Linux, what the Stride smoke needs, `shellcheck`, `shfmt`, `ruff`, and the tasks below | Nix and devenv |
+| [mise](https://mise.jdx.dev) | The .NET SDK and .NET 8 | mise, and the other tools for what you change |
+| By hand | | Everything |
+
+`global.json` pins the SDK to **10.0.405** or a later patch, and `dotnet-tools.json` pins the JetBrains ReSharper
+command line tools (`dotnet tool restore`). The native toolchains of NativeAOT are in
+[Getting started](wiki/Getting-Started.md#requirements).
+
+WebAssembly with Emscripten AOT needs the `wasm-tools` workload in all three: `dotnet workload install wasm-tools`. The
+SDK of devenv is read-only, so there the workload goes to `~/.dotnet`.
 
 ## Repository layout
 
@@ -36,20 +46,22 @@ wiki/                           reference documentation
 
 ## Building and testing
 
-`mise` wraps the usual command sequences as named tasks in `mise.toml`:
+With devenv, the usual commands are tasks. `devenv tasks list` shows all of them:
+
+| Task | Does |
+| --- | --- |
+| `devenv tasks run roxy:build` | Builds the solution in Debug |
+| `devenv tasks run roxy:build-release` | Builds the solution in Release |
+| `devenv tasks run roxy:test` | Runs all tests in Debug |
+| `devenv tasks run roxy:test-release` | Runs all tests in Release |
+| `devenv tasks run roxy:inspect` | Runs the ReSharper inspection on the C# files that you changed, after a Debug build |
+| `devenv tasks run roxy:format` | Runs the ReSharper cleanup on the C# files that you changed |
+| `devenv tasks run roxy:lint` | Checks the shell and Python scripts |
+| `devenv tasks run roxy:validate` | Does all of the above, in the right order |
+
+The plain commands work everywhere, and are the ones to use on Windows:
 
 ```bash
-mise tasks ls
-mise run build
-mise run build:release
-mise run test
-mise run test:release
-mise run validate
-```
-
-The plain commands work too:
-
-```powershell
 dotnet restore Roxy.slnx
 dotnet build Roxy.slnx -c Release
 dotnet test --solution Roxy.slnx -c Release -- --minimum-expected-tests 1
@@ -61,22 +73,24 @@ Tests run on **Microsoft.Testing.Platform**, not VSTest, with xUnit v3. VSTest f
 
 ## Before you submit
 
-Run the validation cycle after any C# change:
+After any C# change, run `devenv tasks run roxy:validate`, or these commands in order:
 
 ```bash
-mise run validate
+dotnet tool restore
+dotnet build Roxy.slnx -c Debug
+dotnet jb inspectcode Roxy.slnx --stdout --format=Text --no-build --properties:Configuration=Debug
+dotnet jb cleanupcode --profile="Built-in: Full Cleanup" Roxy.slnx
+dotnet build Roxy.slnx -c Release
+dotnet test --solution Roxy.slnx -c Debug -- --minimum-expected-tests 1
+dotnet test --solution Roxy.slnx -c Release -- --minimum-expected-tests 1
 ```
 
-It runs, in order:
+The task inspects and cleans up only the C# files that differ from the last commit, so run it before committing.
 
-1. `dotnet jb inspectcode` on the solution.
-2. `dotnet jb cleanupcode` with the Full Cleanup profile on the solution.
-3. `dotnet build` in Debug and Release.
-4. `dotnet test` in Debug and Release.
-
-- **The inspection must report no findings.** Fix real problems and apply style suggestions that preserve the
-  code's intent. When a finding flags a deliberate choice, suppress it with `[SuppressMessage]` at the smallest
-  scope, with the exact inspection ID and a concrete justification. Do not suppress globally.
+- **The inspection must report no findings.** Findings do not make the command fail, so read its output. Fix real
+  problems and apply style suggestions that preserve the code's intent. When a finding flags a deliberate choice,
+  suppress it with `[SuppressMessage]` at the smallest scope, with the exact inspection ID and a concrete
+  justification. Do not suppress globally.
 - **Builds have no warnings.** Compiler and analyzer warnings are errors, and `Meziantou.Analyzer` applies to
   every project.
 - Review what the cleanup changed. An automatic rewrite is never a reason to weaken a test or a contract.
@@ -85,13 +99,22 @@ Depending on what you touched, also run:
 
 | Change | Task |
 | --- | --- |
-| Runtime, generator, or the smoke itself | `mise run aot:smoke`, then `mise run aot:publish:linux` or `mise run aot:publish:win` |
-| A hot path, or the benchmarks | `mise run benchmark` (or `mise run benchmark:full` for the full mode) |
-| `Roxy.Entities.Godot`, or its smoke | `mise run godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once) |
-| `Roxy.Entities.Stride`, its tests, or its smoke | `mise run stride:validate`, then `mise run stride:smoke` (Linux x64; needs the packages that the `stride` job of `ci.yml` installs) |
-| Project files or packaging | `mise run pack` |
+| Runtime, generator, or the smoke itself | `aot:smoke`, then `aot:publish`, which publishes for the system it runs on, and `wasm:smoke` |
+| A hot path, or the benchmarks | `roxy:benchmark` (or `roxy:benchmark-full` for the full mode) |
+| `Roxy.Entities.Godot`, or its smoke | `godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once) |
+| `Roxy.Entities.Stride`, its tests, or its smoke | `stride:validate`, then `stride:smoke` (Linux x64) |
+| Project files or packaging | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride` |
 
-`aot:publish:*` changes lock files for the target runtime; run `mise run restore` afterwards to restore them.
+`aot:publish` changes lock files for the target runtime; run `roxy:restore` afterwards to restore them.
+
+Without devenv, the commands of each task are in [`devenv.nix`](devenv.nix), and the packages that the smokes need on
+Ubuntu are in [`ci.yml`](.github/workflows/ci.yml). On Windows, publish the smoke with NativeAOT and run it like this,
+for `net8.0` and `net10.0`:
+
+```powershell
+dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net10.0 -r win-x64 -o artifacts/aot/net10.0/win-x64
+./artifacts/aot/net10.0/win-x64/Roxy.Entities.AotSmoke.exe
+```
 
 ## Conventions
 
