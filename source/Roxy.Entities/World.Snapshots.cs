@@ -281,35 +281,27 @@ public sealed partial class World {
       archetypeCount, resourceCount);
   }
 
-  private RegisteredComponent[] ReadComponentTable(ref SnapshotReader reader, int componentCount, bool hasLayout) {
+  private RestoredType<RegisteredComponent>[] ReadComponentTable(ref SnapshotReader reader, int componentCount,
+    bool hasLayout) {
     if (componentCount == 0) {
       return [];
     }
 
-    var resolved = new RegisteredComponent[componentCount];
+    var resolved = new RestoredType<RegisteredComponent>[componentCount];
     for (var index = 0; index < componentCount; index++) {
       var name = reader.ReadString();
       var size = reader.ReadInt32();
       var layoutHash = hasLayout ? reader.ReadUInt64() : 0;
-      var isTag = reader.ReadBoolean();
-      var isEnableable = reader.ReadBoolean();
-
-      if (!_components.TryResolveByName(name, out var target)) {
-        throw new InvalidOperationException($"Snapshot component '{name}' is not registered in the target runtime.");
+      var saved = new SavedSchema(name, size, layoutHash) {
+        IsTag = reader.ReadBoolean(),
+        IsEnableable = reader.ReadBoolean()
+      };
+      // Dropping is the only way a size that belongs to no type here gets past the table.
+      if (size is < 0 or > ChunkLayout.PAYLOAD_BYTES) {
+        throw new InvalidDataException("Invalid component size in snapshot.");
       }
 
-      if (target.StorageSize != size ||
-          target.IsTag != isTag ||
-          target.IsEnableable != isEnableable) {
-        throw new InvalidOperationException($"Snapshot component '{name}' schema does not match target runtime.");
-      }
-
-      if (!LayoutsMatch(layoutHash, target.LayoutHash)) {
-        throw new InvalidOperationException(
-          $"Snapshot component '{name}' has a different field layout than in the target runtime.");
-      }
-
-      resolved[index] = target;
+      resolved[index] = _components.ResolveSaved(in saved);
     }
 
     return resolved;
@@ -325,41 +317,61 @@ public sealed partial class World {
   }
 
   private void ReadArchetypeBlocks(ref SnapshotReader reader, int archetypeCount,
-    RegisteredComponent[] resolvedComponents, in SnapshotReferences references) {
+    RestoredType<RegisteredComponent>[] components, in SnapshotReferences references) {
     for (var archIndex = 0; archIndex < archetypeCount; archIndex++) {
       var sigCount = reader.ReadInt32();
       if (sigCount < 0 ||
-          sigCount > resolvedComponents.Length) {
+          sigCount > components.Length) {
         throw new InvalidDataException("Invalid archetype component count in snapshot.");
       }
 
-      var snapshotIndices = new int[sigCount];
-      var targetIds = new ComponentTypeId[sigCount];
+      var columns = new RestoredType<RegisteredComponent>[sigCount];
       for (var index = 0; index < sigCount; index++) {
         var compIndex = reader.ReadInt32();
-        if ((uint)compIndex >= (uint)resolvedComponents.Length) {
+        if ((uint)compIndex >= (uint)components.Length) {
           throw new InvalidDataException("Invalid component table index in snapshot archetype.");
         }
 
-        snapshotIndices[index] = compIndex;
-        targetIds[index] = resolvedComponents[compIndex].Id;
+        columns[index] = components[compIndex];
       }
 
-      var archetype = _archetypes.GetOrCreate(targetIds);
+      var archetype = _archetypes.GetOrCreate(CollectTargetIds(columns));
       var chunkCount = reader.ReadInt32();
       if (chunkCount <= 0) {
         throw new InvalidDataException("Invalid chunk count in snapshot archetype.");
       }
 
       for (var chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++)
-        ReadChunkBlock(ref reader, archetype, snapshotIndices, resolvedComponents, in references);
+        ReadChunkBlock(ref reader, archetype, columns, in references);
     }
   }
 
-  // The target can hold fewer rows per chunk than the source did: bit columns make the capacity depend on the order of
-  // the components. A saved chunk is then split, reading it again from its start for each part.
-  private void ReadChunkBlock(ref SnapshotReader reader, Archetype archetype, int[] snapshotIndices,
-    RegisteredComponent[] resolvedComponents, in SnapshotReferences references) {
+  private static ReadOnlySpan<ComponentTypeId> CollectTargetIds(RestoredType<RegisteredComponent>[] columns) {
+    var ids = new ComponentTypeId[columns.Length];
+    var count = 0;
+    foreach (ref readonly var column in columns.AsSpan()) {
+      if (column.IsDropped) {
+        continue;
+      }
+
+      var id = column.Target.Id;
+      if (ids.AsSpan(0, count).Contains(id)) {
+        var other = Array.Find(columns, candidate => !candidate.IsDropped && candidate.Target.Id == id);
+        throw new InvalidOperationException(
+          $"Snapshot components '{other.Saved.Name}' and '{column.Saved.Name}' of the same entity both become '{column.Target.DisplayName}'.");
+      }
+
+      ids[count++] = id;
+    }
+
+    return ids.AsSpan(0, count);
+  }
+
+  // The target can hold fewer rows per chunk than the source did: a component can have grown, and bit columns make the
+  // capacity depend on the order of the components. A saved chunk is then split, reading it again from its start for
+  // each part.
+  private void ReadChunkBlock(ref SnapshotReader reader, Archetype archetype,
+    RestoredType<RegisteredComponent>[] columns, in SnapshotReferences references) {
     var rowCount = reader.ReadInt32();
     if (rowCount is <= 0 or > ChunkLayout.MAX_CAPACITY) {
       throw new InvalidDataException("Invalid chunk row count in snapshot.");
@@ -370,12 +382,12 @@ public sealed partial class World {
     for (var firstRow = 0; firstRow < rowCount; firstRow += capacity) {
       reader = start;
       var rows = new SavedRows(rowCount, firstRow, Math.Min(capacity, rowCount - firstRow));
-      ReadChunkRows(ref reader, archetype, snapshotIndices, resolvedComponents, rows, in references);
+      ReadChunkRows(ref reader, archetype, columns, rows, in references);
     }
   }
 
-  private void ReadChunkRows(ref SnapshotReader reader, Archetype archetype, int[] snapshotIndices,
-    RegisteredComponent[] resolvedComponents, SavedRows rows, in SnapshotReferences references) {
+  private void ReadChunkRows(ref SnapshotReader reader, Archetype archetype,
+    RestoredType<RegisteredComponent>[] columns, SavedRows rows, in SnapshotReferences references) {
     var chunk = _chunks.AllocateRestoredChunk(archetype, rows.Count);
     var entities = new SnapshotReader(rows.Take(ref reader, 2 * sizeof(uint)));
     for (var row = 0; row < rows.Count; row++) {
@@ -385,34 +397,79 @@ public sealed partial class World {
       chunk.WriteEntity(row, new Entity(Id, index, generation));
     }
 
-    foreach (var snapshotIndex in snapshotIndices)
-      ReadChunkComponentData(ref reader, chunk, archetype.Layout, resolvedComponents[snapshotIndex], rows,
-        in references);
+    foreach (ref readonly var column in columns.AsSpan())
+      if (column.IsDropped) {
+        SkipChunkComponentData(ref reader, column.Saved, rows);
+      }
+      else {
+        ReadChunkComponentData(ref reader, chunk, archetype.Layout, in column, rows, in references);
+      }
+  }
+
+  private static void SkipChunkComponentData(ref SnapshotReader reader, in SavedSchema saved, SavedRows rows) {
+    if (!saved.IsTag) {
+      rows.Take(ref reader, saved.Size);
+      reader.ReadUInt64();
+    }
+
+    if (saved.IsEnableable) {
+      reader.ReadBytes(ChunkLayout.BitBytes(rows.SavedCount));
+      if (saved.IsTag) {
+        reader.ReadUInt64();
+      }
+    }
   }
 
   private static void ReadChunkComponentData(ref SnapshotReader reader, ChunkDescriptor chunk, ChunkLayout layout,
-    RegisteredComponent component, SavedRows rows, in SnapshotReferences references) {
+    in RestoredType<RegisteredComponent> restored, SavedRows rows, in SnapshotReferences references) {
+    var component = restored.Target;
     if (!component.IsTag) {
       var column = layout.GetColumn(component.Id);
       var destination = chunk.RawColumnBytes(column, rows.Count);
-      rows.Take(ref reader, component.StorageSize).CopyTo(destination);
+      var source = rows.Take(ref reader, restored.Saved.Size);
+      if (restored.Conversion is null) {
+        source.CopyTo(destination);
+      }
+      else {
+        restored.Conversion.Convert(source, destination);
+      }
+
       references.ApplyToColumn(in component, destination, rows.Count);
       chunk.SetVersion(column.Index, reader.ReadUInt64());
     }
 
-    if (component.IsEnableable) {
-      layout.TryGetEnableColumn(component.Id, out var enableColumn);
-      var destination = chunk.RawEnableBytes(enableColumn, layout.EnableColumnBytes);
-      destination.Clear();
-      rows.CopyBits(ref reader, destination);
-      if (component.IsTag) {
-        chunk.SetVersion(enableColumn.VersionIndex, reader.ReadUInt64());
+    ReadEnableBits(ref reader, chunk, layout, in restored, rows);
+  }
+
+  private static void ReadEnableBits(ref SnapshotReader reader, ChunkDescriptor chunk, ChunkLayout layout,
+    in RestoredType<RegisteredComponent> restored, SavedRows rows) {
+    var saved = restored.Saved.IsEnableable;
+    if (!layout.TryGetEnableColumn(restored.Target.Id, out var enableColumn)) {
+      // The component can no longer be disabled, so its saved state has nowhere to go.
+      if (saved) {
+        reader.ReadBytes(ChunkLayout.BitBytes(rows.SavedCount));
       }
+
+      return;
+    }
+
+    var destination = chunk.RawEnableBytes(enableColumn, layout.EnableColumnBytes);
+    destination.Clear();
+    if (saved) {
+      rows.CopyBits(ref reader, destination);
+    }
+    else {
+      rows.SetBits(destination);
+    }
+
+    if (restored.Saved.IsTag) {
+      chunk.SetVersion(enableColumn.VersionIndex, reader.ReadUInt64());
     }
   }
 
   private void ReadResourcesSection(ref SnapshotReader reader, int resourceCount, bool applyResources,
     bool hasLayout, in SnapshotReferences references) {
+    Dictionary<Type, string>? restored = null;
     for (var index = 0; index < resourceCount; index++) {
       var name = reader.ReadString();
       var size = reader.ReadInt32();
@@ -422,24 +479,26 @@ public sealed partial class World {
         continue;
       }
 
-      if (!_registeredResources.TryResolve(name, out var resource) ||
-          resource.StorageSize != size) {
-        throw new InvalidOperationException(
-          $"Snapshot resource '{name}' is missing or has an incompatible size in the target runtime.");
+      var resource = _registeredResources.ResolveSaved(new SavedSchema(name, size, layoutHash));
+      if (resource.IsDropped) {
+        continue;
       }
 
-      if (!LayoutsMatch(layoutHash, resource.LayoutHash)) {
+      restored ??= [];
+      if (!restored.TryAdd(resource.Target.Type, name)) {
         throw new InvalidOperationException(
-          $"Snapshot resource '{name}' has a different field layout than in the target runtime.");
+          $"Snapshot resources '{restored[resource.Target.Type]}' and '{name}' both become '{resource.Target.DisplayName}'.");
       }
 
-      ApplyRestoredResource(resource, payload, in references);
+      ApplyRestoredResource(in resource, payload, in references);
     }
   }
 
-  private void ApplyRestoredResource(RegisteredResource resource, ReadOnlySpan<byte> payload,
+  private void ApplyRestoredResource(in RestoredType<RegisteredResource> restored, ReadOnlySpan<byte> payload,
     in SnapshotReferences references) {
-    if (!references.HasRemapper ||
+    var resource = restored.Target;
+    if (restored.Conversion is null &&
+        !references.HasRemapper ||
         payload.IsEmpty) {
       resource.Write(_resources, payload);
       references.MapStoredResource(in resource, _resources);
@@ -447,11 +506,18 @@ public sealed partial class World {
     }
 
     byte[]? rented = null;
-    var buffer = payload.Length <= 256
-      ? stackalloc byte[payload.Length]
-      : (rented = ArrayPool<byte>.Shared.Rent(payload.Length)).AsSpan(0, payload.Length);
+    var size = resource.StorageSize;
+    var buffer = size <= 256
+      ? stackalloc byte[size]
+      : (rented = ArrayPool<byte>.Shared.Rent(size)).AsSpan(0, size);
     try {
-      payload.CopyTo(buffer);
+      if (restored.Conversion is null) {
+        payload.CopyTo(buffer);
+      }
+      else {
+        restored.Conversion.Convert(payload, buffer);
+      }
+
       references.RemapResource(in resource, buffer);
       resource.Write(_resources, buffer);
       references.MapStoredResource(in resource, _resources);
@@ -462,10 +528,6 @@ public sealed partial class World {
       }
     }
   }
-
-  // Zero on either side means the hash is unknown there: a version 1 snapshot, or a type registered without one.
-  private static bool LayoutsMatch(ulong snapshot, ulong target)
-    => snapshot == 0 || target == 0 || snapshot == target;
 
   private static int CountNonEmptyChunks(Archetype archetype) {
     var count = 0;

@@ -35,8 +35,18 @@ internal readonly record struct SavedRows(int SavedCount, int First, int Count) 
     }
 
     // The last byte can hold bits of rows that go to the next chunk.
+    ClearBitsAfterLast(destination);
+  }
+
+  /// <summary>Sets the bits of these rows at the start of <paramref name="destination" />, with the rest as zero.</summary>
+  internal void SetBits(Span<byte> destination) {
+    destination[..ChunkLayout.BitBytes(Count)].Fill(byte.MaxValue);
+    ClearBitsAfterLast(destination);
+  }
+
+  private void ClearBitsAfterLast(Span<byte> destination) {
     if ((Count & 7) != 0) {
-      destination[bytes - 1] &= (byte)((1 << (Count & 7)) - 1);
+      destination[Count >> 3] &= (byte)((1 << (Count & 7)) - 1);
     }
   }
 }

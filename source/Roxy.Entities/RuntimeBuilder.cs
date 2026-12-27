@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Roxy.Entities.Registration;
 using Roxy.Entities.Serialization;
@@ -8,7 +9,7 @@ using Roxy.Entities.Serialization;
 namespace Roxy.Entities;
 
 /// <summary>Registers concrete component types explicitly before closing a runtime.</summary>
-public sealed class RuntimeBuilder {
+public sealed partial class RuntimeBuilder {
   private readonly Dictionary<object, RegisteredComponent> _byType = new(ReferenceEqualityComparer.Instance);
   private readonly Dictionary<Type, EntityReferenceMapping> _references = [];
   private readonly Dictionary<string, object> _resourceNames = new(StringComparer.Ordinal);
@@ -123,11 +124,14 @@ public sealed class RuntimeBuilder {
       components.Add(key, component with { References = _references.GetValueOrDefault(component.Type) });
     var resources = _resourcesByType.Values.Select(resource
       => resource with { References = _references.GetValueOrDefault(resource.Type) });
-    var runtime = new Runtime(new ComponentRegistry(components), _workers, new ResourceRegistry(resources));
+    var runtime = new Runtime(new ComponentRegistry(components, _formerComponents), _workers,
+      new ResourceRegistry(resources, _formerResources));
     _built = true;
     return runtime;
   }
 
+  [SuppressMessage("ReSharper", "SuspiciousTypeConversion.Global",
+    Justification = "Types that can be disabled are declared by applications, not by this library.")]
   private RuntimeBuilder Register<T>(string displayName, bool isTag, ulong layoutHash) where T : unmanaged, IComponent {
     ThrowIfBuilt();
     ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
