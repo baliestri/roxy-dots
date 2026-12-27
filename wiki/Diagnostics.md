@@ -32,8 +32,8 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0102](diagnostics/ROXY0102.md) | Error | A system declares no `Execute`, or more than one |
 | [ROXY0103](diagnostics/ROXY0103.md) | Error | `Execute` is static, generic, asynchronous, or does not return `void` |
 | [ROXY0104](diagnostics/ROXY0104.md) | Error | A component is passed by value |
-| [ROXY0105](diagnostics/ROXY0105.md) | Error | The same component is used by more than one column or optional parameter |
-| [ROXY0106](diagnostics/ROXY0106.md) | Error | A tag is used as a data parameter |
+| [ROXY0105](diagnostics/ROXY0105.md) | Error | The same component is used by more than one column or optional parameter, or by two equal lookups |
+| [ROXY0106](diagnostics/ROXY0106.md) | Error | A tag is used as a data parameter, or in a `WriteLookup<T>` |
 | [ROXY0107](diagnostics/ROXY0107.md) | Error | The component of a column or optional parameter is also excluded with `[WithNone]` |
 | [ROXY0108](diagnostics/ROXY0108.md) | Error | An `[Input]` is not passed by `in` or is not unmanaged |
 | [ROXY0109](diagnostics/ROXY0109.md) | Error | A parameter is not supported, such as `World`, `ref Entity`, or a second `Entity` |
@@ -43,7 +43,7 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0113](diagnostics/ROXY0113.md) | Error | A `[Resource]` is not passed by `in` or `ref`, is not unmanaged, or is also an `[Input]` |
 | [ROXY0114](diagnostics/ROXY0114.md) | Error | The same resource type is used by more than one parameter |
 | [ROXY0115](diagnostics/ROXY0115.md) | Error | A `CommandBuffer` parameter is not passed by value, or there is more than one |
-| [ROXY0116](diagnostics/ROXY0116.md) | Error | An `OptionalRead<T>` or `OptionalWrite<T>` parameter is not passed by value |
+| [ROXY0116](diagnostics/ROXY0116.md) | Error | An optional component or lookup parameter is not passed by value |
 | [ROXY0117](diagnostics/ROXY0117.md) | Error | A `[WithChanged<T>]` names a tag that cannot be disabled, or a component excluded with `[WithNone]` |
 | [ROXY0118](diagnostics/ROXY0118.md) | Error | A `[RunBefore<T>]` or `[RunAfter<T>]` names the system it is on |
 | [ROXY0119](diagnostics/ROXY0119.md) | Error | A system declares that it runs both before and after the same system |
@@ -52,6 +52,8 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0122](diagnostics/ROXY0122.md) | Error | A `[Parallel]` system takes a `[Resource]` by `ref` |
 | [ROXY0124](diagnostics/ROXY0124.md) | Warning | A `[Parallel]` system holds a reference, which every thread shares |
 | [ROXY0125](diagnostics/ROXY0125.md) | Warning | `[Parallel]` on a type that is not a system |
+| [ROXY0126](diagnostics/ROXY0126.md) | Error | A lookup shares its component with another use in the system, and one of them writes it |
+| [ROXY0127](diagnostics/ROXY0127.md) | Error | A `[Parallel]` system takes a `WriteLookup<T>` |
 
 ROXY0123 is retired and its number is not reused. It rejected a `CommandBuffer` in a `[Parallel]` system, which
 is now [supported](Parallel-Systems.md).

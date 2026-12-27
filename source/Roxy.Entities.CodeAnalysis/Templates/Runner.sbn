@@ -65,6 +65,9 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
         var __span{{ column.index }} = __chunk.{{ column.accessor }}(__column{{ column.index }});
 {{~ end ~}}
 {{~ end ~}}
+{{~ for lookup in lookups ~}}
+        var __lookup{{ lookup.index }} = __chunk.{{ lookup.accessor }}(__lookupHandle{{ lookup.index }});
+{{~ end ~}}
 {{~ if row_filter ~}}
         var __rows = __chunk.SelectedRows();
 {{~ end ~}}
@@ -124,6 +127,9 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
 {{~ for column in columns ~}}
       private readonly global::Roxy.Entities.QueryColumn<{{ column.type }}> __column{{ column.index }};
 {{~ end ~}}
+{{~ for lookup in lookups ~}}
+      private readonly global::Roxy.Entities.QueryLookup<{{ lookup.type }}> __lookupHandle{{ lookup.index }};
+{{~ end ~}}
       internal {{ name }} __kernel;
 {{~ for input in inputs ~}}
       internal {{ input.type }} __input{{ input.index }};
@@ -136,6 +142,9 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
       {
 {{~ for column in columns ~}}
         __column{{ column.index }} = query.Column<{{ column.type }}>();
+{{~ end ~}}
+{{~ for lookup in lookups ~}}
+        __lookupHandle{{ lookup.index }} = query.Lookup<{{ lookup.type }}>();
 {{~ end ~}}
       }
 
@@ -164,6 +173,9 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
 {{~ for column in columns ~}}
     private readonly global::Roxy.Entities.QueryColumn<{{ column.type }}> __column{{ column.index }};
 {{~ end ~}}
+{{~ for lookup in lookups ~}}
+    private readonly global::Roxy.Entities.QueryLookup<{{ lookup.type }}> __lookupHandle{{ lookup.index }};
+{{~ end ~}}
 
     internal Runner(global::Roxy.Entities.World world)
     {
@@ -175,6 +187,9 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
         .Prepare();
 {{~ for column in columns ~}}
       __column{{ column.index }} = __query.Column<{{ column.type }}>();
+{{~ end ~}}
+{{~ for lookup in lookups ~}}
+      __lookupHandle{{ lookup.index }} = __query.Lookup<{{ lookup.type }}>();
 {{~ end ~}}
     }
 

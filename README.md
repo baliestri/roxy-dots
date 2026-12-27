@@ -25,8 +25,8 @@ An ECS foundation, usable end to end:
 - **Storage.** Entities are handles bound to a World. Components are unmanaged structs stored in native,
   structure-of-arrays chunks grouped by archetype.
 - **Queries.** Prepared once, they traverse chunks through spans, with read and write permissions declared up
-  front and checked. They can take optional components, deliver only the chunks that changed, and skip
-  components that are disabled without being removed.
+  front and checked. They can take optional components, look up components of other entities, deliver only the
+  chunks that changed, and skip components that are disabled without being removed.
 - **Command buffers.** Structural changes recorded as data during a traversal and applied later, in order,
   including the creation of entities.
 - **Resources.** One value per type owned by a World, outside its entities: what a singleton is elsewhere.

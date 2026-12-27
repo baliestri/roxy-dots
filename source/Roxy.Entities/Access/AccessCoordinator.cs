@@ -299,6 +299,12 @@ internal sealed class AccessCoordinator {
         return true;
       }
 
+    foreach (var entry in footprint.Lookups.Entries)
+      if (Conflicts(held.Footprint, entry.Id, entry.Mode == QueryAccessMode.Write)) {
+        subject = $"'{footprint.Components.Resolve(entry.Id).DisplayName}'";
+        return true;
+      }
+
     foreach (var id in footprint.Changed)
       if (Conflicts(held.Footprint, id, false)) {
         subject = $"'{footprint.Components.Resolve(id).DisplayName}'";
@@ -311,6 +317,11 @@ internal sealed class AccessCoordinator {
 
   private static bool Conflicts(QueryDefinition held, ComponentTypeId id, bool write) {
     foreach (var entry in held.Access.Entries)
+      if (entry.Id == id) {
+        return write || entry.Mode == QueryAccessMode.Write;
+      }
+
+    foreach (var entry in held.Lookups.Entries)
       if (entry.Id == id) {
         return write || entry.Mode == QueryAccessMode.Write;
       }

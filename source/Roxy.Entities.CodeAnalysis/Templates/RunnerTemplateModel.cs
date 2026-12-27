@@ -87,6 +87,19 @@ internal static class RunnerTemplateModel {
            ") : default";
   }
 
+  // The chunk hands the lookup out, once: it cannot be a field of what the threads of a parallel run share.
+  private static string AddLookup(ParameterModel parameter, ScriptArray lookups, ScriptArray builderCalls) {
+    var accessor = parameter.Kind == ParameterKind.WriteLookup ? "WriteLookup" : "ReadLookup";
+    var index = lookups.Count.ToString(CultureInfo.InvariantCulture);
+    var lookup = TemplateRenderer.CreateObject();
+    lookup.SetValue("index", index, true);
+    lookup.SetValue("type", parameter.TypeName, true);
+    lookup.SetValue("accessor", accessor, true);
+    lookups.Add(lookup);
+    builderCalls.Add(accessor + "<" + parameter.TypeName + ">");
+    return "__lookup" + index;
+  }
+
   private static string AddInput(ParameterModel parameter, ScriptArray inputs) {
     var index = inputs.Count.ToString(CultureInfo.InvariantCulture);
     var input = TemplateRenderer.CreateObject();
@@ -118,6 +131,7 @@ internal static class RunnerTemplateModel {
     private readonly List<string> _arguments = [];
     private readonly ScriptArray _columns = [];
     private readonly ScriptArray _inputs = [];
+    private readonly ScriptArray _lookups = [];
     private readonly ScriptArray _resources = [];
     private string _commandsName = string.Empty;
     private bool _wantsEntity;
@@ -137,6 +151,12 @@ internal static class RunnerTemplateModel {
           _writes |= writesColumn;
           Declare(writesColumn ? "Write" : "Read", parameter.TypeName);
           _arguments.Add(AddColumn(parameter, _columns, BuilderCalls));
+          break;
+        case ParameterKind.ReadLookup or ParameterKind.WriteLookup:
+          var writesLookup = parameter.Kind == ParameterKind.WriteLookup;
+          _writes |= writesLookup;
+          Declare(writesLookup ? "Write" : "Read", parameter.TypeName);
+          _arguments.Add(AddLookup(parameter, _lookups, BuilderCalls));
           break;
         case ParameterKind.Input:
           _arguments.Add(AddInput(parameter, _inputs));
@@ -177,6 +197,7 @@ internal static class RunnerTemplateModel {
 
       model.SetValue("access_calls", _accessCalls, true);
       model.SetValue("columns", _columns, true);
+      model.SetValue("lookups", _lookups, true);
       model.SetValue("inputs", _inputs, true);
       model.SetValue("resources", _resources, true);
       model.SetValue("builder_calls", BuilderCalls, true);

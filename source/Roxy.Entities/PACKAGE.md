@@ -41,8 +41,9 @@ the .NET SDK 10.0.405 or a later patch to build.
 - **Storage.** `Entity` handles bound to a `World`, with unmanaged `IComponent` structs and zero-size `[Tag]`
   markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype.
 - **Queries.** Prepared once and traversed over `Span<T>` / `ReadOnlySpan<T>` with explicit read and write
-  permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`), changed-chunk
-  filters (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`).
+  permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`),
+  lookups of components of other entities (`ReadLookup<T>` / `WriteLookup<T>`), changed-chunk filters
+  (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`).
 - **Command buffers.** Deferred structural changes (`Create`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
   recorded as data during traversal and played back deterministically in order.
 - **Resources.** One value per type owned by a `World` outside its entities, injectable into systems via

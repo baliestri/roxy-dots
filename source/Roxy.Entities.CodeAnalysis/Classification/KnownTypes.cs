@@ -30,6 +30,8 @@ internal static class KnownTypes {
   internal const string SYSTEM_INTERFACE = "Roxy.Entities.ISystem";
   internal const string OPTIONAL_READ = "Roxy.Entities.OptionalRead`1";
   internal const string OPTIONAL_WRITE = "Roxy.Entities.OptionalWrite`1";
+  internal const string READ_LOOKUP = "Roxy.Entities.ReadLookup`1";
+  internal const string WRITE_LOOKUP = "Roxy.Entities.WriteLookup`1";
   internal const string ENTITY = "Roxy.Entities.Entity";
   internal const string WORLD = "Roxy.Entities.World";
   internal const string COMMAND_BUFFER = "Roxy.Entities.CommandBuffer";

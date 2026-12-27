@@ -53,6 +53,20 @@ public sealed class LanguageVersionTests {
           CommandBuffer commands) { }
       }
 
+      [System]
+      [Parallel]
+      public readonly partial struct Follow : ISystem
+      {
+        public void Execute(ref Velocity velocity, in Squad squad, ReadLookup<Position> positions,
+          ReadLookup<Player> players) { }
+      }
+
+      [System]
+      public readonly partial struct Push : ISystem
+      {
+        public void Execute(in Squad squad, WriteLookup<Position> positions) { }
+      }
+
       [Component] public record struct Mass(float Value) : IComponent;
 
       public partial record struct Physics
@@ -72,7 +86,7 @@ public sealed class LanguageVersionTests {
 
     var (output, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(parseOptions, SOURCE), parseOptions);
 
-    Assert.Equal(5, result.GeneratedTrees.Length);
+    Assert.Equal(7, result.GeneratedTrees.Length);
     Assert.Empty(result.Diagnostics);
     Assert.Empty(GeneratorHarness.Errors(output));
   }
