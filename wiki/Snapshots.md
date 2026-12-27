@@ -140,20 +140,115 @@ public struct Score
 ## Older snapshots
 
 When a component or a resource is renamed, changes its fields, or is removed, snapshots written before stop matching
-it. `RuntimeBuilder` takes a declaration for each case:
+it. Declare what happened, and they are restored again. Nothing changes in the snapshot or in how it is written.
 
-| What changed | Declaration |
-| --- | --- |
-| The name | `RenameComponent<T>(formerName)`, also for a tag |
-| The fields | `MigrateComponent<TOld, TCurrent>(formerName, layoutHash)` |
-| It no longer exists | `DropComponent(formerName)`, also for a tag |
+| What changed | With a module | With `RuntimeBuilder` |
+| --- | --- | --- |
+| The name | `[FormerName("...")]` on the type | `RenameComponent<T>(formerName)` |
+| The fields | `[FormerName("...")]` on a copy of the old struct that implements `IMigratesTo<T>` | `MigrateComponent<TOld, T>(formerName, layoutHash)` |
+| It no longer exists | `[DropsComponent("...")]` on the module | `DropComponent(formerName)` |
 
-`RenameResource`, `MigrateResource`, and `DropResource` do the same for resources. They all may come before or after
-the registrations, and nothing changes in the snapshot or in how it is written.
+A rename and a drop also apply to tags. For resources there are `[DropsResource]`, `RenameResource`, `MigrateResource`,
+and `DropResource`, and `[FormerName]` is the same.
 
-For a change of fields, keep a copy of the old struct, with the same fields in the same order, and implement
-`IMigratesTo<TCurrent>` on it. Its own name does not matter. This complete `Program.cs` writes a snapshot with the
-types of version 1 of a game and restores it with those of version 2:
+### With a module
+
+Suppose version 1 of a game was released with these types:
+
+```csharp
+namespace Game;
+
+[Module]
+[RegistersResource<Score>("score")]
+[RegistersResource<Weather>("weather")]
+public partial struct GameModule;
+
+[Component] public struct Health : IComponent { public int Value; public Entity LastHitBy; }
+[Component] public struct Velocity : IComponent { public float Value; }
+[Component] public struct Mana : IComponent { public int Value; }
+[Tag] public struct Hero : IComponent;
+public struct Score { public int Points; }
+public struct Weather { public float Rain; }
+```
+
+In version 2, `Health` and `Score` have other fields, `Velocity` is now `Speed`, `Hero` moved to another namespace, and
+`Mana` and `Weather` are gone:
+
+```csharp
+using Roxy.Entities;
+using Roxy.Entities.Serialization;
+
+namespace Game
+{
+  [Module]
+  [RegistersResource<Score>("score")]
+  [DropsComponent("Game.Mana")]
+  [DropsResource("weather")]
+  public partial struct GameModule;
+
+  [Component]
+  public struct Health : IComponent
+  {
+    public int Current;
+    public int Max;
+    public Entity LastHitBy;
+  }
+
+  [FormerName("Game.Health")] // the name did not change, but the fields did
+  public struct HealthV1 : IMigratesTo<Health>
+  {
+    public int Value;
+    public Entity LastHitBy;
+
+    public readonly Health Migrate() => new() { Current = Value, Max = 100, LastHitBy = LastHitBy };
+  }
+
+  [Component]
+  [FormerName("Game.Velocity")]
+  public struct Speed : IComponent
+  {
+    public float Value;
+  }
+
+  public struct Score
+  {
+    public long Points;
+  }
+
+  [FormerName("score")]
+  public struct ScoreV1 : IMigratesTo<Score>
+  {
+    public int Points;
+
+    public readonly Score Migrate() => new() { Points = Points };
+  }
+}
+
+namespace Game.Units
+{
+  [Tag]
+  [FormerName("Game.Hero")]
+  public struct Hero : IComponent;
+}
+```
+
+`WorldSnapshot.Read` needs nothing else. Keep the declarations for as long as saves of version 1 have to load.
+
+- **The former name** is the one in the snapshot: for a component or tag of a module, the full name its type had, and
+  for a resource, the name it was registered with. The error of a restore without the declaration shows it.
+- **The old struct** has the same fields as before, with the same names, types, and order, and the same layout
+  attributes. Its own name does not matter, and it is not a component. The module computes the hash from its fields, so
+  one that was not copied exactly does not match, and the restore fails.
+- A type that had several names takes one `[FormerName]` for each. On a generic component, the name includes the type
+  arguments, such as `Game.Box<int>`.
+- A struct that the module cannot use is reported as [ROXY0009](diagnostics/ROXY0009.md), and an old struct without a
+  former name as [ROXY0010](diagnostics/ROXY0010.md).
+
+### With RuntimeBuilder
+
+Types registered by hand use the methods of `RuntimeBuilder`, before or after the registrations. They also work next to
+a module, for instance for a private struct. A migration takes the hash that the old type was registered with. This
+complete `Program.cs` writes a snapshot with the types of version 1 of a game and restores it with those of version 2:
 
 ```csharp
 using System;
@@ -226,8 +321,10 @@ public struct Mana : IComponent
 }
 ```
 
-- **The hash** is the one the old type was registered with. For a component registered by a module, the error of a
-  restore without the migration shows it. Zero means it is unknown, and then only the size is compared.
+### Rules
+
+- **The hash** given to a migration can be zero when it is unknown, and then only the size is compared. For a component
+  that a module registered, the error of a restore without the migration shows the hash.
 - **Several old versions** each convert straight to the current type. An old `Migrate` can build the next version and
   return its `Migrate()`.
 - **Entities** can be copied from the old value as they are. They still name the source World inside `Migrate`, and are
@@ -248,8 +345,8 @@ only compares the size.
 
 1. An equal layout hash decides, in that order.
 2. Without one, the only candidate left is taken: the size may be enough when a side has no hash.
-3. If several are left, the restore fails and names them. Passing `withoutHash: true` to a migration makes it take the
-   snapshots that have no hash. `Build` refuses it when the current type is registered under the same name, with the
+3. If several are left, the restore fails and names them. `withoutHash: true`, or `WithoutHash = true` on
+   `[FormerName]`, makes a migration take the snapshots that have no hash. `Build` refuses it when the current type is registered under the same name, with the
    same size, and without a hash, because the runtime would then convert its own snapshots.
 4. With no candidate, a dropped name is skipped, and anything else fails.
 
@@ -267,7 +364,7 @@ builder
   .RenameComponent<HealthV1>("Health"); // Health itself may be registered under that name with another layout
 ```
 
-Then read `HealthV1`, add the new components, and remove it, for instance through a
+With a module, `[Component]` and `[FormerName("Game.Health")]` on `HealthV1` do the same. Then read `HealthV1`, add the new components, and remove it, for instance through a
 [command buffer](Command-Buffers.md). The same works for a tag that gained data, which has no value to convert.
 
 ## Entities inside components
