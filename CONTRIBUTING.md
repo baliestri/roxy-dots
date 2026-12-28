@@ -7,11 +7,11 @@ behaves, see the [wiki](wiki/Home.md).
 
 There are three ways to get the tools:
 
-| Way                                          | Provides                                                                                                                                                     | You install                                   |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
-| [devenv](https://devenv.sh), on Linux or WSL | The .NET SDK, the .NET 8 runtime, Node.js, the NativeAOT toolchain of Linux, what the Stride smoke needs, `shellcheck`, `shfmt`, `ruff`, and the tasks below | Nix and devenv                                |
-| [mise](https://mise.jdx.dev)                 | The .NET SDK and .NET 8                                                                                                                                      | mise, and the other tools for what you change |
-| By hand                                      |                                                                                                                                                              | Everything                                    |
+| Way                                          | Provides                                                                                                                                                           | You install                                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| [devenv](https://devenv.sh), on Linux or WSL | The .NET SDK, the .NET 8 runtime, Node.js, pnpm, the NativeAOT toolchain of Linux, what the Stride smoke needs, `shellcheck`, `shfmt`, `ruff`, and the tasks below | Nix and devenv                                |
+| [mise](https://mise.jdx.dev)                 | The .NET SDK and .NET 8                                                                                                                                            | mise, and the other tools for what you change |
+| By hand                                      |                                                                                                                                                                    | Everything                                    |
 
 `global.json` pins the SDK to **10.0.405** or a later patch, and `dotnet-tools.json` pins the JetBrains ReSharper
 command line tools (`dotnet tool restore`). The native toolchains of NativeAOT are in
@@ -41,6 +41,7 @@ tests/
 benchmarks/
   Roxy.Entities.Benchmarks      self-contained benchmark executable
 docs/brand/                     logo, icon, social preview, and the script of the head in them
+site/                           the documentation site, made with Astro from wiki/ and CHANGELOG.md
 wiki/                           reference documentation
 ```
 
@@ -103,6 +104,7 @@ Depending on what you touched, also run:
 | A hot path, or the benchmarks                   | `roxy:benchmark` (or `roxy:benchmark-full` for the full mode)                                |
 | `Roxy.Entities.Godot`, or its smoke             | `godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once)                                  |
 | `Roxy.Entities.Stride`, its tests, or its smoke | `stride:validate`, then `stride:smoke` (Linux x64)                                           |
+| `site/`, `wiki/`, or the changelog template     | `site:validate`                                                                              |
 | Project files or packaging                      | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride`                                    |
 
 `aot:publish` changes lock files for the target runtime; run `roxy:restore` afterwards to restore them.
@@ -115,6 +117,28 @@ for `net8.0` and `net10.0`:
 dotnet publish tests/Roxy.Entities.AotSmoke/Roxy.Entities.AotSmoke.csproj -c Release -f net10.0 -r win-x64 -o artifacts/aot/net10.0/win-x64
 ./artifacts/aot/net10.0/win-x64/Roxy.Entities.AotSmoke.exe
 ```
+
+## Documentation site
+
+[roxy.baliestri.dev](https://roxy.baliestri.dev) shows the `wiki/` of every release tag, so a change to the wiki appears
+there with the next release. Pull requests build the site with the wiki of the branch, as a version named `next` that is
+never published.
+
+| Task            | Does                                                                                          |
+| --------------- | --------------------------------------------------------------------------------------------- |
+| `site:dev`      | Serves the site with the wiki on disk, without the search. Restart it after changing the wiki |
+| `site:preview`  | Builds the site with the wiki on disk and serves it as it is published                        |
+| `site:validate` | Checks, tests, and builds the site, with the wiki on disk and with releases only              |
+
+Without devenv, use Node.js 24.2 or later and pnpm 12 in `site/`: `pnpm install`, then the scripts of
+[`package.json`](site/package.json).
+
+- **A new wiki page needs a place in the navigation**, in [`navigation.ts`](site/src/lib/navigation.ts), with a short
+  description. The build fails without it. Pages of diagnostics are listed on their own.
+- **A page starts with its title**, and links to other pages by their file, such as `Queries.md#traversal`. A link to a
+  file or a heading that does not exist fails the build.
+- **The changelog is read strictly.** A change to `cliff.toml` that writes a new kind of line or group needs a change in
+  [`changelog.ts`](site/src/lib/changelog.ts).
 
 ## Conventions
 
