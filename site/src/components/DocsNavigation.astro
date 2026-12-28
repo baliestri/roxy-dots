@@ -1,0 +1,54 @@
+---
+import { type DocVersion, pagePath } from "../lib/docs.ts";
+
+interface Props {
+  version: DocVersion;
+  slug: string;
+}
+
+const { version, slug } = Astro.props;
+const link =
+  "block rounded-md px-2.5 py-1.5 text-muted hover:bg-surface hover:text-ink aria-[current]:bg-accent-soft aria-[current]:font-semibold aria-[current]:text-accent-strong";
+---
+
+<div class="space-y-5 text-sm">
+  {version.navigation.map((group) => (
+    <div>
+      <p class="text-subtle mb-1 px-2.5 text-xs font-semibold">{group.label}</p>
+      <ul>
+        {group.items.map((item) => (
+          <li>
+            <a
+              href={pagePath(item.slug, version.name)}
+              aria-current={item.slug === slug ? "page" : undefined}
+              class={link}
+            >
+              {item.title}
+            </a>
+            {item.children.length > 0 && slug.startsWith(item.slug) && (
+              <ul class="border-line my-1 ml-2.5 border-l pl-1.5">
+                {item.children.map((child) => {
+                  const [code, title] = child.title.split(": ");
+                  return (
+                    <li>
+                      <a
+                        href={pagePath(child.slug, version.name)}
+                        aria-current={child.slug === slug ? "page" : undefined}
+                        class:list={[link, "flex gap-2 py-1 text-xs"]}
+                      >
+                        <span class="font-mono">{code}</span>
+                        <span class="truncate" title={title}>
+                          {title}
+                        </span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</div>
