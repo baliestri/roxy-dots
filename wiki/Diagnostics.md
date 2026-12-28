@@ -11,20 +11,21 @@ always has a diagnostic explaining why.
 Every identifier links to a page with the rule, an example that triggers it, the corrected example, and the
 automatic fixes an IDE offers. The identifiers are stable: a rule keeps its number.
 
-## Components and tags
+## Components, tags, and buffers
 
-| ID                                  | Severity | Meaning                                                                               |
-| ----------------------------------- | -------- | ------------------------------------------------------------------------------------- |
-| [ROXY0001](diagnostics/ROXY0001.md) | Error    | `[Component]` or `[Tag]` on a type that does not implement `IComponent`               |
-| [ROXY0002](diagnostics/ROXY0002.md) | Error    | A struct implements `IComponent` without `[Component]` or `[Tag]`                     |
-| [ROXY0003](diagnostics/ROXY0003.md) | Error    | `[Component]` and `[Tag]` on the same type                                            |
-| [ROXY0004](diagnostics/ROXY0004.md) | Error    | A component is not unmanaged                                                          |
-| [ROXY0005](diagnostics/ROXY0005.md) | Error    | A tag declares instance fields, including auto-property backing fields                |
-| [ROXY0006](diagnostics/ROXY0006.md) | Error    | A component, tag, or listed resource is not accessible to the assembly's module       |
-| [ROXY0007](diagnostics/ROXY0007.md) | Error    | A component is too large to fit in a chunk                                            |
-| [ROXY0008](diagnostics/ROXY0008.md) | Warning  | A component or resource holds an `Entity` that snapshots do not map                   |
-| [ROXY0009](diagnostics/ROXY0009.md) | Error    | A `[FormerName]` is on a struct that the module cannot use for older snapshots        |
-| [ROXY0010](diagnostics/ROXY0010.md) | Warning  | A struct implements `IMigratesTo<T>` without `[FormerName]`, so the module ignores it |
+| ID                                  | Severity | Meaning                                                                                             |
+| ----------------------------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| [ROXY0001](diagnostics/ROXY0001.md) | Error    | A type does not implement the interface of its marker: `IComponent` or `IBufferElement`             |
+| [ROXY0002](diagnostics/ROXY0002.md) | Error    | A struct implements `IComponent` or `IBufferElement` without a marker                               |
+| [ROXY0003](diagnostics/ROXY0003.md) | Error    | More than one of `[Component]`, `[Tag]`, and `[BufferElement]` on the same type                     |
+| [ROXY0004](diagnostics/ROXY0004.md) | Error    | A component or buffer element is not unmanaged                                                      |
+| [ROXY0005](diagnostics/ROXY0005.md) | Error    | A tag declares instance fields, including auto-property backing fields                              |
+| [ROXY0006](diagnostics/ROXY0006.md) | Error    | A component, tag, or listed resource is not accessible to the assembly's module                     |
+| [ROXY0007](diagnostics/ROXY0007.md) | Error    | A component, or a buffer with its inline elements, is too large to fit in a chunk                   |
+| [ROXY0008](diagnostics/ROXY0008.md) | Warning  | A component or resource holds an `Entity` that snapshots do not map                                 |
+| [ROXY0009](diagnostics/ROXY0009.md) | Error    | A `[FormerName]` is on a struct that the module cannot use for older snapshots                      |
+| [ROXY0010](diagnostics/ROXY0010.md) | Warning  | A struct implements `IMigratesTo<T>` without `[FormerName]`, so the module ignores it               |
+| [ROXY0011](diagnostics/ROXY0011.md) | Error    | A buffer element has the marker of a component, can be disabled, or has a negative `InlineCapacity` |
 
 ## Systems
 

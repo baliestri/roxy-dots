@@ -12,6 +12,7 @@ namespace Roxy.Entities.CodeAnalysis.Classification;
 internal static class KnownTypes {
   internal const string COMPONENT_ATTRIBUTE = "Roxy.Entities.ComponentAttribute";
   internal const string TAG_ATTRIBUTE = "Roxy.Entities.TagAttribute";
+  internal const string BUFFER_ELEMENT_ATTRIBUTE = "Roxy.Entities.BufferElementAttribute";
   internal const string MODULE_ATTRIBUTE = "Roxy.Entities.ModuleAttribute";
   internal const string REGISTERS_ATTRIBUTE = "Roxy.Entities.RegistersAttribute`1";
   internal const string REGISTERS_RESOURCE_ATTRIBUTE = "Roxy.Entities.RegistersResourceAttribute`1";
@@ -29,6 +30,7 @@ internal static class KnownTypes {
   internal const string RUN_AFTER_ATTRIBUTE = "Roxy.Entities.RunAfterAttribute`1";
   internal const string PARALLEL_ATTRIBUTE = "Roxy.Entities.ParallelAttribute";
   internal const string COMPONENT_INTERFACE = "Roxy.Entities.IComponent";
+  internal const string BUFFER_ELEMENT_INTERFACE = "Roxy.Entities.IBufferElement";
   internal const string ENABLEABLE_INTERFACE = "Roxy.Entities.IEnableableComponent";
   internal const string MIGRATES_TO_INTERFACE = "Roxy.Entities.Serialization.IMigratesTo`1";
   internal const string RUNTIME_BUILDER = "Roxy.Entities.RuntimeBuilder";

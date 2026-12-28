@@ -15,7 +15,7 @@ partial {{ keyword }} {{ name }} : global::Roxy.Entities.IModule
   {
     global::System.ArgumentNullException.ThrowIfNull(builder);
 {{~ for item in registrations ~}}
-    builder.{{ item.method }}<{{ item.type }}>({{ item.display_name }}{{ if item.layout_hash != "" }}, {{ item.layout_hash }}{{ end }});
+    builder.{{ item.method }}<{{ item.type }}>({{ item.display_name }}{{ if item.layout_hash != "" }}, {{ item.layout_hash }}{{ end }}{{ if item.inline_capacity != "" }}, inlineCapacity: {{ item.inline_capacity }}{{ end }});
 {{~ if item.mapper != "" ~}}
     builder.MapEntityReferences<{{ item.type }}>({{ item.mapper }}.Map);
 {{~ end ~}}

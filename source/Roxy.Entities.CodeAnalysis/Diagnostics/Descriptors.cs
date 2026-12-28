@@ -27,24 +27,7 @@ internal static class Descriptors {
 
   private static ImmutableDictionary<string, DiagnosticDescriptor> Create() {
     var builder = ImmutableDictionary.CreateBuilder<string, DiagnosticDescriptor>(StringComparer.Ordinal);
-    Add(builder, DiagnosticIds.MISSING_COMPONENT_INTERFACE, "Component does not implement IComponent",
-      "'{0}' is marked as a component or tag but does not implement IComponent");
-    Add(builder, DiagnosticIds.MISSING_MARKER, "IComponent without a component or tag marker",
-      "'{0}' implements IComponent but is not marked with [Component] or [Tag]");
-    Add(builder, DiagnosticIds.CONTRADICTORY_MARKERS, "Component and tag markers on the same type",
-      "'{0}' is marked with both [Component] and [Tag]; use exactly one");
-    Add(builder, DiagnosticIds.MANAGED_COMPONENT, "Component is not unmanaged",
-      "Component '{0}' must be an unmanaged struct; it contains a managed reference");
-    Add(builder, DiagnosticIds.TAG_WITH_FIELDS, "Tag declares instance fields",
-      "Tag '{0}' must not declare instance fields, including auto-property backing fields");
-    Add(builder, DiagnosticIds.INACCESSIBLE_COMPONENT, "Component is not accessible to the module",
-      "'{0}' cannot be registered by the assembly module because generated code cannot name it; make it, the types that contain it, and its type arguments at least internal and not file-local",
-      compilationEnd: true);
-    Add(builder, DiagnosticIds.OVERSIZED_COMPONENT, "Component does not fit in a chunk",
-      "Component '{0}' is larger than 16,368 bytes, so not even one entity with it fits in a chunk");
-    Add(builder, DiagnosticIds.UNMAPPED_REFERENCE, "Entity reference is not mapped by snapshots",
-      "'{0}' holds an Entity that generated code cannot reach, so it still names the source World after a snapshot is restored; map it with RuntimeBuilder.MapEntityReferences",
-      DiagnosticSeverity.Warning, true);
+    AddComponentRules(builder);
     Add(builder, DiagnosticIds.INVALID_SYSTEM_SHAPE, "System has an unsupported shape",
       "System '{0}' must be a non-generic readonly partial struct that implements ISystem, and every containing type must be partial and non-generic; neither the system nor a containing type can be file-local");
     Add(builder, DiagnosticIds.EXECUTE_COUNT, "System must declare exactly one Execute method",
@@ -84,6 +67,29 @@ internal static class Descriptors {
     AddParallelRules(builder);
     AddModuleRules(builder);
     return builder.ToImmutable();
+  }
+
+  private static void AddComponentRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    Add(builder, DiagnosticIds.MISSING_COMPONENT_INTERFACE, "Component does not implement its interface",
+      "'{0}' does not implement the interface of its marker: IComponent for [Component] and [Tag], or IBufferElement for [BufferElement]");
+    Add(builder, DiagnosticIds.MISSING_MARKER, "Component without a marker",
+      "'{0}' is not marked: a type that implements IComponent needs [Component] or [Tag], and one that implements IBufferElement needs [BufferElement]");
+    Add(builder, DiagnosticIds.CONTRADICTORY_MARKERS, "Component with more than one marker",
+      "'{0}' is marked with more than one of [Component], [Tag], and [BufferElement]; use exactly one");
+    Add(builder, DiagnosticIds.MANAGED_COMPONENT, "Component is not unmanaged",
+      "Component '{0}' must be an unmanaged struct; it contains a managed reference");
+    Add(builder, DiagnosticIds.TAG_WITH_FIELDS, "Tag declares instance fields",
+      "Tag '{0}' must not declare instance fields, including auto-property backing fields");
+    Add(builder, DiagnosticIds.INACCESSIBLE_COMPONENT, "Component is not accessible to the module",
+      "'{0}' cannot be registered by the assembly module because generated code cannot name it; make it, the types that contain it, and its type arguments at least internal and not file-local",
+      compilationEnd: true);
+    Add(builder, DiagnosticIds.OVERSIZED_COMPONENT, "Component does not fit in a chunk",
+      "Component '{0}' is larger than 16,368 bytes, or is a buffer whose header and inline elements are larger than 16,320 bytes, so not even one entity with it fits in a chunk");
+    Add(builder, DiagnosticIds.UNMAPPED_REFERENCE, "Entity reference is not mapped by snapshots",
+      "'{0}' holds an Entity that generated code cannot reach, so it still names the source World after a snapshot is restored; map it with RuntimeBuilder.MapEntityReferences",
+      DiagnosticSeverity.Warning, true);
+    Add(builder, DiagnosticIds.INVALID_BUFFER_ELEMENT, "Buffer element is not valid",
+      "Buffer element '{0}' must be marked with [BufferElement], must not implement IEnableableComponent, and must not have a negative InlineCapacity");
   }
 
   // What a type or a module says about the snapshots of older versions.

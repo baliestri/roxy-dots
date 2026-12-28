@@ -15,6 +15,7 @@ internal static class DiagnosticIds {
   internal const string UNMAPPED_REFERENCE = "ROXY0008";
   internal const string UNUSABLE_FORMER_NAME = "ROXY0009";
   internal const string MISSING_FORMER_NAME = "ROXY0010";
+  internal const string INVALID_BUFFER_ELEMENT = "ROXY0011";
   internal const string INVALID_SYSTEM_SHAPE = "ROXY0101";
   internal const string EXECUTE_COUNT = "ROXY0102";
   internal const string INVALID_EXECUTE_SHAPE = "ROXY0103";
