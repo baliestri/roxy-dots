@@ -175,6 +175,62 @@ public sealed class DiagnosticTests {
     Assert.Empty(await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken));
   }
 
+  // A file-local type counts as internal, but the generated module is in another file.
+  [Theory]
+  [InlineData("[Module] public partial struct M; [Component] file struct Hidden : IComponent { public int X; }",
+    "Hidden", "Hidden")]
+  [InlineData("[Module] public partial struct M; [Tag] file struct Hidden : IComponent;", "Hidden", "Hidden")]
+  [InlineData(
+    "[Module] public partial struct M; file static class Outer { [Component] internal struct Hidden : IComponent { public int X; } }",
+    "Hidden", "Hidden")]
+  [InlineData(
+    "[Module] [Registers<Hidden>] public partial struct M; [Component] file struct Hidden : IComponent { public int X; }",
+    "Hidden", "Hidden")]
+  [InlineData("[Module] [Registers<Value<Hidden>>] public partial struct M; file struct Hidden { public int X; }",
+    "Registers<Value<Hidden>>", "Value<Hidden>")]
+  [InlineData(
+    "[Module] [Registers<Value<Value<Hidden>>>] public partial struct M; file struct Hidden { public int X; }",
+    "Registers<Value<Value<Hidden>>>", "Value<Value<Hidden>>")]
+  [InlineData("[Module] [Registers<Label<Hidden[]>>] public partial struct M; file struct Hidden { public int X; }",
+    "Registers<Label<Hidden[]>>", "Label<Hidden[]>")]
+  [InlineData(
+    "[Module] [RegistersResource<Hidden>(\"hidden\")] public partial struct M; file struct Hidden { public int X; }",
+    "RegistersResource<Hidden>(\"hidden\")", "Hidden")]
+  [InlineData(
+    "[Module] [RegistersResource<Value<Hidden>>(\"hidden\")] public partial struct M; file struct Hidden { public int X; }",
+    "RegistersResource<Value<Hidden>>(\"hidden\")", "Value<Hidden>")]
+  [InlineData(
+    "[Module] [Registers<Value<M.Hidden>>] public partial struct M { private struct Hidden { public int X; } }",
+    "Registers<Value<M.Hidden>>", "Value<Hidden>")]
+  public async Task Type_that_the_module_cannot_name_is_reported_once_and_left_out(string source, string locationText,
+    string name) {
+    var token = TestContext.Current.CancellationToken;
+    var compilation = GeneratorHarness.Compile(PREAMBLE + """
+    [Component] public struct Value<T> : IComponent where T : unmanaged { public T Data; }
+    [Tag] public struct Label<T> : IComponent;
+
+    """ + source);
+    Assert.Empty(GeneratorHarness.Errors(compilation));
+    var (output, result) = GeneratorHarness.RunGenerator(compilation);
+    Assert.Empty(GeneratorHarness.Errors(output));
+    var text = Assert.Single(result.GeneratedTrees).ToString();
+    Assert.Contains("global::Position", text, StringComparison.Ordinal);
+    Assert.DoesNotContain("Hidden", text, StringComparison.Ordinal);
+    var diagnostic = Assert.Single(await GeneratorHarness.AnalyzeAsync(compilation, token));
+    Assert.Equal("ROXY0006", diagnostic.Id);
+    Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+    Assert.Equal(locationText,
+      (await diagnostic.Location.SourceTree!.GetTextAsync(token)).ToString(diagnostic.Location.SourceSpan));
+    Assert.Contains("'" + name + "'", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public async Task File_local_component_is_only_an_error_when_a_module_must_register_it() {
+    var compilation = GeneratorHarness.Compile(PREAMBLE +
+                                               "[Component] file struct Hidden : IComponent { public int X; }");
+    Assert.Empty(await GeneratorHarness.AnalyzeAsync(compilation, TestContext.Current.CancellationToken));
+  }
+
   [Fact]
   public async Task Every_extra_module_is_reported() {
     var compilation = GeneratorHarness.Compile(PREAMBLE +

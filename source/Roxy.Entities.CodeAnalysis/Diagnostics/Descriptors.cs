@@ -38,7 +38,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.TAG_WITH_FIELDS, "Tag declares instance fields",
       "Tag '{0}' must not declare instance fields, including auto-property backing fields");
     Add(builder, DiagnosticIds.INACCESSIBLE_COMPONENT, "Component is not accessible to the module",
-      "'{0}' cannot be registered by the assembly module because it is not accessible; make it at least internal",
+      "'{0}' cannot be registered by the assembly module because generated code cannot name it; make it, the types that contain it, and its type arguments at least internal and not file-local",
       compilationEnd: true);
     Add(builder, DiagnosticIds.OVERSIZED_COMPONENT, "Component does not fit in a chunk",
       "Component '{0}' is larger than 16,368 bytes, so not even one entity with it fits in a chunk");
