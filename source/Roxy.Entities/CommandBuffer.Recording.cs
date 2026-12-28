@@ -54,7 +54,10 @@ public sealed partial class CommandBuffer {
   public void SetEnabled<T>(DeferredEntity entity, bool enabled) where T : unmanaged, IEnableableComponent
     => RecordWithoutValue<T>(enabled ? CommandKind.Enable : CommandKind.Disable, Target(entity));
 
-  /// <summary>Records the destruction of an entity together with its components.</summary>
+  /// <summary>
+  ///   Records the destruction of an entity together with its components. The ones that implement
+  ///   <see cref="ICleanupComponent" /> stay until they are removed.
+  /// </summary>
   public void Destroy(Entity entity)
     => Append(Record(CommandKind.Destroy, Target(entity), default, 0), []);
 
@@ -102,6 +105,7 @@ public sealed partial class CommandBuffer {
 
   private void RecordWithoutValue<T>(CommandKind kind, (Entity Entity, int Deferred) target)
     where T : unmanaged, IComponent {
+    RegisteredComponent.ThrowIfReserved<T>();
     var component = Owner.ResolveRecordedComponent<T>();
     Append(Record(kind, target, component.Id, 0), []);
   }

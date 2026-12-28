@@ -138,7 +138,7 @@ public sealed class ArchetypeTests {
   [Theory]
   [InlineData(0)]
   [InlineData(-1)]
-  [InlineData(7)]
+  [InlineData(8)]
   [InlineData(int.MaxValue)]
   public void Invalid_local_ids_do_not_publish_an_archetype(int invalidId) {
     var registry = new ArchetypeRegistry(CreateRuntime().Components);

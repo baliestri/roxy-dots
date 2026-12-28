@@ -10,6 +10,9 @@ namespace Roxy.Entities;
 
 /// <summary>Registers concrete component types explicitly before closing a runtime.</summary>
 public sealed partial class RuntimeBuilder {
+  /// <summary>The name of <see cref="AwaitingCleanup" /> in snapshots. It never changes.</summary>
+  private const string AWAITING_CLEANUP = "Roxy.Entities.AwaitingCleanup";
+
   private readonly Dictionary<object, RegisteredComponent> _byType = new(ReferenceEqualityComparer.Instance);
   private readonly Dictionary<Type, EntityReferenceMapping> _references = [];
   private readonly Dictionary<string, object> _resourceNames = new(StringComparer.Ordinal);
@@ -119,9 +122,13 @@ public sealed partial class RuntimeBuilder {
   public Runtime Build() {
     ThrowIfBuilt();
     // Mappers may be added before or after their type, so they are matched only now.
-    var components = new Dictionary<object, RegisteredComponent>(_byType.Count, ReferenceEqualityComparer.Instance);
+    var components =
+      new Dictionary<object, RegisteredComponent>(_byType.Count + 1, ReferenceEqualityComparer.Instance);
     foreach (var (key, component) in _byType)
       components.Add(key, component with { References = _references.GetValueOrDefault(component.Type) });
+    // Last, so that the identifiers of the application do not depend on it.
+    components.Add(ComponentKey<AwaitingCleanup>.Value, new RegisteredComponent(typeof(AwaitingCleanup),
+      new ComponentTypeId(checked(_byType.Count + 1)), 0, true, AWAITING_CLEANUP));
     var resources = _resourcesByType.Values.Select(resource
       => resource with { References = _references.GetValueOrDefault(resource.Type) });
     var runtime = new Runtime(new ComponentRegistry(components, _formerComponents), _workers,
@@ -131,12 +138,18 @@ public sealed partial class RuntimeBuilder {
   }
 
   [SuppressMessage("ReSharper", "SuspiciousTypeConversion.Global",
-    Justification = "Types that can be disabled are declared by applications, not by this library.")]
+    Justification = "Types with these interfaces are declared by applications, not by this library.")]
   private RuntimeBuilder Register<T>(string displayName, bool isTag, ulong layoutHash) where T : unmanaged, IComponent {
     ThrowIfBuilt();
     ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+    ThrowIfReserved<T>(displayName);
     if (default(T) is IBufferElement) {
       throw new InvalidOperationException("A buffer element is registered with RegisterBuffer.");
+    }
+
+    // A query skips a disabled component, so nothing would find what it holds.
+    if (default(T) is ICleanupComponent and IEnableableComponent) {
+      throw new InvalidOperationException("A cleanup component cannot be disabled.");
     }
 
     var key = ComponentKey<T>.Value;
@@ -154,9 +167,10 @@ public sealed partial class RuntimeBuilder {
     }
 
     var id = new ComponentTypeId(checked(_byType.Count + 1));
-    // The interface is all that makes a type enableable; whoever registers it does nothing different.
+    // The interfaces are all that make a type enableable or a cleanup component; whoever registers it does nothing different.
     _byType.Add(key, new RegisteredComponent(typeof(T), id, size, isTag, displayName) {
       IsEnableable = default(T) is IEnableableComponent,
+      IsCleanup = default(T) is ICleanupComponent,
       LayoutHash = layoutHash
     });
     return this;
@@ -166,6 +180,13 @@ public sealed partial class RuntimeBuilder {
   private static bool TryMergeLayoutHash(ulong existing, ulong added, out ulong merged) {
     merged = existing == 0 ? added : existing;
     return existing == 0 || added == 0 || existing == added;
+  }
+
+  private static void ThrowIfReserved<T>(string displayName) where T : unmanaged {
+    if (RegisteredComponent.IsReserved<T>() ||
+        string.Equals(displayName, AWAITING_CLEANUP, StringComparison.Ordinal)) {
+      throw new InvalidOperationException("AwaitingCleanup and its name belong to the runtime, which registers it.");
+    }
   }
 
   private void ThrowIfBuilt() {

@@ -22,8 +22,10 @@ public sealed class BlueprintBuilder {
   ///   Adds <typeparamref name="T" /> with its data set to zero bytes, or adds a tag. One that can be disabled starts
   ///   enabled. Fails when the blueprint already has it.
   /// </summary>
-  public BlueprintBuilder Add<T>() where T : unmanaged, IComponent
-    => AddCore(_owner.ResolveQueryComponent<T>(), null, true);
+  public BlueprintBuilder Add<T>() where T : unmanaged, IComponent {
+    RegisteredComponent.ThrowIfReserved<T>();
+    return AddCore(_owner.ResolveQueryComponent<T>(), null, true);
+  }
 
   /// <summary>
   ///   Adds <typeparamref name="T" /> with a value that entities start with unless they are given another one. One that

@@ -11,8 +11,10 @@ public sealed partial class World {
     EnsureAlive();
     // Every value comes from a maintained counter; nothing is enumerated or formatted here.
     var buffers = _chunks.Buffers.Usage;
-    return new WorldStatistics(_entities.AliveCount, _entities.AllocatedSlotCount, _entities.PageCount,
+    return new WorldStatistics(_entities.AliveCount - _awaitingCleanupCount, _entities.AllocatedSlotCount,
+      _entities.PageCount,
       _archetypes.Count, _chunks.Count, _chunks.ActivePayloadBytes, 0, _chunks.PeakPayloadBytes, _chunks.GrowthEvents) {
+      AwaitingCleanupCount = _awaitingCleanupCount,
       QueryPlanCount = _queries.Count,
       QueryBindingCount = _queries.BindingCount,
       QueryGrowthEvents = _queries.GrowthEvents,
@@ -51,6 +53,7 @@ public sealed partial class World {
       rows += chunk.Count;
     }
 
+    ValidateCleanup(active);
     ValidateBuffers(active);
     ValidateArchetypeChunks();
     _queries.ValidateBindings(_archetypes.Archetypes);
@@ -59,6 +62,29 @@ public sealed partial class World {
         active.Count != _chunks.Count ||
         _chunks.ActivePayloadBytes != (long)active.Count * ChunkLayout.PAYLOAD_BYTES) {
       throw new InvalidOperationException("Storage counts or payload ownership are inconsistent.");
+    }
+  }
+
+  // An entity that awaits cleanup has something to clean up, and nothing else.
+  private void ValidateCleanup(IReadOnlyList<ChunkDescriptor> chunks) {
+    long awaiting = 0;
+    foreach (var chunk in chunks) {
+      if (!chunk.Archetype.IsAwaitingCleanup) {
+        continue;
+      }
+
+      awaiting += chunk.Count;
+      var ids = chunk.Archetype.Signature.Ids;
+      var others = 0;
+      foreach (var id in ids) others += _components.Resolve(id).IsCleanup ? 0 : 1;
+      if (ids.Length < 2 ||
+          others != 1) {
+        throw new InvalidOperationException("A destroyed entity has other components than the ones to clean up.");
+      }
+    }
+
+    if (awaiting != _awaitingCleanupCount) {
+      throw new InvalidOperationException("The count of entities that await cleanup is wrong.");
     }
   }
 

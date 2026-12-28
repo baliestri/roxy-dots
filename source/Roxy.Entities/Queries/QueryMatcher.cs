@@ -8,6 +8,14 @@ namespace Roxy.Entities.Queries;
 
 internal static class QueryMatcher {
   /// <summary>
+  ///   Whether a query selects from an archetype. One that requires nothing stands for the living entities, so it skips
+  ///   the ones that await cleanup; any other sees them, because it asks for something they have.
+  /// </summary>
+  internal static bool Matches(Archetype archetype, QuerySelector selector)
+    => (!archetype.IsAwaitingCleanup || selector.HasAny || selector.All.Length != 0) &&
+       Matches(archetype.Signature, selector);
+
+  /// <summary>
   ///   Whether an archetype can hold a selected row. Presence decides here; whether a component that can be
   ///   disabled is enabled is decided row by row, by the binding of the query with the archetype.
   /// </summary>

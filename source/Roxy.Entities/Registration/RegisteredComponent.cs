@@ -33,6 +33,11 @@ internal readonly record struct RegisteredComponent(
   /// <summary>Whether a row is one value of the type, which is not so for a tag or for a buffer.</summary>
   internal bool IsValue => !IsTag && !IsBuffer;
 
+  /// <summary>
+  ///   Whether the type implements <see cref="ICleanupComponent" />, so it stays when its entity is destroyed.
+  /// </summary>
+  internal bool IsCleanup { get; init; }
+
   /// <summary>Whether each row is a buffer. <see cref="StorageSize" /> is then the header with the inline elements.</summary>
   public bool IsBuffer => _elementSize != 0;
 
@@ -43,6 +48,18 @@ internal readonly record struct RegisteredComponent(
 
   /// <summary>The hash of the type's fields given at registration, or zero when none was given.</summary>
   public ulong LayoutHash { get; init; }
+
+  /// <summary>Whether the type is the tag that only the runtime registers, adds, and removes.</summary>
+  // A comparison of two types known at compile time, so it costs nothing where it is asked.
+  internal static bool IsReserved<T>() where T : unmanaged
+    => typeof(T) == typeof(AwaitingCleanup);
+
+  /// <summary>Refuses to add or remove the tag that belongs to the runtime.</summary>
+  internal static void ThrowIfReserved<T>() where T : unmanaged {
+    if (IsReserved<T>()) {
+      throw new InvalidOperationException("Only the runtime adds and removes AwaitingCleanup.");
+    }
+  }
 
   /// <summary>The error of a member that takes one value of a component and was given a buffer.</summary>
   internal static InvalidOperationException BufferUsedAsValue()
