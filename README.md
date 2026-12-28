@@ -5,6 +5,10 @@
   </picture>
 </h1>
 
+[![NuGet](https://img.shields.io/nuget/v/Roxy.Entities?logo=nuget&label=NuGet)](https://www.nuget.org/packages/Roxy.Entities)
+
+**[Documentation](https://roxy.baliestri.dev/docs)** · [Changelog](https://roxy.baliestri.dev/changelog)
+
 A data-oriented runtime for .NET, inspired by the philosophy of Unity DOTS and independent of any engine,
 renderer, physics library, or game loop.
 
@@ -177,7 +181,8 @@ It also has crowds for other engines and frameworks:
 
 ## Documentation
 
-The [wiki](wiki/Home.md) is the reference:
+[roxy.baliestri.dev](https://roxy.baliestri.dev/docs) has the documentation of every version, with search. It is made from
+the [wiki](wiki/Home.md), which describes the code of this branch:
 
 - [Getting started](wiki/Getting-Started.md)
 - [Components and storage](wiki/Components-and-Storage.md)
