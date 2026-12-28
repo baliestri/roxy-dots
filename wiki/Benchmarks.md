@@ -56,6 +56,9 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - **Buffers.** Eight integers per entity, appended one by one and then read, in a [buffer](Buffers.md) inside the chunk,
   in a buffer outside it, in a component with an array of fixed length, and in one `NativeList<T>` per entity. Every
   list has its room before the interval, so none pays for growth.
+- **Creating and saving buffers.** The same eight integers, inside the chunk and outside it, reported per entity:
+  creating entities with them by playing a command buffer back and with a blueprint all at once, appending half of them
+  with commands, and writing and restoring a snapshot.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
   changes, and recording and playing back the creation of entities with one component, to compare with the

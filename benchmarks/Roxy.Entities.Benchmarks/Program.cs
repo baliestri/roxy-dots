@@ -21,6 +21,7 @@ internal static class Program {
       CommandBenchmarks.Run(quick);
       CreationBenchmarks.Run(quick);
       BufferBenchmarks.Run(quick);
+      BufferCreationBenchmarks.Run(quick);
       ScheduleBenchmarks.Run(quick);
       ParallelBenchmarks.Run(quick);
       JobBenchmarks.Run(quick);
