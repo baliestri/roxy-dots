@@ -33,8 +33,8 @@ runtime together with its Roslyn source generator, compile-time analyzers (`ROXY
 | WebAssembly | `browser-wasm`             | Interpreter, Emscripten AOT (automatic single-threaded `WorkerPool` fallback) |
 
 The table describes `net10.0`. The `net8.0` target supports the same platforms except WebAssembly, is
-[temporary](https://github.com/baliestri/roxy-dots/blob/main/wiki/Getting-Started.md#target-frameworks), and still needs
-the .NET SDK 10.0.405 or a later patch to build.
+[temporary](https://roxy.baliestri.dev/docs/getting-started#target-frameworks), and still needs the .NET SDK 10.0.405 or a
+later patch to build.
 
 ## What the package includes
 
@@ -184,22 +184,22 @@ public readonly partial struct MoveSystem(float speed) : ISystem
 
 ## Documentation
 
-Full reference documentation is available in the [Roxy DOTS wiki](https://github.com/baliestri/roxy-dots/blob/main/wiki/Home.md):
+[roxy.baliestri.dev](https://roxy.baliestri.dev/docs) has the documentation of every version, with search:
 
-- [Getting started](https://github.com/baliestri/roxy-dots/blob/main/wiki/Getting-Started.md)
-- [Components and storage](https://github.com/baliestri/roxy-dots/blob/main/wiki/Components-and-Storage.md)
-- [Queries](https://github.com/baliestri/roxy-dots/blob/main/wiki/Queries.md)
-- [Command buffers](https://github.com/baliestri/roxy-dots/blob/main/wiki/Command-Buffers.md)
-- [Resources](https://github.com/baliestri/roxy-dots/blob/main/wiki/Resources.md)
-- [Systems and modules](https://github.com/baliestri/roxy-dots/blob/main/wiki/Systems-and-Modules.md)
-- [Schedules](https://github.com/baliestri/roxy-dots/blob/main/wiki/Schedules.md)
-- [Parallel systems](https://github.com/baliestri/roxy-dots/blob/main/wiki/Parallel-Systems.md)
-- [Jobs](https://github.com/baliestri/roxy-dots/blob/main/wiki/Jobs.md)
-- [Native collections and allocators](https://github.com/baliestri/roxy-dots/blob/main/wiki/Native-Collections.md)
-- [Snapshots](https://github.com/baliestri/roxy-dots/blob/main/wiki/Snapshots.md)
-- [Diagnostics reference](https://github.com/baliestri/roxy-dots/blob/main/wiki/Diagnostics.md)
-- [Memory and observability](https://github.com/baliestri/roxy-dots/blob/main/wiki/Memory-and-Observability.md)
-- [Benchmarks](https://github.com/baliestri/roxy-dots/blob/main/wiki/Benchmarks.md)
+- [Getting started](https://roxy.baliestri.dev/docs/getting-started)
+- [Components and storage](https://roxy.baliestri.dev/docs/components-and-storage)
+- [Queries](https://roxy.baliestri.dev/docs/queries)
+- [Command buffers](https://roxy.baliestri.dev/docs/command-buffers)
+- [Resources](https://roxy.baliestri.dev/docs/resources)
+- [Systems and modules](https://roxy.baliestri.dev/docs/systems-and-modules)
+- [Schedules](https://roxy.baliestri.dev/docs/schedules)
+- [Parallel systems](https://roxy.baliestri.dev/docs/parallel-systems)
+- [Jobs](https://roxy.baliestri.dev/docs/jobs)
+- [Native collections and allocators](https://roxy.baliestri.dev/docs/native-collections)
+- [Snapshots](https://roxy.baliestri.dev/docs/snapshots)
+- [Diagnostics reference](https://roxy.baliestri.dev/docs/diagnostics)
+- [Memory and observability](https://roxy.baliestri.dev/docs/memory-and-observability)
+- [Benchmarks](https://roxy.baliestri.dev/docs/benchmarks)
 - [Contributing](https://github.com/baliestri/roxy-dots/blob/main/CONTRIBUTING.md)
 
 ## License

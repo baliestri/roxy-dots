@@ -29,8 +29,8 @@ var crowd = new CrowdRenderer<Walker>(world, multiMesh, initialCapacity: 10_000)
 crowd.Sync();
 ```
 
-The [Godot guide](https://github.com/baliestri/roxy-dots/blob/main/wiki/Godot.md) has a complete Node, and covers ownership,
-capacity, and limits.
+The [Godot guide](https://roxy.baliestri.dev/docs/godot) has a complete Node, and covers ownership, capacity,
+and limits.
 
 This package is not affiliated with the Godot Engine project.
 
