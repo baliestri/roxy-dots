@@ -10,13 +10,13 @@ namespace Roxy.Entities.Benchmarks;
 
 /// <summary>
 ///   The same elements per entity in four places: a buffer inside the chunk, a buffer outside it, a component with an
-///   array of fixed length, and one native list per entity. Every list has the room it needs before the interval, so
-///   no variant pays for growth.
+///   array of fixed length, and one native list per entity. The first is also traversed by generated systems. Every
+///   list has the room it needs before the interval, so no variant pays for growth.
 /// </summary>
 [SuppressMessage("ReSharper", "AccessToDisposedClosure",
   Justification =
     "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before the World is disposed.")]
-internal static class BufferBenchmarks {
+internal static partial class BufferBenchmarks {
   private const int ELEMENTS = 8;
 
   internal static void Run(bool quick) {
@@ -24,6 +24,7 @@ internal static class BufferBenchmarks {
     var samples = Program.Samples(quick);
     foreach (var size in sizes) {
       RunBuffer<Inline>(FormattableString.Invariant($"inline n={size}"), size, samples);
+      RunSystems(size, samples);
       RunBuffer<Outside>(FormattableString.Invariant($"outside n={size}"), size, samples);
       RunFixed(size, samples);
       RunLists(size, samples);
@@ -57,6 +58,31 @@ internal static class BufferBenchmarks {
     Measure("append", name, size, samples, () => Clear(write, written), () => Append(write, written),
       () => Sum(read, readable));
     Measure("read", name, size, samples, () => sum = 0, () => sum = Sum(read, readable), () => sum);
+  }
+
+  // The same work as RunBuffer<Inline>, with the traversal written by the generator.
+  private static void RunSystems(int size, int samples) {
+    using var world = CreateWorld();
+    for (var index = 0; index < size; index++) world.Add<Inline>(world.Create());
+    world.SetResource(new Total());
+    var write = world.Query().Write<Inline>().Prepare();
+    var written = write.Buffers<Inline>();
+    var append = AppendSystem.Prepare(world);
+    var sum = SumSystem.Prepare(world);
+    var name = FormattableString.Invariant($"inline system n={size}");
+    Measure("append", name, size, samples, () => Clear(write, written), () => append.Run(default), () =>
+    {
+      world.SetResource(new Total());
+      sum.Run(default);
+      return TotalOf(world);
+    });
+    Measure("read", name, size, samples, () => world.SetResource(new Total()), () => sum.Run(default),
+      () => TotalOf(world));
+  }
+
+  private static long TotalOf(World world) {
+    using var read = world.Read();
+    return read.Resource<Total>().Value;
   }
 
   private static void Clear<T>(PreparedQuery query, QueryBuffers<T> handle) where T : unmanaged, IBufferElement {
@@ -150,6 +176,28 @@ internal static class BufferBenchmarks {
       foreach (var value in list.AsReadOnlySpan())
         sum += value;
     return sum;
+  }
+
+  [System]
+  [SuppressMessage("ReSharper", "MemberCanBePrivate.Local",
+    Justification = "Execute is the kernel contract a consumer declares; it stays public as in the documented form.")]
+  private readonly partial struct AppendSystem : ISystem {
+    public void Execute(WriteBuffer<Inline> buffer) {
+      for (var value = 0; value < ELEMENTS; value++) buffer.Add(new Inline(value));
+    }
+  }
+
+  [System]
+  [SuppressMessage("ReSharper", "MemberCanBePrivate.Local",
+    Justification = "Execute is the kernel contract a consumer declares; it stays public as in the documented form.")]
+  private readonly partial struct SumSystem : ISystem {
+    public void Execute(ReadBuffer<Inline> buffer, [Resource] ref Total total) {
+      foreach (var element in buffer.AsReadOnlySpan()) total.Value += element.Value;
+    }
+  }
+
+  private struct Total {
+    internal long Value;
   }
 
   [BufferElement(InlineCapacity = ELEMENTS)]

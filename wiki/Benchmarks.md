@@ -54,8 +54,9 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   `WriteLookup<T>` with a `ReadLookup<T>`, and then only reading, through `Get` of a read scope and through a
   `ReadLookup<T>`. Compare the two of each pair with each other, and all four with sequential traversal.
 - **Buffers.** Eight integers per entity, appended one by one and then read, in a [buffer](Buffers.md) inside the chunk,
-  in a buffer outside it, in a component with an array of fixed length, and in one `NativeList<T>` per entity. Every
-  list has its room before the interval, so none pays for growth.
+  in a buffer outside it, in a component with an array of fixed length, and in one `NativeList<T>` per entity. The
+  buffer inside the chunk is also traversed by a generated system. Every list has its room before the interval, so none
+  pays for growth.
 - **Creating and saving buffers.** The same eight integers, inside the chunk and outside it, reported per entity:
   creating entities with them by playing a command buffer back and with a blueprint all at once, appending half of them
   with commands, and writing and restoring a snapshot.
