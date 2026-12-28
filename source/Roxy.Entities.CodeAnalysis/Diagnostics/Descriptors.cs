@@ -92,6 +92,8 @@ internal static class Descriptors {
       DiagnosticSeverity.Warning, true);
     Add(builder, DiagnosticIds.INVALID_BUFFER_ELEMENT, "Buffer element is not valid",
       "Buffer element '{0}' must be marked with [BufferElement], must not implement IEnableableComponent, and must not have a negative InlineCapacity");
+    Add(builder, DiagnosticIds.ENABLEABLE_CLEANUP, "Cleanup component can be disabled",
+      "Cleanup component '{0}' must not implement IEnableableComponent, because queries skip it while it is disabled and nothing would clean it up");
   }
 
   // What a type or a module says about the snapshots of older versions.

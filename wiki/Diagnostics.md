@@ -26,6 +26,7 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0009](diagnostics/ROXY0009.md) | Error    | A `[FormerName]` is on a struct that the module cannot use for older snapshots                      |
 | [ROXY0010](diagnostics/ROXY0010.md) | Warning  | A struct implements `IMigratesTo<T>` without `[FormerName]`, so the module ignores it               |
 | [ROXY0011](diagnostics/ROXY0011.md) | Error    | A buffer element has the marker of a component, can be disabled, or has a negative `InlineCapacity` |
+| [ROXY0012](diagnostics/ROXY0012.md) | Error    | A cleanup component can also be disabled                                                            |
 
 ## Systems
 

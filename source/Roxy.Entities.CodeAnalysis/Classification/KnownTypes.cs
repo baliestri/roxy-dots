@@ -32,6 +32,7 @@ internal static class KnownTypes {
   internal const string COMPONENT_INTERFACE = "Roxy.Entities.IComponent";
   internal const string BUFFER_ELEMENT_INTERFACE = "Roxy.Entities.IBufferElement";
   internal const string ENABLEABLE_INTERFACE = "Roxy.Entities.IEnableableComponent";
+  internal const string CLEANUP_INTERFACE = "Roxy.Entities.ICleanupComponent";
   internal const string MIGRATES_TO_INTERFACE = "Roxy.Entities.Serialization.IMigratesTo`1";
   internal const string RUNTIME_BUILDER = "Roxy.Entities.RuntimeBuilder";
   internal const string SYSTEM_INTERFACE = "Roxy.Entities.ISystem";
