@@ -71,6 +71,27 @@ public sealed class LanguageVersionTests {
         public void Execute(in Squad squad, WriteLookup<Position> positions) { }
       }
 
+      [BufferElement(InlineCapacity = 8)] public struct Item : IBufferElement { public int Id; public Entity Origin; }
+
+      [System]
+      [Parallel]
+      public readonly partial struct Loot : ISystem
+      {
+        public void Execute(WriteBuffer<Item> items, in Squad squad, OptionalRead<Shield> shield) { }
+      }
+
+      [System]
+      public readonly partial struct Trade : ISystem
+      {
+        public void Execute(ReadBuffer<Item> items, ReadBufferLookup<Item> others) { }
+      }
+
+      [System]
+      public readonly partial struct Give : ISystem
+      {
+        public void Execute(in Squad squad, WriteBufferLookup<Item> items) { }
+      }
+
       [Component] public record struct Mass(float Value) : IComponent;
 
       public partial record struct Physics
@@ -90,7 +111,7 @@ public sealed class LanguageVersionTests {
 
     var (output, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(parseOptions, SOURCE), parseOptions);
 
-    Assert.Equal(7, result.GeneratedTrees.Length);
+    Assert.Equal(10, result.GeneratedTrees.Length);
     Assert.Empty(result.Diagnostics);
     Assert.Empty(GeneratorHarness.Errors(output));
   }

@@ -56,19 +56,24 @@ public sealed class IncrementalityTests {
     Assert.DoesNotContain(IncrementalStepRunReason.New, OutputReasons(after));
   }
 
-  [Fact]
-  public void Changing_the_access_of_a_lookup_regenerates_only_its_system() {
-    const string LOOKUP =
-      "using Roxy.Entities; [Component] public struct L : IComponent { public int X; } [System] public readonly partial struct A : ISystem { public void Execute(in P p, ReadLookup<L> l) { } }";
-    var compilation = GeneratorHarness.Compile(COMPONENTS, LOOKUP, SECOND);
+  [Theory]
+  [InlineData("[Component] public struct L : IComponent { public int X; }", "ReadLookup<L>", "WriteLookup<L>")]
+  [InlineData("[BufferElement] public struct L : IBufferElement { public int X; }", "ReadBufferLookup<L>",
+    "WriteBufferLookup<L>")]
+  [InlineData("[BufferElement] public struct L : IBufferElement { public int X; }", "ReadBuffer<L>", "WriteBuffer<L>")]
+  public void Changing_the_access_of_a_parameter_regenerates_only_its_system(string type, string read, string write) {
+    var source = "using Roxy.Entities; " + type +
+                 " [System] public readonly partial struct A : ISystem { public void Execute(in P p, " + read +
+                 " l) { } }";
+    var compilation = GeneratorHarness.Compile(COMPONENTS, source, SECOND);
     var driver = GeneratorHarness.CreateDriver().RunGenerators(compilation, TestContext.Current.CancellationToken);
     var tree = compilation.SyntaxTrees.Single(static candidate
       => string.Equals(candidate.FilePath, "Source1.cs", StringComparison.Ordinal));
     var edited = compilation.ReplaceSyntaxTree(tree, CSharpSyntaxTree.ParseText(
-      LOOKUP.Replace("ReadLookup", "WriteLookup", StringComparison.Ordinal), path: "Source1.cs",
+      source.Replace(read, write, StringComparison.Ordinal), path: "Source1.cs",
       cancellationToken: TestContext.Current.CancellationToken));
     var after = driver.RunGenerators(edited, TestContext.Current.CancellationToken).GetRunResult();
-    Assert.Contains("WriteLookup<global::L>", Text(after, "A.Runner.g.cs"), StringComparison.Ordinal);
+    Assert.Contains("access.Write<global::L>", Text(after, "A.Runner.g.cs"), StringComparison.Ordinal);
     Assert.Equal(1, OutputReasons(after).Count(static reason => reason == IncrementalStepRunReason.Modified));
   }
 

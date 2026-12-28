@@ -47,6 +47,7 @@ internal static class DiagnosticIds {
   internal const string CONFLICTING_LOOKUP = "ROXY0126";
   internal const string PARALLEL_WRITES_LOOKUP = "ROXY0127";
   internal const string FILE_LOCAL_ARGUMENT = "ROXY0128";
+  internal const string BUFFER_AS_COMPONENT = "ROXY0129";
   internal const string INVALID_MODULE_SHAPE = "ROXY0201";
   internal const string MULTIPLE_MODULES = "ROXY0202";
   internal const string REGISTERS_WITHOUT_MODULE = "ROXY0203";

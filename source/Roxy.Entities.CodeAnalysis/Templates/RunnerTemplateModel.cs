@@ -59,19 +59,29 @@ internal static class RunnerTemplateModel {
     return array;
   }
 
+  // A buffer is a column with another handle and another accessor. What the chunk hands out for a row is a reference
+  // to its buffer already, so it is passed by value.
   private static string AddColumn(ParameterModel parameter, ScriptArray columns, ScriptArray builderCalls) {
-    var write = parameter.Kind is ParameterKind.WriteColumn or ParameterKind.OptionalWrite;
+    var write = WritesColumn(parameter.Kind);
+    var buffer = parameter.Kind is ParameterKind.ReadBuffer or ParameterKind.WriteBuffer;
     var optional = parameter.Kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite;
     var index = columns.Count.ToString(CultureInfo.InvariantCulture);
     var accessor = write ? "Write" : "Read";
     var column = TemplateRenderer.CreateObject();
     column.SetValue("index", index, true);
     column.SetValue("type", parameter.TypeName, true);
-    column.SetValue("accessor", accessor, true);
+    column.SetValue("accessor", buffer ? accessor + "Buffers" : accessor, true);
+    column.SetValue("local", buffer ? "__buffers" : "__span", true);
+    column.SetValue("handle", buffer ? "QueryBuffers" : "QueryColumn", true);
+    column.SetValue("resolver", buffer ? "Buffers" : "Column", true);
     column.SetValue("optional", optional, true);
     column.SetValue("enableable", optional && parameter.Enableable, true);
     columns.Add(column);
     builderCalls.Add((optional ? "Optional" : string.Empty) + accessor + "<" + parameter.TypeName + ">");
+    if (buffer) {
+      return "__buffers" + index + "[__row]";
+    }
+
     var element = (write ? "ref __span" : "in __span") + index + "[__row]";
     if (!optional) {
       return element;
@@ -89,16 +99,27 @@ internal static class RunnerTemplateModel {
 
   // The chunk hands the lookup out, once: it cannot be a field of what the threads of a parallel run share.
   private static string AddLookup(ParameterModel parameter, ScriptArray lookups, ScriptArray builderCalls) {
-    var accessor = parameter.Kind == ParameterKind.WriteLookup ? "WriteLookup" : "ReadLookup";
+    var access = WritesLookup(parameter.Kind) ? "Write" : "Read";
+    var resolver = parameter.Kind is ParameterKind.ReadBufferLookup or ParameterKind.WriteBufferLookup
+      ? "BufferLookup"
+      : "Lookup";
     var index = lookups.Count.ToString(CultureInfo.InvariantCulture);
     var lookup = TemplateRenderer.CreateObject();
     lookup.SetValue("index", index, true);
     lookup.SetValue("type", parameter.TypeName, true);
-    lookup.SetValue("accessor", accessor, true);
+    lookup.SetValue("accessor", access + resolver, true);
+    lookup.SetValue("handle", "Query" + resolver, true);
+    lookup.SetValue("resolver", resolver, true);
     lookups.Add(lookup);
-    builderCalls.Add(accessor + "<" + parameter.TypeName + ">");
+    builderCalls.Add(access + "Lookup<" + parameter.TypeName + ">");
     return "__lookup" + index;
   }
+
+  private static bool WritesColumn(ParameterKind kind)
+    => kind is ParameterKind.WriteColumn or ParameterKind.OptionalWrite or ParameterKind.WriteBuffer;
+
+  private static bool WritesLookup(ParameterKind kind)
+    => kind is ParameterKind.WriteLookup or ParameterKind.WriteBufferLookup;
 
   private static string AddInput(ParameterModel parameter, ScriptArray inputs) {
     var index = inputs.Count.ToString(CultureInfo.InvariantCulture);
@@ -146,14 +167,15 @@ internal static class RunnerTemplateModel {
           _arguments.Add(parameter.Kind == ParameterKind.Entity ? "__entities[__row]" : "in __entities[__row]");
           break;
         case ParameterKind.WriteColumn or ParameterKind.ReadColumn or ParameterKind.OptionalRead
-          or ParameterKind.OptionalWrite:
-          var writesColumn = parameter.Kind is ParameterKind.WriteColumn or ParameterKind.OptionalWrite;
+          or ParameterKind.OptionalWrite or ParameterKind.ReadBuffer or ParameterKind.WriteBuffer:
+          var writesColumn = WritesColumn(parameter.Kind);
           _writes |= writesColumn;
           Declare(writesColumn ? "Write" : "Read", parameter.TypeName);
           _arguments.Add(AddColumn(parameter, _columns, BuilderCalls));
           break;
-        case ParameterKind.ReadLookup or ParameterKind.WriteLookup:
-          var writesLookup = parameter.Kind == ParameterKind.WriteLookup;
+        case ParameterKind.ReadLookup or ParameterKind.WriteLookup or ParameterKind.ReadBufferLookup
+          or ParameterKind.WriteBufferLookup:
+          var writesLookup = WritesLookup(parameter.Kind);
           _writes |= writesLookup;
           Declare(writesLookup ? "Write" : "Read", parameter.TypeName);
           _arguments.Add(AddLookup(parameter, _lookups, BuilderCalls));

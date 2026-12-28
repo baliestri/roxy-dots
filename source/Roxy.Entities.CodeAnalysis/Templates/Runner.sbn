@@ -62,7 +62,7 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
         var __enabled{{ column.index }} = __chunk.EnabledRows<{{ column.type }}>();
 {{~ end ~}}
 {{~ else ~}}
-        var __span{{ column.index }} = __chunk.{{ column.accessor }}(__column{{ column.index }});
+        var {{ column.local }}{{ column.index }} = __chunk.{{ column.accessor }}(__column{{ column.index }});
 {{~ end ~}}
 {{~ end ~}}
 {{~ for lookup in lookups ~}}
@@ -125,10 +125,10 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
     private sealed class __Work : global::Roxy.Entities.I{{ scope_method }}ChunkWork
     {
 {{~ for column in columns ~}}
-      private readonly global::Roxy.Entities.QueryColumn<{{ column.type }}> __column{{ column.index }};
+      private readonly global::Roxy.Entities.{{ column.handle }}<{{ column.type }}> __column{{ column.index }};
 {{~ end ~}}
 {{~ for lookup in lookups ~}}
-      private readonly global::Roxy.Entities.QueryLookup<{{ lookup.type }}> __lookupHandle{{ lookup.index }};
+      private readonly global::Roxy.Entities.{{ lookup.handle }}<{{ lookup.type }}> __lookupHandle{{ lookup.index }};
 {{~ end ~}}
       internal {{ name }} __kernel;
 {{~ for input in inputs ~}}
@@ -141,10 +141,10 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
       internal __Work(global::Roxy.Entities.PreparedQuery query)
       {
 {{~ for column in columns ~}}
-        __column{{ column.index }} = query.Column<{{ column.type }}>();
+        __column{{ column.index }} = query.{{ column.resolver }}<{{ column.type }}>();
 {{~ end ~}}
 {{~ for lookup in lookups ~}}
-        __lookupHandle{{ lookup.index }} = query.Lookup<{{ lookup.type }}>();
+        __lookupHandle{{ lookup.index }} = query.{{ lookup.resolver }}<{{ lookup.type }}>();
 {{~ end ~}}
       }
 
@@ -171,10 +171,10 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
   {
     private readonly global::Roxy.Entities.PreparedQuery __query;
 {{~ for column in columns ~}}
-    private readonly global::Roxy.Entities.QueryColumn<{{ column.type }}> __column{{ column.index }};
+    private readonly global::Roxy.Entities.{{ column.handle }}<{{ column.type }}> __column{{ column.index }};
 {{~ end ~}}
 {{~ for lookup in lookups ~}}
-    private readonly global::Roxy.Entities.QueryLookup<{{ lookup.type }}> __lookupHandle{{ lookup.index }};
+    private readonly global::Roxy.Entities.{{ lookup.handle }}<{{ lookup.type }}> __lookupHandle{{ lookup.index }};
 {{~ end ~}}
 
     internal Runner(global::Roxy.Entities.World world)
@@ -186,10 +186,10 @@ partial {{ keyword }} {{ name }}{{ if schedulable }} : global::Roxy.Entities.ISc
 {{~ end ~}}
         .Prepare();
 {{~ for column in columns ~}}
-      __column{{ column.index }} = __query.Column<{{ column.type }}>();
+      __column{{ column.index }} = __query.{{ column.resolver }}<{{ column.type }}>();
 {{~ end ~}}
 {{~ for lookup in lookups ~}}
-      __lookupHandle{{ lookup.index }} = __query.Lookup<{{ lookup.type }}>();
+      __lookupHandle{{ lookup.index }} = __query.{{ lookup.resolver }}<{{ lookup.type }}>();
 {{~ end ~}}
     }
 

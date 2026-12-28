@@ -37,7 +37,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.COMPONENT_BY_VALUE, "Component passed by value",
       "Component parameter '{0}' must be passed by ref (read and write) or in (read only)");
     Add(builder, DiagnosticIds.DUPLICATE_COMPONENT, "Component used by more than one parameter",
-      "Parameter '{0}' repeats a component that another column or optional parameter, or another lookup of the same kind, of this system already uses");
+      "Parameter '{0}' repeats a component that another column, optional parameter, or buffer, or another lookup of the same kind, of this system already uses");
     Add(builder, DiagnosticIds.TAG_AS_DATA, "Tag used as a data parameter",
       "Parameter '{0}' is a tag, which has no data; use it in a filter or through a ReadLookup");
     Add(builder, DiagnosticIds.EXCLUDED_COMPONENT, "Component is excluded by a filter",
@@ -45,7 +45,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.INVALID_INPUT, "Input parameter is not supported",
       "Input parameter '{0}' must be passed by in and have an unmanaged type that is at least as accessible as the system, including the types that contain it and its type arguments");
     Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
-      "Parameter '{0}' is not supported; use a component by ref or in, an OptionalRead, OptionalWrite, ReadLookup, or WriteLookup of a component, a single Entity, an [Input] value, a [Resource], or a CommandBuffer");
+      "Parameter '{0}' is not supported; use a component by ref or in, an OptionalRead, OptionalWrite, ReadLookup, or WriteLookup of a component, a ReadBuffer, WriteBuffer, ReadBufferLookup, or WriteBufferLookup of a buffer element, a single Entity, an [Input] value, a [Resource], or a CommandBuffer");
     Add(builder, DiagnosticIds.STRUCTURAL_CALL, "Structural change inside Execute",
       "'{0}' needs exclusive access and fails while a runner holds access to the same World; do it after the run, recording entity changes in a CommandBuffer",
       DiagnosticSeverity.Warning);
@@ -59,8 +59,10 @@ internal static class Descriptors {
       "Parameter '{0}' repeats a resource type that another parameter of this system already uses");
     Add(builder, DiagnosticIds.INVALID_COMMANDS, "Command buffer parameter is not supported",
       "Command buffer parameter '{0}' must be passed by value, and Execute takes at most one");
-    Add(builder, DiagnosticIds.INVALID_OPTIONAL, "Optional component or lookup is not passed by value",
-      "Parameter '{0}' must be passed by value; optional components and lookups are references already");
+    Add(builder, DiagnosticIds.INVALID_OPTIONAL, "Optional component, buffer, or lookup is not passed by value",
+      "Parameter '{0}' must be passed by value; optional components, buffers, and lookups are references already");
+    Add(builder, DiagnosticIds.BUFFER_AS_COMPONENT, "Buffer element used as a component",
+      "Parameter '{0}' takes a buffer element as if the entity had one value of it; take the buffer with ReadBuffer or WriteBuffer, or the buffers of any entity with ReadBufferLookup or WriteBufferLookup");
     AddAttributeRules(builder);
     AddLookupRules(builder);
     AddOrderRules(builder);
