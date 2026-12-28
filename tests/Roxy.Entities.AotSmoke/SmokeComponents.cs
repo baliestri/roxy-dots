@@ -97,4 +97,8 @@ internal static class SmokeComponents {
   /// <summary>One stop of a route, of which two fit in the chunk.</summary>
   [BufferElement(InlineCapacity = 2)]
   internal readonly record struct Stop(int Value) : IBufferElement;
+
+  /// <summary>An entity that another one knows. The module maps the handle on restore.</summary>
+  [BufferElement(InlineCapacity = 1)]
+  internal readonly record struct Contact(Entity Target) : IBufferElement;
 }

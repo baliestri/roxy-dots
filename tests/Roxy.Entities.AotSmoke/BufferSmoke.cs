@@ -1,13 +1,15 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Buffers;
+using Roxy.Entities.Serialization;
 using static Roxy.Entities.AotSmoke.SmokeComponents;
 
 namespace Roxy.Entities.AotSmoke;
 
 /// <summary>
 ///   Exercises buffers as a consumer: elements in the chunk and outside it, through scopes, chunks, lookups, and
-///   parallel traversals, and the memory they leave behind.
+///   parallel traversals, commands, blueprints, and snapshots, and the memory they leave behind.
 /// </summary>
 internal static class BufferSmoke {
   // Enough chunks for a parallel traversal to wake a worker.
@@ -28,6 +30,9 @@ internal static class BufferSmoke {
     VerifyTraversal(world, entities);
     VerifyLookup(world, entities);
     VerifyRelease(world, entities);
+    VerifyCommands();
+    VerifyBlueprint();
+    VerifySnapshot();
   }
 
   private static void VerifyScopes(World world, Entity entity) {
@@ -96,6 +101,77 @@ internal static class BufferSmoke {
     var statistics = world.GetStatistics();
     Check(statistics is { BufferBlockCount: 0, BufferBytes: 0, EntityCount: ENTITIES / 2 },
       "Buffers were not freed with their entities.");
+  }
+
+  private static void VerifyCommands() {
+    using var world = new RuntimeBuilder().AddModule<SmokeModule>().Build().CreateWorld();
+    using var commands = world.CreateCommandBuffer();
+    var first = commands.Create();
+    commands.AddBuffer(first, [new Stop(1), new Stop(2), new Stop(3)]);
+    commands.AppendToBuffer(first, new Stop(4));
+    var second = commands.Create();
+    commands.AddBuffer(second, [new Stop(5)]);
+    Check(commands.Playback().Succeeded, "Commands on created entities failed.");
+    var (one, other) = (commands.Resolve(first), commands.Resolve(second));
+
+    commands.Reset();
+    commands.SetBuffer(one, [new Stop(6)]);
+    commands.AppendToBuffer(other, [new Stop(7), new Stop(8)]);
+    Check(commands.Playback().Succeeded, "Commands on entities failed.");
+
+    using var read = world.Read();
+    Check(read.GetBuffer<Stop>(one).AsReadOnlySpan() is [{ Value: 6 }], "SetBuffer left other elements.");
+    Check(read.GetBuffer<Stop>(other).AsReadOnlySpan() is [{ Value: 5 }, { Value: 7 }, { Value: 8 }],
+      "AppendToBuffer left other elements.");
+  }
+
+  private static void VerifyBlueprint() {
+    using var world = new RuntimeBuilder().AddModule<SmokeModule>().Build().CreateWorld();
+    var blueprint = world.Blueprint().AddBuffer([new Stop(1), new Stop(2), new Stop(3)]).Add<Contact>().Prepare();
+    blueprint.Create();
+    using (var created = blueprint.CreateMany(ENTITIES)) {
+      foreach (var chunk in created) {
+        var stops = chunk.WriteBuffers<Stop>();
+        var contacts = chunk.WriteBuffers<Contact>();
+        for (var row = 0; row < stops.Count; row++) {
+          Check(stops[row].AsSpan() is [{ Value: 1 }, { Value: 2 }, { Value: 3 }],
+            "A blueprint gave other elements.");
+          contacts[row].Add(new Contact(chunk.Entities[row]));
+        }
+      }
+    }
+
+    Check(world.GetStatistics().BufferBlockCount == ENTITIES + 1, "Every entity must have its own elements.");
+  }
+
+  private static void VerifySnapshot() {
+    var runtime = new RuntimeBuilder().AddModule<SmokeModule>().Build();
+    using var source = runtime.CreateWorld();
+    var known = source.Create();
+    source.Add(known, new Health(9));
+    var holder = source.Create();
+    source.AddBuffer(holder, [new Contact(known), new Contact(holder), new Contact(known)]);
+    source.AddBuffer(holder, [new Stop(4)]);
+    var writer = new ArrayBufferWriter<byte>();
+    WorldSnapshot.Write(source, writer);
+
+    using var target = runtime.CreateWorld();
+    WorldSnapshot.Read(target, writer.WrittenSpan);
+
+    var found = 0;
+    using (var scope = target.Query().Read<Contact>().Read<Stop>().ReadLookup<Health>().Prepare().Read()) {
+      foreach (var chunk in scope) {
+        var contacts = chunk.ReadBuffers<Contact>()[0];
+        Check(contacts.Length == 3 && contacts[1].Target == chunk.Entities[0], "A handle names another entity.");
+        Check(chunk.ReadBuffers<Stop>()[0][0].Value == 4, "A restored buffer has other elements.");
+        foreach (var contact in contacts.AsReadOnlySpan())
+          if (chunk.ReadLookup<Health>().Find(contact.Target) is { HasValue: true } health) {
+            found += health.Value.Value;
+          }
+      }
+    }
+
+    Check(found == 18, "The handles of a restored buffer do not name the target.");
   }
 
   private static void Check(bool condition, string message) {
