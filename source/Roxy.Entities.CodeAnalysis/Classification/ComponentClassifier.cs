@@ -69,24 +69,30 @@ internal static class ComponentClassifier {
 
   // Generated registration lives in the same assembly, so internal is enough; private and protected are not. A
   // file-local type counts as internal, but generated code is in another file.
-  internal static bool IsAccessibleFromAssembly(ITypeSymbol type) {
-    if (type is IArrayTypeSymbol array) {
-      return IsAccessibleFromAssembly(array.ElementType);
-    }
+  internal static bool IsAccessibleFromAssembly(ITypeSymbol type)
+    => !Mentions(type, static part => part.IsFileLocal ||
+                                      part.DeclaredAccessibility is Accessibility.Private or Accessibility.Protected
+                                        or Accessibility.ProtectedAndInternal);
 
-    for (var current = type as INamedTypeSymbol; current is not null; current = current.ContainingType) {
-      if (current.IsFileLocal ||
-          current.DeclaredAccessibility is Accessibility.Private or Accessibility.Protected
-            or Accessibility.ProtectedAndInternal) {
-        return false;
-      }
+  /// <summary>
+  ///   True when no other file can name the type, because it, a type that contains it, or a type it is built from is
+  ///   file-local. Unlike <see cref="IsAccessibleFromAssembly" />, it accepts private types, which code nested in
+  ///   another type may reach.
+  /// </summary>
+  internal static bool IsFileLocal(ITypeSymbol type)
+    => Mentions(type, static part => part.IsFileLocal);
 
-      foreach (var argument in current.TypeArguments)
-        if (!IsAccessibleFromAssembly(argument)) {
-          return false;
-        }
-    }
-
-    return true;
-  }
+  // Looks at every named type that has to be written to name this one.
+  private static bool Mentions(ITypeSymbol type, Func<INamedTypeSymbol, bool> predicate)
+    => type switch {
+      IArrayTypeSymbol array => Mentions(array.ElementType, predicate),
+      IPointerTypeSymbol pointer => Mentions(pointer.PointedAtType, predicate),
+      IFunctionPointerTypeSymbol { Signature: var signature } => Mentions(signature.ReturnType, predicate) ||
+                                                                 signature.Parameters.Any(parameter
+                                                                   => Mentions(parameter.Type, predicate)),
+      INamedTypeSymbol named => predicate(named) ||
+                                named.ContainingType is { } container && Mentions(container, predicate) ||
+                                named.TypeArguments.Any(argument => Mentions(argument, predicate)),
+      var _ => false
+    };
 }

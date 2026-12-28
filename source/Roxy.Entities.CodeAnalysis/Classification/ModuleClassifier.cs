@@ -25,8 +25,10 @@ internal static class ModuleClassifier {
         : new ModuleClassification(null, ImmutableArray<Violation>.Empty);
     }
 
+    // The generated declaration is in another file, so it would declare a different type than a file-local one.
     if (type.TypeKind != TypeKind.Struct ||
         type.IsGenericType ||
+        type.IsFileLocal ||
         type.ContainingType is not null ||
         !KnownTypes.IsPartial(type, cancellationToken)) {
       return Invalid(DiagnosticIds.INVALID_MODULE_SHAPE, location, type);

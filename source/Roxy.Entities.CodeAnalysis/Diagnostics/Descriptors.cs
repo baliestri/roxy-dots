@@ -46,7 +46,7 @@ internal static class Descriptors {
       "'{0}' holds an Entity that generated code cannot reach, so it still names the source World after a snapshot is restored; map it with RuntimeBuilder.MapEntityReferences",
       DiagnosticSeverity.Warning, true);
     Add(builder, DiagnosticIds.INVALID_SYSTEM_SHAPE, "System has an unsupported shape",
-      "System '{0}' must be a non-generic readonly partial struct that implements ISystem, and every containing type must be partial and non-generic");
+      "System '{0}' must be a non-generic readonly partial struct that implements ISystem, and every containing type must be partial and non-generic; neither the system nor a containing type can be file-local");
     Add(builder, DiagnosticIds.EXECUTE_COUNT, "System must declare exactly one Execute method",
       "System '{0}' must declare exactly one method named Execute");
     Add(builder, DiagnosticIds.INVALID_EXECUTE_SHAPE, "Execute has an unsupported shape",
@@ -78,8 +78,7 @@ internal static class Descriptors {
       "Command buffer parameter '{0}' must be passed by value, and Execute takes at most one");
     Add(builder, DiagnosticIds.INVALID_OPTIONAL, "Optional component or lookup is not passed by value",
       "Parameter '{0}' must be passed by value; optional components and lookups are references already");
-    Add(builder, DiagnosticIds.INVALID_CHANGE_FILTER, "Change filter is not supported",
-      "[WithChanged<{0}>] cannot select anything: '{0}' is a tag that cannot be disabled, which has nothing to change, or the system also excludes it with [WithNone]");
+    AddAttributeRules(builder);
     AddLookupRules(builder);
     AddOrderRules(builder);
     AddParallelRules(builder);
@@ -99,7 +98,7 @@ internal static class Descriptors {
   private static void AddModuleRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
     AddFormerNameRules(builder);
     Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
-      "Module '{0}' must be a non-generic, top-level partial struct");
+      "Module '{0}' must be a non-generic, top-level partial struct that is not file-local");
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",
       "'{0}' is an additional [Module]; an assembly declares at most one module", compilationEnd: true);
     Add(builder, DiagnosticIds.REGISTERS_WITHOUT_MODULE, "Attribute is only valid on a module",
@@ -116,6 +115,14 @@ internal static class Descriptors {
       "This system already declares the same order constraint on '{0}'", DiagnosticSeverity.Info);
     Add(builder, DiagnosticIds.ORDER_WITHOUT_EFFECT, "Order constraint has no effect",
       "This order constraint never has an effect: {0}", DiagnosticSeverity.Warning);
+  }
+
+  // What the attributes of a system must not name.
+  private static void AddAttributeRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    Add(builder, DiagnosticIds.INVALID_CHANGE_FILTER, "Change filter is not supported",
+      "[WithChanged<{0}>] cannot select anything: '{0}' is a tag that cannot be disabled, which has nothing to change, or the system also excludes it with [WithNone]");
+    Add(builder, DiagnosticIds.FILE_LOCAL_ARGUMENT, "Attribute of a system names a file-local type",
+      "The generated runner cannot name '{0}', because it is in another file and the type, or one it is built from, is file-local; remove the 'file' modifier");
   }
 
   // What a component reached through a lookup must not share with the rest of the system, or with other threads.

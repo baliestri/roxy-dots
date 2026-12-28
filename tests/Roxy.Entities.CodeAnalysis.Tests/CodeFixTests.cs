@@ -167,6 +167,8 @@ public sealed class CodeFixTests {
   [InlineData("public class Outer<T> { [System] public struct Move { public void Execute(ref Position p) { } } }")]
   [InlineData(
     "[System] public partial struct Move : ISystem { public float Speed; public void Execute(ref Position p) { } }")]
+  [InlineData("[System] file struct Move { public void Execute(ref Position p) { } }")]
+  [InlineData("file class Outer { [System] public struct Move { public void Execute(ref Position p) { } } }")]
   public async Task System_shape_fix_is_not_offered_when_it_cannot_help(string system)
     => Assert.Null(await ApplyAsync(Preamble(system), "ROXY0101", new SystemShapeCodeFix(), SYSTEM_KEY));
 
@@ -184,6 +186,7 @@ public sealed class CodeFixTests {
   [Theory]
   [InlineData("using Roxy.Entities;\npublic partial class Outer { [Module] public struct GameModule; }\n")]
   [InlineData("using Roxy.Entities;\n[Module] public struct GameModule<T>;\n")]
+  [InlineData("using Roxy.Entities;\n[Module] file struct GameModule;\n")]
   public async Task Module_fix_is_not_offered_when_partial_alone_does_not_help(string source)
     => Assert.Null(await ApplyAsync(source, "ROXY0201", new ModulePartialCodeFix(), MODULE_KEY));
 

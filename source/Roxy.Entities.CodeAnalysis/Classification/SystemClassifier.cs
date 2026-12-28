@@ -44,6 +44,7 @@ internal static class SystemClassifier {
     var parallel = ParallelClassifier.IsMarked(type);
     var parameters = ClassifyParameters(execute, parallel, state);
     AddInvalidChangeFilters(type, filters, state, cancellationToken);
+    AddFileLocalTypes(type, state, cancellationToken);
     AddLookupConflicts(filters, state);
     var orders = OrderClassifier.Read(type, cancellationToken);
     state.Violations.AddRange(OrderClassifier.Errors(type, orders));
@@ -117,6 +118,31 @@ internal static class SystemClassifier {
         state.Violations.Add(new Violation(DiagnosticIds.INVALID_CHANGE_FILTER, location, component.Name));
       }
   }
+
+  // The runner is nested in the system, so it can name the private types the system can, but it is in another file.
+  // A file-local type in the signature of Execute is already a compiler error.
+  private static void AddFileLocalTypes(INamedTypeSymbol type, ParameterState state,
+    CancellationToken cancellationToken) {
+    foreach (var attribute in type.GetAttributes())
+      if (attribute.AttributeClass is { TypeArguments: [var argument] } attributeClass &&
+          ComponentClassifier.IsFileLocal(argument) &&
+          IsReadByRunner(attributeClass)) {
+        var location = attribute.ApplicationSyntaxReference is { } reference
+          ? reference.GetSyntax(cancellationToken).GetLocation()
+          : LocationOf(type);
+        state.Violations.Add(new Violation(DiagnosticIds.FILE_LOCAL_ARGUMENT, location,
+          argument.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));
+      }
+  }
+
+  // The attributes whose type argument generated code has to write.
+  private static bool IsReadByRunner(INamedTypeSymbol attribute)
+    => KnownTypes.Is(attribute, KnownTypes.WITH_ALL_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.WITH_ANY_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.WITH_NONE_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.WITH_CHANGED_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.RUN_BEFORE_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.RUN_AFTER_ATTRIBUTE);
 
   // A lookup reaches rows the run has visited and rows it has not. If anything else in the system writes what it
   // reads, or uses what it writes, the result depends on the order of the rows, which is not specified. Checked
@@ -356,14 +382,17 @@ internal static class SystemClassifier {
     if (type.TypeKind != TypeKind.Struct ||
         !type.IsReadOnly ||
         type.IsGenericType ||
+        type.IsFileLocal ||
         !KnownTypes.Implements(type, KnownTypes.SYSTEM_INTERFACE) ||
         !KnownTypes.IsPartial(type, cancellationToken)) {
       return false;
     }
 
-    // Generated code reopens every containing type, so each must be partial and non-generic.
+    // Generated code reopens every containing type, so each must be partial and non-generic. It is in another file,
+    // where a partial declaration of a file-local type would declare a different one.
     for (var container = type.ContainingType; container is not null; container = container.ContainingType)
       if (container.IsGenericType ||
+          container.IsFileLocal ||
           !KnownTypes.IsPartial(container, cancellationToken)) {
         return false;
       }
