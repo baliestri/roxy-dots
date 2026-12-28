@@ -129,7 +129,7 @@ public struct SumJob : IJob
   job may write different elements of one `NativeArray<T>` or of a list's span. Anything that changes a list's
   length, a map, or a queue must happen on one thread at a time.
 - They are not components or resources, because they hold a reference to their allocator. Keep them in the
-  application, in a job, or in a system's fields.
+  application, in a job, or in a system's fields. For a list per entity, use a [buffer](Buffers.md).
 
 ## Disposal after jobs
 
@@ -166,9 +166,10 @@ Alignment is a power of two; the collections ask for at least 16 bytes, and up t
 
 ### Allocators for Worlds
 
-`Runtime.CreateWorld(INativeAllocator)` makes a World take its chunks and resources from the allocator given,
-instead of the persistent one. The World frees that memory when it is disposed. An arena works too, but it must
-not be reset or disposed while the World is alive.
+`Runtime.CreateWorld(INativeAllocator)` makes a World take its chunks, resources, and [buffers](Buffers.md) from the
+allocator given, instead of the persistent one. The World frees that memory when it is disposed. An arena works too, but
+it must not be reset or disposed before the World is disposed: the World reads its chunks to find the buffers to free.
+A buffer that grows in an arena leaves its previous block there until the next reset.
 
 ## Memory
 

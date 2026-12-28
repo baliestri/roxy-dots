@@ -4,7 +4,8 @@
 restores that form into another World: for saving a game, for rewinding a simulation, or for copying a World.
 It uses no reflection, because components are unmanaged and are copied as they lie in memory.
 
-The types are in the `Roxy.Entities.Serialization` namespace.
+The types are in the `Roxy.Entities.Serialization` namespace. A World with entities that have [buffers](Buffers.md)
+cannot be written yet.
 
 ## Example
 
