@@ -82,6 +82,70 @@ internal static class ComponentClassifier {
   internal static bool IsFileLocal(ITypeSymbol type)
     => Mentions(type, static part => part.IsFileLocal);
 
+  /// <summary>
+  ///   True when everything that can name <paramref name="scope" /> can also name the type, which is what the compiler
+  ///   asks of a type in the signature of a public member of <paramref name="scope" />.
+  /// </summary>
+  internal static bool IsAtLeastAsAccessibleAs(ITypeSymbol type, INamedTypeSymbol scope)
+    => !Mentions(type, part => !Covers(part, scope));
+
+  // Whatever can name the scope can name every type that contains it, so one level that is narrow enough will do.
+  private static bool Covers(INamedTypeSymbol part, INamedTypeSymbol scope) {
+    for (var level = scope; level is not null; level = level.ContainingType)
+      if (CoversLevel(part, level)) {
+        return true;
+      }
+
+    return false;
+  }
+
+  private static bool CoversLevel(INamedTypeSymbol part, INamedTypeSymbol level) {
+    var accessibility = level.DeclaredAccessibility;
+    var sameAssembly = part.ContainingAssembly?.GivesAccessTo(level.ContainingAssembly) == true;
+    var inAssembly = sameAssembly &&
+                     accessibility is Accessibility.Private or Accessibility.ProtectedAndInternal
+                       or Accessibility.Internal;
+    var inDerived = accessibility switch {
+      // Only code inside the type that contains a private level can name it, and that code may be nested in more types.
+      Accessibility.Private => IsInside(level, container => DerivesFrom(container, part.ContainingType)),
+      Accessibility.Protected or Accessibility.ProtectedAndInternal => DerivesFrom(level.ContainingType,
+        part.ContainingType),
+      var _ => false
+    };
+    return part.DeclaredAccessibility switch {
+      Accessibility.Private => accessibility == Accessibility.Private &&
+                               IsInside(level, container => IsSame(container, part.ContainingType)),
+      Accessibility.ProtectedAndInternal => inAssembly && inDerived,
+      Accessibility.Protected => inDerived,
+      Accessibility.Internal => inAssembly,
+      Accessibility.ProtectedOrInternal => inAssembly || inDerived ||
+                                           accessibility == Accessibility.ProtectedOrInternal && sameAssembly &&
+                                           DerivesFrom(level.ContainingType, part.ContainingType),
+      var _ => true
+    };
+  }
+
+  private static bool IsInside(INamedTypeSymbol type, Func<INamedTypeSymbol, bool> predicate) {
+    for (var container = type.ContainingType; container is not null; container = container.ContainingType)
+      if (predicate(container)) {
+        return true;
+      }
+
+    return false;
+  }
+
+  private static bool DerivesFrom(INamedTypeSymbol? type, INamedTypeSymbol? ancestor) {
+    for (var current = type; current is not null; current = current.BaseType)
+      if (IsSame(current, ancestor)) {
+        return true;
+      }
+
+    return false;
+  }
+
+  private static bool IsSame(INamedTypeSymbol type, INamedTypeSymbol? other)
+    => SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, other?.OriginalDefinition);
+
   // Looks at every named type that has to be written to name this one.
   private static bool Mentions(ITypeSymbol type, Func<INamedTypeSymbol, bool> predicate)
     => type switch {

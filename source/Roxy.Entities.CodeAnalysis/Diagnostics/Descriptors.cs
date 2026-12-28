@@ -60,7 +60,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.EXCLUDED_COMPONENT, "Component is excluded by a filter",
       "Parameter '{0}' is a component that the system also excludes with [WithNone]");
     Add(builder, DiagnosticIds.INVALID_INPUT, "Input parameter is not supported",
-      "Input parameter '{0}' must be passed by in and have an unmanaged type");
+      "Input parameter '{0}' must be passed by in and have an unmanaged type that is at least as accessible as the system, including the types that contain it and its type arguments");
     Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
       "Parameter '{0}' is not supported; use a component by ref or in, an OptionalRead, OptionalWrite, ReadLookup, or WriteLookup of a component, a single Entity, an [Input] value, a [Resource], or a CommandBuffer");
     Add(builder, DiagnosticIds.STRUCTURAL_CALL, "Structural change inside Execute",

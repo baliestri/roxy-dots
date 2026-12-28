@@ -185,7 +185,9 @@ internal static class SystemClassifier {
     }
 
     if (KnownTypes.HasAttribute(parameter, KnownTypes.INPUT_ATTRIBUTE)) {
-      if (parameter is not { RefKind: RefKind.In, Type.IsUnmanagedType: true }) {
+      // Unlike every other type the runner names, an input is in the signature of a public method, Run.
+      if (parameter is not { RefKind: RefKind.In, Type.IsUnmanagedType: true } ||
+          !ComponentClassifier.IsAtLeastAsAccessibleAs(parameter.Type, parameter.ContainingType)) {
         return state.Reject(DiagnosticIds.INVALID_INPUT, parameter);
       }
 
