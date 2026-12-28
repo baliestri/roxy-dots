@@ -90,6 +90,47 @@ public struct Waypoint : IBufferElement
 `EnsureCapacity`, or `TrimExcess`, take it again. Nothing detects the use of an old one. A `WriteBuffer<T>` itself
 stays valid until its scope ends, and copies of it see the same elements.
 
+## Creating and changing with commands
+
+Inside a traversal or a system, record the change in a [command buffer](Command-Buffers.md). It accepts an `Entity` or a
+`DeferredEntity`:
+
+```csharp
+var scout = commands.Create();
+commands.AddBuffer<Waypoint>(scout, [new Waypoint { X = 1 }, new Waypoint { X = 2 }]);
+commands.AppendToBuffer(scout, new Waypoint { X = 3 });
+commands.SetBuffer<Waypoint>(guard, []); // the guard stays where it is
+```
+
+| Command          | What playback does                      | Fails when the entity                          |
+| ---------------- | --------------------------------------- | ---------------------------------------------- |
+| `AddBuffer`      | adds the buffer with these elements     | already has it, with `ComponentAlreadyPresent` |
+| `SetBuffer`      | replaces all of its elements            | does not have it, with `ComponentAbsent`       |
+| `AppendToBuffer` | adds one or several elements to the end | does not have it, with `ComponentAbsent`       |
+
+- The elements are copied when the command is recorded, into the payload of the command buffer.
+- `AddBuffer` is a structural change. The other two never move the entity, and count as a change of the buffer.
+- An `AddBuffer` recorded right after a creation
+  [joins it](Command-Buffers.md#creating-with-components-in-one-step), like an `Add`.
+
+A [blueprint](Components-and-Storage.md#creating-with-components) takes the first elements with `AddBuffer`, and each
+entity gets its own copy. While `CreateMany` is open, `chunk.WriteBuffers<T>()` changes them:
+
+```csharp
+var patrol = world.Blueprint().AddBuffer<Waypoint>([new Waypoint { X = 1 }]).Prepare();
+using (var created = patrol.CreateMany(1_000))
+{
+  foreach (var chunk in created)
+  {
+    var paths = chunk.WriteBuffers<Waypoint>();
+    for (var row = 0; row < paths.Count; row++)
+    {
+      paths[row].Add(new Waypoint { X = row });
+    }
+  }
+}
+```
+
 ## Inline capacity
 
 The first elements of each buffer live in the chunk, next to the other components of the entity. When they do not fit,
@@ -114,11 +155,19 @@ when they fit there.
   because the threads of a parallel traversal share it. Reading, and adding where there is room, does not.
 - `World.GetStatistics()` reports `BufferBlockCount` and `BufferBytes`: how many buffers are outside their chunks, and
   how many bytes they take.
-- When memory runs out, the call throws `OutOfMemoryException` and the buffer stays as it was.
+- When memory runs out, the call throws `OutOfMemoryException` and the buffer stays as it was. A command fails with
+  `ResourceExhausted`, and a blueprint creates nothing.
+
+## Snapshots
+
+[Snapshots](Snapshots.md) save the elements of every buffer, not where they are or how much room they have. The inline
+capacity can therefore change between a save and its restore. A restored buffer is in the chunk when it fits there, and
+otherwise in memory of its exact size.
+
+The rules for components apply to the element: its layout hash, `[FormerName]`, `IMigratesTo<T>`, which converts each
+element, and the handles inside it. A buffer does not become a component of the same name, or the other way around.
 
 ## Limits
 
-- Commands cannot fill or change a buffer yet. `Add<T>(entity)` and `Remove<T>(entity)` work.
 - `Execute` of a [generated system](Systems-and-Modules.md) cannot take a buffer yet. Use a prepared query.
-- Writing a [snapshot](Snapshots.md) fails while any entity has a buffer.
 - An element can have up to 16 KiB.

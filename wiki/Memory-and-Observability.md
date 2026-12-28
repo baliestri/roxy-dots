@@ -73,6 +73,8 @@ Tests measure zero managed allocation, after warm-up, for:
 - playback that creates entities [with their components in one step](Command-Buffers.md#creating-with-components-in-one-step),
   into chunks with room;
 - creating entities from a [blueprint](Components-and-Storage.md#creating-with-components), one by one or many at once,
+  into chunks with room, and many at once with buffers;
+- recording and playing back [commands that add, replace, or extend buffers](Buffers.md#creating-and-changing-with-commands),
   into chunks with room;
 - scheduling and completing [jobs](Jobs.md) of every kind, with dependencies, measured on the calling thread;
 - creating, filling, and disposing [native collections](Native-Collections.md) allocated from an arena, including
