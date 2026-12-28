@@ -25,8 +25,9 @@ internal static class Program {
       JobSmoke.Run();
       CollectionsSmoke.Run();
       SerializationSmoke.Run();
+      MigrationSmoke.Run();
       Console.WriteLine(
-        "Native storage, query, command, generated consumer, deferred creation, resource, schedule, expressive query, parallel system, concurrent group, component lookup and entity blueprint workflows passed.");
+        "Native storage, query, command, generated consumer, deferred creation, resource, schedule, expressive query, parallel system, concurrent group, component lookup, entity blueprint and snapshot migration workflows passed.");
       return 0;
     }
     catch (Exception exception) {

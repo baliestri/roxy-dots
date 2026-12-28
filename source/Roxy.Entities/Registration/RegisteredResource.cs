@@ -6,7 +6,7 @@ using Roxy.Entities.Resources;
 
 namespace Roxy.Entities.Registration;
 
-internal readonly unsafe struct RegisteredResource {
+internal readonly unsafe struct RegisteredResource : IRegisteredType {
   private readonly delegate*<ResourceStore, bool> _contains;
   private readonly delegate*<ResourceStore, byte*, int, bool> _tryCopy;
   private readonly delegate*<ResourceStore, byte*, int, void> _write;
@@ -21,14 +21,18 @@ internal readonly unsafe struct RegisteredResource {
     _write = write;
   }
 
-  internal Type Type { get; }
+  public Type Type { get; }
 
-  internal string DisplayName { get; }
+  public string DisplayName { get; }
 
-  internal int StorageSize { get; }
+  public int StorageSize { get; }
 
   /// <summary>The hash of the type's fields given at registration, or zero when none was given.</summary>
-  internal ulong LayoutHash { get; private init; }
+  public ulong LayoutHash { get; private init; }
+
+  bool IRegisteredType.IsTag => false;
+
+  bool IRegisteredType.IsEnableable => false;
 
   /// <summary>What maps the handles inside the value on restore, or null when nothing was registered for the type.</summary>
   internal EntityReferenceMapping? References { get; init; }

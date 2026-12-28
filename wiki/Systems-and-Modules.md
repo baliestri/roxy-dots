@@ -404,6 +404,8 @@ public readonly partial struct HarvestSystem : ISystem
   like any unregistered component.
 - List each resource that [snapshots](Snapshots.md) save with `[RegistersResource<T>("name")]` on the module. It
   registers the resource with a layout hash and maps the entities it refers to.
+- When a type is renamed, changes its fields, or is removed, `[FormerName]`, `IMigratesTo<T>`, `[DropsComponent]`, and
+  `[DropsResource]` tell the module how to restore [older snapshots](Snapshots.md#older-snapshots).
 - The application chooses modules explicitly with `RuntimeBuilder.AddModule<TModule>()`. Components of another
   assembly come from that assembly's module.
 - Modules compose with each other and with manual registration. Registering the same type again with a

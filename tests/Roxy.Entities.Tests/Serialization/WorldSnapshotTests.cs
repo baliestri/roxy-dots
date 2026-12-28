@@ -72,6 +72,40 @@ public sealed class WorldSnapshotTests {
   }
 
   [Fact]
+  public void A_full_chunk_restores_when_another_registration_order_lowers_the_capacity() {
+    // Bit columns follow the last data column without padding, so the capacity depends on which column is last.
+    var wideLast = new RuntimeBuilder().RegisterComponent<Flag>("Flag").RegisterComponent<Charge>("Charge").Build();
+    var narrowLast = new RuntimeBuilder().RegisterComponent<Charge>("Charge").RegisterComponent<Flag>("Flag").Build();
+    using var source = narrowLast.CreateWorld();
+    var entities = new Entity[648];
+    for (var index = 0; index < entities.Length; index++) {
+      var entity = entities[index] = source.Create();
+      source.Add(entity, new Charge { Value = index });
+      source.Add(entity, new Flag { Value = (byte)index });
+      using var write = source.Write();
+      write.SetEnabled<Charge>(entity, index % 3 == 0);
+    }
+
+    Assert.Equal(1, source.GetStatistics().ChunkCount);
+
+    var buffer = new ArrayBufferWriter<byte>();
+    WorldSnapshot.Write(source, buffer);
+    using var target = wideLast.CreateWorld();
+    WorldSnapshot.Read(target, buffer.WrittenSpan);
+
+    Assert.Equal((uint)entities.Length, target.EntityCount);
+    Assert.Equal(2, target.GetStatistics().ChunkCount);
+    using var read = target.Read();
+    for (var index = 0; index < entities.Length; index++) {
+      var entity = Rebind(entities[index], target);
+      Assert.Equal(index, read.Get<Charge>(entity).Value);
+      Assert.Equal((byte)index, read.Get<Flag>(entity).Value);
+      Assert.Equal(index % 3 == 0, read.IsEnabled<Charge>(entity));
+      Assert.True(read.IsEnabled<Flag>(entity));
+    }
+  }
+
+  [Fact]
   public void EntityRemapper_patches_entity_world_ids_in_components_and_resources() {
     var runtime = new RuntimeBuilder()
       .RegisterComponent<ParentLink>("ParentLink")
@@ -234,6 +268,14 @@ public sealed class WorldSnapshotTests {
   }
 
   private struct Visible : IEnableableComponent;
+
+  private struct Flag : IEnableableComponent {
+    public byte Value;
+  }
+
+  private struct Charge : IEnableableComponent {
+    public long Value;
+  }
 
   private struct Player : IComponent;
 

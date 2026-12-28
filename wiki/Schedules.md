@@ -271,11 +271,11 @@ public readonly partial struct FleeSystem : ISystem
 `Build()` throws `ScheduleOrderException` before preparing any system. `Group` is the group of the failing
 system or cycle, and `Systems` lists the systems involved.
 
-| Situation | `Systems` | `OtherGroup` |
-| --- | --- | --- |
-| A system names itself. This can only come from a system that implements the scheduling contract by hand; on a generated one it does not compile | That system | null |
-| A system runs before a system of an earlier group, or after a system of a later group | The system that declares the constraint, then the one it names | The group of the named system |
-| The constraints of a group form a cycle | The path, starting at the member that was added first: each system runs before the next, and the last is the first again | null |
+| Situation                                                                                                                                       | `Systems`                                                                                                                | `OtherGroup`                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
+| A system names itself. This can only come from a system that implements the scheduling contract by hand; on a generated one it does not compile | That system                                                                                                              | null                          |
+| A system runs before a system of an earlier group, or after a system of a later group                                                           | The system that declares the constraint, then the one it names                                                           | The group of the named system |
+| The constraints of a group form a cycle                                                                                                         | The path, starting at the member that was added first: each system runs before the next, and the last is the first again | null                          |
 
 ## Concurrent groups
 
@@ -391,14 +391,14 @@ public readonly partial struct SettleSystem : ISystem
 - Every system declares what it reads and writes. The generator writes that declaration from the parameters of
   `Execute`:
 
-  | In the signature | Declared |
-  | --- | --- |
-  | `ref T`, `OptionalWrite<T>` | a write of `T` |
-  | `in T`, `OptionalRead<T>`, `[WithChanged<T>]` | a read of `T` |
-  | `WriteLookup<T>` | a write of `T` |
-  | `ReadLookup<T>` | a read of `T` |
-  | `[Resource] ref T` / `[Resource] in T` | a write / a read of the resource `T` |
-  | `Entity`, `CommandBuffer`, `[WithAll]`, `[WithAny]`, `[WithNone]` | nothing |
+  | In the signature                                                  | Declared                             |
+  | ----------------------------------------------------------------- | ------------------------------------ |
+  | `ref T`, `OptionalWrite<T>`                                       | a write of `T`                       |
+  | `in T`, `OptionalRead<T>`, `[WithChanged<T>]`                     | a read of `T`                        |
+  | `WriteLookup<T>`                                                  | a write of `T`                       |
+  | `ReadLookup<T>`                                                   | a read of `T`                        |
+  | `[Resource] ref T` / `[Resource] in T`                            | a write / a read of the resource `T` |
+  | `Entity`, `CommandBuffer`, `[WithAll]`, `[WithAny]`, `[WithNone]` | nothing                              |
 
 - Two systems conflict when they touch the same component or resource and at least one writes it.
 - When the schedule is built, the group, already in its [final order](#order), is cut into consecutive batches.
@@ -460,11 +460,11 @@ public readonly partial struct SettleSystem : ISystem
 Nothing is rolled back, access to the World is released in every case, and the schedule stays usable: the next
 run starts with clean buffers.
 
-| Situation | What happens |
-| --- | --- |
-| `Execute` throws | The exception leaves `Run`. The systems and groups after it do not run. The commands the group had recorded are discarded, not played back. Earlier writes to columns and resources stay. |
-| A resource is missing | The system fails before its first row; the row above applies. |
-| The playback of a group fails | `Run` throws `SchedulePlaybackException`, with the group name and the `PlaybackResult`. The applied prefix stays applied, as in any playback, and the groups after it do not run. |
+| Situation                     | What happens                                                                                                                                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Execute` throws              | The exception leaves `Run`. The systems and groups after it do not run. The commands the group had recorded are discarded, not played back. Earlier writes to columns and resources stay. |
+| A resource is missing         | The system fails before its first row; the row above applies.                                                                                                                             |
+| The playback of a group fails | `Run` throws `SchedulePlaybackException`, with the group name and the `PlaybackResult`. The applied prefix stays applied, as in any playback, and the groups after it do not run.         |
 
 The discarded commands leave no record of their own; the exception that caused the discard is the signal.
 

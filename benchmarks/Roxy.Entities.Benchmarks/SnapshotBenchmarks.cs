@@ -3,13 +3,16 @@
 
 using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
+using System.Runtime.InteropServices;
 using Roxy.Entities.Serialization;
 
 namespace Roxy.Entities.Benchmarks;
 
 /// <summary>
 ///   Writing a World of Position + Velocity entities into a reused buffer, and restoring it into a new, empty World.
-///   Operations are entities, so both read as a cost per entity.
+///   The same snapshot is also restored with its Velocity converted, into a type of the same size and into a larger one
+///   that splits the chunks. Operations are entities, so all read as a cost per entity.
 /// </summary>
 internal static class SnapshotBenchmarks {
   internal static void Run(bool quick) {
@@ -33,10 +36,23 @@ internal static class SnapshotBenchmarks {
       () => WorldSnapshot.Write(source, buffer), () => buffer.WrittenCount, bytes, static () => { });
 
     var snapshot = buffer.WrittenMemory;
+    MeasureRead("snapshot/read", runtime, snapshot, size, samples);
+    MeasureRead("snapshot/read-converted", CreateMigratingRuntime<OldVelocity, BenchmarkComponents.Velocity>(),
+      snapshot, size, samples);
+    MeasureRead("snapshot/read-converted-split", CreateMigratingRuntime<OldMotion, Motion>(), snapshot, size, samples);
+
+    Console.WriteLine(FormattableString.Invariant(
+      $"  snapshot bytes={bytes}; bytes/entity={bytes / (double)size:F2}; chunks={source.GetStatistics().ChunkCount}"));
+  }
+
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before the World is disposed.")]
+  private static void MeasureRead(string name, Runtime runtime, ReadOnlyMemory<byte> snapshot, int size, int samples) {
     var target = runtime.CreateWorld();
     try {
       // The previous target is disposed and a new, empty one created outside the interval.
-      BenchmarkMeasurement.Run(FormattableString.Invariant($"snapshot/read n={size}"), size, samples, () =>
+      BenchmarkMeasurement.Run(FormattableString.Invariant($"{name} n={size}"), size, samples, () =>
       {
         target.Dispose();
         target = runtime.CreateWorld();
@@ -45,8 +61,38 @@ internal static class SnapshotBenchmarks {
     finally {
       target.Dispose();
     }
-
-    Console.WriteLine(FormattableString.Invariant(
-      $"  snapshot bytes={bytes}; bytes/entity={bytes / (double)size:F2}; chunks={source.GetStatistics().ChunkCount}"));
   }
+
+  // The benchmark components have no layout hash, so the old Velocity is found by its name and size.
+  private static Runtime CreateMigratingRuntime<TOld, TCurrent>()
+    where TOld : unmanaged, IMigratesTo<TCurrent> where TCurrent : unmanaged, IComponent
+    => new RuntimeBuilder()
+      .RegisterComponent<BenchmarkComponents.Position>(nameof(BenchmarkComponents.Position))
+      .RegisterComponent<TCurrent>("Current")
+      .MigrateComponent<TOld, TCurrent>(nameof(BenchmarkComponents.Velocity), 0)
+      .Build();
+
+  /// <summary>Twice as large as the Velocity it comes from, so fewer rows fit in a chunk.</summary>
+  [Component]
+  [StructLayout(LayoutKind.Sequential)]
+  private struct Motion : IComponent {
+    public Vector3 Value;
+    public Vector3 Previous;
+  }
+
+#pragma warning disable CS0649 // Only a restore fills these fields, from the bytes of the snapshot.
+  private struct OldVelocity : IMigratesTo<BenchmarkComponents.Velocity> {
+    public Vector3 Value;
+
+    public readonly BenchmarkComponents.Velocity Migrate()
+      => new(Value);
+  }
+
+  private struct OldMotion : IMigratesTo<Motion> {
+    public Vector3 Value;
+
+    public readonly Motion Migrate()
+      => new() { Value = Value, Previous = Value };
+  }
+#pragma warning restore CS0649
 }

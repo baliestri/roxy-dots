@@ -11,8 +11,9 @@ public sealed class ComponentRegistry {
   private readonly RegisteredComponent[] _byId;
   private readonly Dictionary<string, RegisteredComponent> _byName;
   private readonly Dictionary<object, RegisteredComponent> _byType;
+  private readonly SavedTypeResolver<RegisteredComponent> _saved;
 
-  internal ComponentRegistry(Dictionary<object, RegisteredComponent> registrations) {
+  internal ComponentRegistry(Dictionary<object, RegisteredComponent> registrations, FormerNames? formerNames = null) {
     _byType = new Dictionary<object, RegisteredComponent>(registrations, ReferenceEqualityComparer.Instance);
     _byId = new RegisteredComponent[checked(_byType.Count + 1)];
     _byName = new Dictionary<string, RegisteredComponent>(_byType.Count, StringComparer.Ordinal);
@@ -22,6 +23,8 @@ public sealed class ComponentRegistry {
         _ambiguousNames.Add(component.DisplayName);
       }
     }
+
+    _saved = new SavedTypeResolver<RegisteredComponent>(_byType.Values, formerNames ?? new FormerNames("component"));
   }
 
   /// <summary>The number of registered component types, tags included.</summary>
@@ -51,7 +54,11 @@ public sealed class ComponentRegistry {
   internal bool HasAmbiguousName(string displayName)
     => _ambiguousNames.Contains(displayName);
 
-  internal bool TryResolveByName(string displayName, out RegisteredComponent component) {
+  /// <summary>Finds what a component of a snapshot becomes, and fails when nothing was declared for it.</summary>
+  internal RestoredType<RegisteredComponent> ResolveSaved(in SavedSchema saved)
+    => _saved.Resolve(in saved, TryResolveByName(saved.Name, out var registered) ? registered : null);
+
+  private bool TryResolveByName(string displayName, out RegisteredComponent component) {
     if (_ambiguousNames.Contains(displayName)) {
       throw new InvalidOperationException($"Component display name '{displayName}' is registered to multiple types.");
     }

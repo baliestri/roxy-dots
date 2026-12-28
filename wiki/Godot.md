@@ -5,10 +5,10 @@ separate package; `Roxy.Entities` itself depends on no engine.
 
 ## Requirements
 
-| Godot | Project target framework |
-| --- | --- |
-| 4.4 to 4.7 | `net8.0` |
-| 4.8 | `net10.0` |
+| Godot      | Project target framework |
+| ---------- | ------------------------ |
+| 4.4 to 4.7 | `net8.0`                 |
+| 4.8        | `net10.0`                |
 
 - The .NET edition of Godot, with its official single-precision builds. Builds with `precision=double` are not
   supported.
@@ -135,10 +135,10 @@ The [Godot Crowd sample](https://github.com/baliestri/roxy-dots-samples/tree/dev
 crowd in both cases and draws it through `CrowdRenderer`, or with one `MeshInstance3D` per entity. Median frame time:
 
 | Entities | `CrowdRenderer` (ms) | One Node per entity (ms) |
-| ---: | ---: | ---: |
-| 1,000 | 0.78 | 1.02 |
-| 10,000 | 0.61 | 10.12 |
-| 50,000 | 1.49 | 61.82 |
+| -------: | -------------------: | -----------------------: |
+|    1,000 |                 0.78 |                     1.02 |
+|   10,000 |                 0.61 |                    10.12 |
+|   50,000 |                 1.49 |                    61.82 |
 
 One run of 600 frames per row, on an AMD Ryzen 5 5600G and an NVIDIA GeForce RTX 3060, on Windows at 1280x720, with
 Godot 4.8, Forward+, and .NET 11.0.1.

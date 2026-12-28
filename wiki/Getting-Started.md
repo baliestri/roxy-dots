@@ -34,10 +34,10 @@ This workaround was tested with builds on 10.0.116. It is not a supported config
 
 ## Target frameworks
 
-| Target | Support |
-| --- | --- |
-| `net10.0` | Every platform above, under the JIT, NativeAOT, and WebAssembly |
-| `net8.0` | Desktop platforms above, under the JIT and NativeAOT; no WebAssembly |
+| Target    | Support                                                              |
+| --------- | -------------------------------------------------------------------- |
+| `net10.0` | Every platform above, under the JIT, NativeAOT, and WebAssembly      |
+| `net8.0`  | Desktop platforms above, under the JIT and NativeAOT; no WebAssembly |
 
 The `net8.0` target exists for hosts that have not moved yet, such as Godot 4.4 to 4.7. .NET 8 left support on
 2026-11-10, so the target is temporary and a future major version will remove it. Prefer `net10.0` when you can choose.

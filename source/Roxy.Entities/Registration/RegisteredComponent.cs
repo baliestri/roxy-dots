@@ -9,13 +9,13 @@ internal readonly record struct RegisteredComponent(
   int StorageSize,
   bool IsTag,
   string DisplayName
-) {
-  /// <summary>Whether the type implements <see cref="IEnableableComponent" />, which gives it a bit per row.</summary>
-  internal bool IsEnableable { get; init; }
-
-  /// <summary>The hash of the type's fields given at registration, or zero when none was given.</summary>
-  internal ulong LayoutHash { get; init; }
-
+) : IRegisteredType {
   /// <summary>What maps the handles inside a value on restore, or null when nothing was registered for the type.</summary>
   internal EntityReferenceMapping? References { get; init; }
+
+  /// <summary>Whether the type implements <see cref="IEnableableComponent" />, which gives it a bit per row.</summary>
+  public bool IsEnableable { get; init; }
+
+  /// <summary>The hash of the type's fields given at registration, or zero when none was given.</summary>
+  public ulong LayoutHash { get; init; }
 }

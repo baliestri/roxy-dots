@@ -87,13 +87,23 @@ internal static class Descriptors {
     return builder.ToImmutable();
   }
 
+  // What a type or a module says about the snapshots of older versions.
+  private static void AddFormerNameRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    Add(builder, DiagnosticIds.UNUSABLE_FORMER_NAME, "Former name cannot be used",
+      "The module cannot use the former name of {0}", compilationEnd: true);
+    Add(builder, DiagnosticIds.MISSING_FORMER_NAME, "Old version has no former name",
+      "'{0}' implements IMigratesTo<T> but does not say which name older snapshots gave it, so the module ignores it; add [FormerName]",
+      DiagnosticSeverity.Warning, true);
+  }
+
   private static void AddModuleRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    AddFormerNameRules(builder);
     Add(builder, DiagnosticIds.INVALID_MODULE_SHAPE, "Module has an unsupported shape",
       "Module '{0}' must be a non-generic, top-level partial struct");
     Add(builder, DiagnosticIds.MULTIPLE_MODULES, "More than one module in the assembly",
       "'{0}' is an additional [Module]; an assembly declares at most one module", compilationEnd: true);
-    Add(builder, DiagnosticIds.REGISTERS_WITHOUT_MODULE, "Registers attribute outside a module",
-      "'{0}' uses [Registers<T>] or [RegistersResource<T>] but is not marked with [Module]");
+    Add(builder, DiagnosticIds.REGISTERS_WITHOUT_MODULE, "Attribute is only valid on a module",
+      "'{0}' uses [Registers<T>], [RegistersResource<T>], [DropsComponent] or [DropsResource] but is not marked with [Module]");
   }
 
   // What can be told about [RunBefore] and [RunAfter] from one system alone.

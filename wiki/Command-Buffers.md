@@ -157,14 +157,14 @@ public readonly struct Player : IComponent
   after `Destroy` of the same deferred entity fails with `EntityNotAlive`.
 - After playback, `Resolve(deferred)` returns the created entity; `TryResolve` does the same without throwing.
 
-  | Situation | `Resolve` | `TryResolve` |
-  | --- | --- | --- |
-  | Before playback | throws | false |
-  | Playback completed | the entity | true |
-  | Playback failed after the creation was applied | the entity | true |
-  | Playback failed before reaching the creation | throws | false |
-  | After `Reset`, or a value of another buffer | throws | false |
-  | A value created inside a parallel system | throws | false |
+  | Situation                                      | `Resolve`  | `TryResolve` |
+  | ---------------------------------------------- | ---------- | ------------ |
+  | Before playback                                | throws     | false        |
+  | Playback completed                             | the entity | true         |
+  | Playback failed after the creation was applied | the entity | true         |
+  | Playback failed before reaching the creation   | throws     | false        |
+  | After `Reset`, or a value of another buffer    | throws     | false        |
+  | A value created inside a parallel system       | throws     | false        |
 
 - There is no rollback. When playback fails, the entities created by the applied prefix stay in the World, and
   they still resolve so the application can clean them up.

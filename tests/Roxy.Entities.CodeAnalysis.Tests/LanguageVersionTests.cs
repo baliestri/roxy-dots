@@ -13,17 +13,21 @@ namespace Roxy.Entities.CodeAnalysis.Tests;
 public sealed class LanguageVersionTests {
   private const string SOURCE = """
     using Roxy.Entities;
+    using Roxy.Entities.Serialization;
 
     namespace Game
     {
       [Module]
       [RegistersResource<Leader>("leader")]
+      [DropsComponent("Game.Mana")]
+      [DropsResource("weather")]
       public partial struct GameModule;
       [System.Runtime.CompilerServices.InlineArray(4)] public struct Slots { private Entity _first; }
       public record struct Leader(Entity Handle);
       [Component] public struct Squad : IComponent { public Slots Members; private Entity? _leader; }
       [Component] public struct Position : IComponent { public float X; }
-      [Component] public struct Velocity : IComponent { public float X; }
+      [FormerName("Game.PositionV1", WithoutHash = true)] public struct PositionV1 : IMigratesTo<Position> { public short X; public Position Migrate() => new() { X = X }; }
+      [Component] [FormerName("Game.Speed")] public struct Velocity : IComponent { public float X; }
       [Component] public struct Shield : IEnableableComponent { public int Value; }
       [Tag] public struct Player : IComponent;
       public struct Step { public float Value; }

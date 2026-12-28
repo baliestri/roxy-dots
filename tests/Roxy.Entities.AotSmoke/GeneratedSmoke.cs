@@ -13,7 +13,7 @@ internal static class GeneratedSmoke {
 
   internal static void Run() {
     var runtime = new RuntimeBuilder().AddModule<SmokeModule>().Build();
-    Check(runtime.Components.Count == 10 &&
+    Check(runtime.Components.Count == 14 &&
           runtime.Components.Contains<Position>() &&
           runtime.Components.Contains<Shield>() &&
           runtime.Components.Contains<Player>() &&

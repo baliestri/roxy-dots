@@ -7,11 +7,11 @@ behaves, see the [wiki](wiki/Home.md).
 
 There are three ways to get the tools:
 
-| Way | Provides | You install |
-| --- | --- | --- |
-| [devenv](https://devenv.sh), on Linux or WSL | The .NET SDK, the .NET 8 runtime, Node.js, the NativeAOT toolchain of Linux, what the Stride smoke needs, `shellcheck`, `shfmt`, `ruff`, and the tasks below | Nix and devenv |
-| [mise](https://mise.jdx.dev) | The .NET SDK and .NET 8 | mise, and the other tools for what you change |
-| By hand | | Everything |
+| Way                                          | Provides                                                                                                                                                     | You install                                   |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| [devenv](https://devenv.sh), on Linux or WSL | The .NET SDK, the .NET 8 runtime, Node.js, the NativeAOT toolchain of Linux, what the Stride smoke needs, `shellcheck`, `shfmt`, `ruff`, and the tasks below | Nix and devenv                                |
+| [mise](https://mise.jdx.dev)                 | The .NET SDK and .NET 8                                                                                                                                      | mise, and the other tools for what you change |
+| By hand                                      |                                                                                                                                                              | Everything                                    |
 
 `global.json` pins the SDK to **10.0.405** or a later patch, and `dotnet-tools.json` pins the JetBrains ReSharper
 command line tools (`dotnet tool restore`). The native toolchains of NativeAOT are in
@@ -48,16 +48,16 @@ wiki/                           reference documentation
 
 With devenv, the usual commands are tasks. `devenv tasks list` shows all of them:
 
-| Task | Does |
-| --- | --- |
-| `devenv tasks run roxy:build` | Builds the solution in Debug |
-| `devenv tasks run roxy:build-release` | Builds the solution in Release |
-| `devenv tasks run roxy:test` | Runs all tests in Debug |
-| `devenv tasks run roxy:test-release` | Runs all tests in Release |
-| `devenv tasks run roxy:inspect` | Runs the ReSharper inspection on the C# files that you changed, after a Debug build |
-| `devenv tasks run roxy:format` | Runs the ReSharper cleanup on the C# files that you changed |
-| `devenv tasks run roxy:lint` | Checks the shell and Python scripts |
-| `devenv tasks run roxy:validate` | Does all of the above, in the right order |
+| Task                                  | Does                                                                                |
+| ------------------------------------- | ----------------------------------------------------------------------------------- |
+| `devenv tasks run roxy:build`         | Builds the solution in Debug                                                        |
+| `devenv tasks run roxy:build-release` | Builds the solution in Release                                                      |
+| `devenv tasks run roxy:test`          | Runs all tests in Debug                                                             |
+| `devenv tasks run roxy:test-release`  | Runs all tests in Release                                                           |
+| `devenv tasks run roxy:inspect`       | Runs the ReSharper inspection on the C# files that you changed, after a Debug build |
+| `devenv tasks run roxy:format`        | Runs the ReSharper cleanup on the C# files that you changed                         |
+| `devenv tasks run roxy:lint`          | Checks the shell and Python scripts                                                 |
+| `devenv tasks run roxy:validate`      | Does all of the above, in the right order                                           |
 
 The plain commands work everywhere, and are the ones to use on Windows:
 
@@ -97,13 +97,13 @@ The task inspects and cleans up only the C# files that differ from the last comm
 
 Depending on what you touched, also run:
 
-| Change | Task |
-| --- | --- |
-| Runtime, generator, or the smoke itself | `aot:smoke`, then `aot:publish`, which publishes for the system it runs on, and `wasm:smoke` |
-| A hot path, or the benchmarks | `roxy:benchmark` (or `roxy:benchmark-full` for the full mode) |
-| `Roxy.Entities.Godot`, or its smoke | `godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once) |
-| `Roxy.Entities.Stride`, its tests, or its smoke | `stride:validate`, then `stride:smoke` (Linux x64) |
-| Project files or packaging | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride` |
+| Change                                          | Task                                                                                         |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Runtime, generator, or the smoke itself         | `aot:smoke`, then `aot:publish`, which publishes for the system it runs on, and `wasm:smoke` |
+| A hot path, or the benchmarks                   | `roxy:benchmark` (or `roxy:benchmark-full` for the full mode)                                |
+| `Roxy.Entities.Godot`, or its smoke             | `godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once)                                  |
+| `Roxy.Entities.Stride`, its tests, or its smoke | `stride:validate`, then `stride:smoke` (Linux x64)                                           |
+| Project files or packaging                      | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride`                                    |
 
 `aot:publish` changes lock files for the target runtime; run `roxy:restore` afterwards to restore them.
 

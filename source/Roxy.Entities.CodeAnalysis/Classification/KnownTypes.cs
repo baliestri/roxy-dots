@@ -15,6 +15,9 @@ internal static class KnownTypes {
   internal const string MODULE_ATTRIBUTE = "Roxy.Entities.ModuleAttribute";
   internal const string REGISTERS_ATTRIBUTE = "Roxy.Entities.RegistersAttribute`1";
   internal const string REGISTERS_RESOURCE_ATTRIBUTE = "Roxy.Entities.RegistersResourceAttribute`1";
+  internal const string FORMER_NAME_ATTRIBUTE = "Roxy.Entities.FormerNameAttribute";
+  internal const string DROPS_COMPONENT_ATTRIBUTE = "Roxy.Entities.DropsComponentAttribute";
+  internal const string DROPS_RESOURCE_ATTRIBUTE = "Roxy.Entities.DropsResourceAttribute";
   internal const string SYSTEM_ATTRIBUTE = "Roxy.Entities.SystemAttribute";
   internal const string INPUT_ATTRIBUTE = "Roxy.Entities.InputAttribute";
   internal const string RESOURCE_ATTRIBUTE = "Roxy.Entities.ResourceAttribute";
@@ -27,6 +30,8 @@ internal static class KnownTypes {
   internal const string PARALLEL_ATTRIBUTE = "Roxy.Entities.ParallelAttribute";
   internal const string COMPONENT_INTERFACE = "Roxy.Entities.IComponent";
   internal const string ENABLEABLE_INTERFACE = "Roxy.Entities.IEnableableComponent";
+  internal const string MIGRATES_TO_INTERFACE = "Roxy.Entities.Serialization.IMigratesTo`1";
+  internal const string RUNTIME_BUILDER = "Roxy.Entities.RuntimeBuilder";
   internal const string SYSTEM_INTERFACE = "Roxy.Entities.ISystem";
   internal const string OPTIONAL_READ = "Roxy.Entities.OptionalRead`1";
   internal const string OPTIONAL_WRITE = "Roxy.Entities.OptionalWrite`1";

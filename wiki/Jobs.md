@@ -88,11 +88,11 @@ public struct FailJob : IJob
 
 ## Kinds of job
 
-| Interface | `Execute` | Scheduled with | Runs |
-| --- | --- | --- | --- |
-| `IJob` | `Execute()` | `Schedule(workers, dependsOn)` | Once, on one thread |
-| `IJobFor` | `Execute(int index)` | `Schedule(workers, count, dependsOn)` | Once per index, in order, on one thread |
-| `IJobParallelFor` | `Execute(int index)` | `Schedule(workers, count, batchCount, dependsOn)` | Once per index, on several threads |
+| Interface              | `Execute`                            | Scheduled with                                    | Runs                                                               |
+| ---------------------- | ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------ |
+| `IJob`                 | `Execute()`                          | `Schedule(workers, dependsOn)`                    | Once, on one thread                                                |
+| `IJobFor`              | `Execute(int index)`                 | `Schedule(workers, count, dependsOn)`             | Once per index, in order, on one thread                            |
+| `IJobParallelFor`      | `Execute(int index)`                 | `Schedule(workers, count, batchCount, dependsOn)` | Once per index, on several threads                                 |
 | `IJobParallelForBatch` | `Execute(int startIndex, int count)` | `Schedule(workers, count, batchCount, dependsOn)` | Once per range of at most `batchCount` indices, on several threads |
 
 - A job is a `struct`. `Schedule` and `Run` are extension methods constrained to structs, so a job is never
