@@ -4,7 +4,8 @@
 
 - A component is a struct marked with `[Component]` that implements `IComponent`. It must be `unmanaged` and
   relocatable by byte copy. There are no per-component construction, migration, destruction, or automatic
-  `Dispose` hooks.
+  `Dispose` hooks. To release something outside the World when an entity is destroyed, use a
+  [cleanup component](Cleanup-Components.md).
 - A tag is a struct marked with `[Tag]` that implements `IComponent` and declares no instance fields. Tags
   have presence only: use `Add`, `Remove`, and `Has`, not `Get` or `Set`.
 - A component can also hold a list per entity instead of one value: see [buffers](Buffers.md).
@@ -34,6 +35,8 @@
 - `Set` replaces an existing component and never adds one.
 - Duplicate adds and missing removes or accesses fail rather than behaving as upserts.
 - `Add`, `Remove`, `Create`, and `Destroy` are structural changes: they may move the entity to another chunk.
+- `Destroy` leaves the [cleanup components](Cleanup-Components.md) of an entity until they are removed. The entity does
+  not exist for `World.Exists` anymore, and `World.IsAwaitingCleanup` tells that it still has some.
 
 ## Creating with components
 

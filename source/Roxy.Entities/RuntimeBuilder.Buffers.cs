@@ -23,11 +23,12 @@ public sealed partial class RuntimeBuilder {
   ///   How many elements each entity holds inside its chunk. Null stands for as many as fit in 128 bytes.
   /// </param>
   [SuppressMessage("ReSharper", "SuspiciousTypeConversion.Global",
-    Justification = "Types that can be disabled are declared by applications, not by this library.")]
+    Justification = "Types with these interfaces are declared by applications, not by this library.")]
   public RuntimeBuilder RegisterBuffer<T>(string displayName, ulong layoutHash = 0, int? inlineCapacity = null)
     where T : unmanaged, IBufferElement {
     ThrowIfBuilt();
     ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+    ThrowIfReserved<T>(displayName);
     var elementSize = Unsafe.SizeOf<T>();
     var capacity = inlineCapacity ?? BufferHeader.DefaultInlineCapacity(elementSize);
     ArgumentOutOfRangeException.ThrowIfNegative(capacity, nameof(inlineCapacity));
@@ -57,6 +58,7 @@ public sealed partial class RuntimeBuilder {
     _byType.Add(key, new RegisteredComponent(typeof(T), id, (int)rowSize, false, displayName) {
       ElementSize = elementSize,
       InlineCapacity = capacity,
+      IsCleanup = default(T) is ICleanupComponent,
       LayoutHash = layoutHash
     });
     return this;

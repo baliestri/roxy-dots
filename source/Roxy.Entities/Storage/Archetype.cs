@@ -16,6 +16,12 @@ internal sealed partial class Archetype {
   internal ArchetypeSignature Signature { get; }
   internal ChunkLayout Layout { get; }
 
+  /// <summary>Whether destroying an entity leaves something to clean up.</summary>
+  internal bool HasCleanup { get; init; }
+
+  /// <summary>Whether its entities were destroyed, and have only cleanup components left.</summary>
+  internal bool IsAwaitingCleanup { get; init; }
+
   internal bool Contains(ComponentTypeId id) {
     var ids = Signature.Ids;
     var lower = 0;

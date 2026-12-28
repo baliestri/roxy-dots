@@ -61,6 +61,8 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   creating entities with them by playing a command buffer back and with a blueprint all at once, appending half of them
   with commands, and writing and restoring a snapshot.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
+- **Cleanup components:** destroying entities with two components, directly and with commands, when neither is a
+  [cleanup component](Cleanup-Components.md) and when one is, which includes removing it afterwards. Reported per entity.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
   changes, and recording and playing back the creation of entities with one component, to compare with the
   immediate equivalent.

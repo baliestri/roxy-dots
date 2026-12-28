@@ -52,7 +52,7 @@ public sealed partial class World {
   }
 
   private void WriteSnapshotCore(IBufferWriter<byte> destination, bool includeResources) {
-    var mapLength = checked(_components.Count + 1);
+    var mapLength = _components.IdLimit;
     int[]? rentedMap = null;
     int[]? rentedOrder = null;
     var componentToSnapshot = mapLength <= 256
@@ -246,6 +246,7 @@ public sealed partial class World {
     ReadEntityTable(ref reader, header.EntitySlotCount, header.FreeHead);
     ReadArchetypeBlocks(ref reader, header.ArchetypeCount, components, in references);
     _entities.ValidateRestoredTable();
+    FreeRestoredWithNothingToCleanUp();
     ReadResourcesSection(ref reader, header.ResourceCount,
       includeResources && (header.Flags & FLAG_INCLUDE_RESOURCES) != 0, hasLayout, in references);
 
@@ -349,6 +350,7 @@ public sealed partial class World {
         columns[index] = components[compIndex];
       }
 
+      DropWhatIsNotCleanedUp(columns);
       var archetype = _archetypes.GetOrCreate(CollectTargetIds(columns));
       var chunkCount = reader.ReadInt32();
       if (chunkCount <= 0) {
@@ -357,6 +359,37 @@ public sealed partial class World {
 
       for (var chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++)
         ReadChunkBlock(ref reader, archetype, columns, in references);
+    }
+  }
+
+  // A type can have stopped being a cleanup component since the snapshot. A destroyed entity then has nothing left to
+  // clean up in it, and keeps the others.
+  private void DropWhatIsNotCleanedUp(RestoredType<RegisteredComponent>[] columns) {
+    var awaitingCleanup = _components.AwaitingCleanup.Id;
+    if (!Array.Exists(columns, column => !column.IsDropped && column.Target.Id == awaitingCleanup)) {
+      return;
+    }
+
+    foreach (ref var column in columns.AsSpan())
+      if (column is { IsDropped: false, Target.IsCleanup: false } &&
+          column.Target.Id != awaitingCleanup) {
+        column = column with { IsDropped = true };
+      }
+  }
+
+  // Such an entity would await a removal that nobody can make. It waits for the whole table to be restored, because
+  // freeing it changes the list of free slots.
+  private void FreeRestoredWithNothingToCleanUp() {
+    if (_awaitingCleanupCount == 0) {
+      return;
+    }
+
+    var archetype = _archetypes.GetOrCreate([_components.AwaitingCleanup.Id]);
+    while (archetype.Chunks.Count != 0) {
+      var chunk = archetype.Chunks[^1];
+      var row = chunk.Count - 1;
+      Free(chunk.ReadEntity(row), new EntityLocation(chunk.Id, (uint)row), chunk);
+      _awaitingCleanupCount--;
     }
   }
 
@@ -409,6 +442,10 @@ public sealed partial class World {
       var generation = entities.ReadUInt32();
       _entities.BindRestoredEntity(index, generation, new EntityLocation(chunk.Id, (uint)row));
       chunk.WriteEntity(row, new Entity(Id, index, generation));
+    }
+
+    if (archetype.IsAwaitingCleanup) {
+      _awaitingCleanupCount += (uint)rows.Count;
     }
 
     foreach (ref readonly var column in columns.AsSpan())

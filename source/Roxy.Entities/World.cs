@@ -27,6 +27,9 @@ public sealed partial class World : IDisposable {
   private readonly ResourceStore _resources;
   private readonly TransitionPlanner _transitions;
 
+  // The entities that were destroyed and still have cleanup components. The entity table counts them as alive.
+  private uint _awaitingCleanupCount;
+
   internal World(ComponentRegistry components, INativeAllocator allocator, PreparationFaults? faults,
     WorkerPool? workers = null, ResourceRegistry? registeredResources = null) {
     Id = WorldIdIssuer.Shared.Next();
@@ -55,12 +58,15 @@ public sealed partial class World : IDisposable {
   /// <summary>The pool of the runtime that created this World, or null. Disposing the World leaves it alone.</summary>
   internal WorkerPool? Workers { get; }
 
-  /// <summary>The number of living entities.</summary>
+  /// <summary>
+  ///   The number of living entities. The ones that await cleanup are in
+  ///   <see cref="WorldStatistics.AwaitingCleanupCount" />.
+  /// </summary>
   public uint EntityCount {
     get
     {
       EnsureAlive();
-      return _entities.AliveCount;
+      return _entities.AliveCount - _awaitingCleanupCount;
     }
   }
 
@@ -76,10 +82,25 @@ public sealed partial class World : IDisposable {
     _resources.Dispose();
   }
 
-  /// <summary>Whether the entity belongs to this World and is alive. Handles of other Worlds are accepted.</summary>
+  /// <summary>
+  ///   Whether the entity belongs to this World and is alive. Handles of other Worlds are accepted. A destroyed entity is
+  ///   not alive, even while it has cleanup components; see <see cref="IsAwaitingCleanup" />.
+  /// </summary>
   public bool Exists(Entity entity) {
     EnsureAlive();
-    return entity.WorldId == Id && _entities.TryLocate(entity.Index, entity.Generation, out var _);
+    return entity.WorldId == Id && _entities.TryLocate(entity.Index, entity.Generation, out var location) &&
+           (_awaitingCleanupCount == 0 || !_chunks.Resolve(location.ChunkId).Archetype.IsAwaitingCleanup);
+  }
+
+  /// <summary>
+  ///   Whether the entity belongs to this World and was destroyed, but still has cleanup components. It is freed when the
+  ///   last one is removed. Handles of other Worlds are accepted.
+  /// </summary>
+  public bool IsAwaitingCleanup(Entity entity) {
+    EnsureAlive();
+    return _awaitingCleanupCount != 0 && entity.WorldId == Id &&
+           _entities.TryLocate(entity.Index, entity.Generation, out var location) &&
+           _chunks.Resolve(location.ChunkId).Archetype.IsAwaitingCleanup;
   }
 
   internal EntityLocation RequireLocation(Entity entity) {
@@ -94,11 +115,18 @@ public sealed partial class World : IDisposable {
     }
 
     if (!_entities.TryLocate(entity.Index, entity.Generation, out var location)) {
-      throw new InvalidOperationException("Entity is not alive.");
+      throw NotAlive();
     }
 
     return location;
   }
+
+  /// <summary>
+  ///   The error of a destroyed entity. One that awaits cleanup gives it too, for everything but the cleanup components
+  ///   it still has.
+  /// </summary>
+  private static InvalidOperationException NotAlive()
+    => new("Entity is not alive.");
 
   private void EnsureAlive()
     => ObjectDisposedException.ThrowIf(_access.IsDisposed, this);

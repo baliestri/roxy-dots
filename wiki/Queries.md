@@ -29,6 +29,8 @@ A complete program that combines a query with a command buffer is on the
   and write is rejected.
 - [Optional components](#optional-components), [change filters](#change-filters), and
   [components that can be disabled](#components-that-can-be-disabled) refine the selection further.
+- An entity that was destroyed and still has [cleanup components](Cleanup-Components.md#finding-what-to-release) is
+  selected by the queries that require one of them. A query that requires nothing selects only living entities.
 - [Lookups](#lookups) authorize access to a component of any entity, not only of the selected ones.
 - A chunk only hands out spans for declared components: `Write<T>` on a read-only declaration is rejected,
   and `PreparedQuery.Read()` is rejected for a plan that declares writes. Access is never elevated.

@@ -204,6 +204,17 @@ internal sealed partial class ChunkStore : IDisposable {
     }
   }
 
+  /// <summary>
+  ///   Does what <see cref="ReleaseBuffers(ChunkDescriptor, int)" /> does, for the buffers that did not move with the row
+  ///   to an entity of <paramref name="destination" />.
+  /// </summary>
+  internal unsafe void ReleaseBuffersLeftBy(ChunkDescriptor chunk, int row, Archetype destination) {
+    foreach (ref readonly var column in chunk.Archetype.Layout.BufferColumns)
+      if (!destination.Contains(column.Id)) {
+        Buffers.Release(chunk.BufferAt(in column, row), column.ElementSize);
+      }
+  }
+
   /// <summary>Does what <see cref="ReleaseBuffers(ChunkDescriptor, int)" /> does, for one component, if it is a buffer.</summary>
   internal void ReleaseBuffer(ChunkDescriptor chunk, int row, in RegisteredComponent component) {
     if (component.IsBuffer) {

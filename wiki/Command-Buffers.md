@@ -120,6 +120,8 @@ public readonly struct Player : IComponent
 - Values are copied as a shallow snapshot of the struct bytes when recorded; later changes to the source do
   not affect the command, and pointers inside a component keep no ownership. `Add<T>` without a value
   zero-initializes data at playback without running a constructor. `Set` never adds or migrates.
+- `Destroy` leaves the [cleanup components](Cleanup-Components.md) of the entity. The commands that follow can still set
+  and remove them; any other command on it fails with `EntityNotAlive`.
 - `AddBuffer`, `SetBuffer`, and `AppendToBuffer` do the same for the elements of a
   [buffer](Buffers.md#creating-and-changing-with-commands).
 

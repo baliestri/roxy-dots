@@ -51,7 +51,7 @@ public sealed partial class World {
     var chunk = ResolveComponent<T>(token, entity, requiredKind, out var component, out var row);
     if (!chunk.Archetype.Contains(component.Id) ||
         !component.IsValue) {
-      ThrowNoValue(component.IsBuffer);
+      ThrowNoValue(chunk.Archetype, in component);
     }
 
     var column = chunk.Archetype.Layout.GetColumn(component.Id);
@@ -65,10 +65,16 @@ public sealed partial class World {
 
   // Apart from its only caller, which is on the path of every value a scope hands out.
   [DoesNotReturn]
-  private static void ThrowNoValue(bool isBuffer)
-    => throw (isBuffer
+  private static void ThrowNoValue(Archetype archetype, in RegisteredComponent component) {
+    if (archetype.IsAwaitingCleanup &&
+        !archetype.Contains(component.Id)) {
+      throw NotAlive();
+    }
+
+    throw component.IsBuffer
       ? RegisteredComponent.BufferUsedAsValue()
-      : new InvalidOperationException("Component is absent or has no data storage."));
+      : new InvalidOperationException("Component is absent or has no data storage.");
+  }
 
   private ChunkDescriptor ResolveComponent<T>(AccessToken token, Entity entity, AccessKind requiredKind,
     out RegisteredComponent component, out int row) where T : unmanaged, IComponent {

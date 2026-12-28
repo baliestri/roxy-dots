@@ -23,7 +23,7 @@ internal sealed class QueryRegistry(ComponentRegistry components, PreparationFau
     faults.Before(PreparationStage.QueryPlan);
     var plan = new QueryPlan(this, id, definition);
     foreach (var archetype in archetypes) {
-      if (!QueryMatcher.Matches(archetype.Signature, definition.Selector)) {
+      if (!QueryMatcher.Matches(archetype, definition.Selector)) {
         continue;
       }
 
@@ -49,7 +49,7 @@ internal sealed class QueryRegistry(ComponentRegistry components, PreparationFau
   internal QueryArchetypeUpdate[] PrepareArchetype(Archetype archetype) {
     var count = 0;
     foreach (var plan in _plans)
-      if (QueryMatcher.Matches(archetype.Signature, plan.Definition.Selector)) {
+      if (QueryMatcher.Matches(archetype, plan.Definition.Selector)) {
         count = checked(count + 1);
       }
 
@@ -57,7 +57,7 @@ internal sealed class QueryRegistry(ComponentRegistry components, PreparationFau
     var updates = new QueryArchetypeUpdate[count];
     var index = 0;
     foreach (var plan in _plans) {
-      if (!QueryMatcher.Matches(archetype.Signature, plan.Definition.Selector)) {
+      if (!QueryMatcher.Matches(archetype, plan.Definition.Selector)) {
         continue;
       }
 
@@ -98,7 +98,7 @@ internal sealed class QueryRegistry(ComponentRegistry components, PreparationFau
         if (archetype.Id == 0 ||
             archetype.Id > (uint)archetypes.Count ||
             !ReferenceEquals(archetypes[(int)archetype.Id - 1], archetype) ||
-            !QueryMatcher.Matches(archetype.Signature, plan.Definition.Selector) ||
+            !QueryMatcher.Matches(archetype, plan.Definition.Selector) ||
             !seen.Add(archetype)) {
           throw new InvalidOperationException("Query binding has an unpublished, duplicate or incompatible archetype.");
         }
@@ -128,7 +128,7 @@ internal sealed class QueryRegistry(ComponentRegistry components, PreparationFau
       }
 
       foreach (var archetype in archetypes)
-        if (QueryMatcher.Matches(archetype.Signature, plan.Definition.Selector) != seen.Contains(archetype)) {
+        if (QueryMatcher.Matches(archetype, plan.Definition.Selector) != seen.Contains(archetype)) {
           throw new InvalidOperationException("Query binding is missing a matching archetype.");
         }
 

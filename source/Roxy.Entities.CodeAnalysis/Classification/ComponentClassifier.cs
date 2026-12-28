@@ -54,19 +54,14 @@ internal static class ComponentClassifier {
       return Invalid(DiagnosticIds.INVALID_BUFFER_ELEMENT, location, type);
     }
 
-    if (isTag) {
-      foreach (var member in type.GetMembers())
-        if (member is IFieldSymbol { IsStatic: false }) {
-          return Invalid(DiagnosticIds.TAG_WITH_FIELDS, location, type);
-        }
+    if (!isBuffer &&
+        KnownTypes.Implements(type, KnownTypes.CLEANUP_INTERFACE) &&
+        KnownTypes.Implements(type, KnownTypes.ENABLEABLE_INTERFACE)) {
+      return Invalid(DiagnosticIds.ENABLEABLE_CLEANUP, location, type);
     }
-    else if (!type.IsUnmanagedType) {
-      return Invalid(DiagnosticIds.MANAGED_COMPONENT, location, type);
-    }
-    else if (type.DeclaringSyntaxReferences.Length != 0 &&
-             IsOversized(type, isBuffer, inlineCapacity)) {
-      // The size is a lower bound, so a component reported here can never share a chunk with its entity.
-      return Invalid(DiagnosticIds.OVERSIZED_COMPONENT, location, type);
+
+    if (FindDataError(type, isTag, isBuffer, inlineCapacity) is { } error) {
+      return Invalid(error, location, type);
     }
 
     if (!IsAccessibleFromAssembly(type)) {
@@ -85,6 +80,24 @@ internal static class ComponentClassifier {
   /// <summary>True for a component that the module of <paramref name="assembly" /> registers without being asked.</summary>
   internal static bool IsRegisteredLocally(INamedTypeSymbol type, IAssemblySymbol assembly)
     => !type.IsGenericType && SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, assembly);
+
+  // The rule that the fields of the type break, if there is one.
+  private static string? FindDataError(INamedTypeSymbol type, bool isTag, bool isBuffer, int? inlineCapacity) {
+    if (isTag) {
+      return type.GetMembers().Any(static member => member is IFieldSymbol { IsStatic: false })
+        ? DiagnosticIds.TAG_WITH_FIELDS
+        : null;
+    }
+
+    if (!type.IsUnmanagedType) {
+      return DiagnosticIds.MANAGED_COMPONENT;
+    }
+
+    // The size is a lower bound, so a component reported here can never share a chunk with its entity.
+    return type.DeclaringSyntaxReferences.Length != 0 && IsOversized(type, isBuffer, inlineCapacity)
+      ? DiagnosticIds.OVERSIZED_COMPONENT
+      : null;
+  }
 
   // Without a capacity of its own, a buffer has at most 128 bytes of elements in the chunk, so only the size of one
   // element counts.

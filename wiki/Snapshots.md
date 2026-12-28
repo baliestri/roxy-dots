@@ -89,6 +89,8 @@ public struct Score
   - for each archetype that has entities, its components and the rows of its chunks: the entities, the bytes of
     every component column, the length and the elements of every [buffer](Buffers.md), and which rows have each
     [enableable component](Queries.md) enabled;
+  - the entities that were destroyed and
+    [still have cleanup components](Cleanup-Components.md#after-restoring-a-snapshot), with these components;
   - the change version of the World and of each column, so that change filters behave the same after a
     restore;
   - unless `IncludeResources` is false, the resources registered with `[RegistersResource<T>]` on a module or with
@@ -414,6 +416,8 @@ suits data that no function by type can describe:
 - A snapshot starts with `ROXY` and a format version. This release writes version 3, which adds buffers, and still
   reads version 2, which has none, and version 1, written by Roxy 1.0, without comparing hashes. Any other version
   throws `InvalidDataException`, so an older release does not read a snapshot of this one.
+- A release without [cleanup components](Cleanup-Components.md) reads version 3 only while no entity awaited cleanup.
+  With one, it throws `InvalidOperationException`, because `Roxy.Entities.AwaitingCleanup` is not registered there.
 - Counts and names are little-endian and UTF-8. Component and resource bytes are in the memory layout of the
   machine that wrote them; every [supported platform](Getting-Started.md#requirements) is little-endian, so
   snapshots move between them when the types have the same layout.

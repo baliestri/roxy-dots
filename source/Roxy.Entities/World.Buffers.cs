@@ -30,7 +30,9 @@ public sealed partial class World {
     where T : unmanaged, IBufferElement {
     var chunk = ResolveComponent<T>(token, entity, kind, out var component, out var row);
     if (!chunk.Archetype.Layout.TryGetColumn(component.Id, out var column)) {
-      throw new InvalidOperationException("Component is absent or has no data storage.");
+      throw chunk.Archetype.IsAwaitingCleanup
+        ? NotAlive()
+        : new InvalidOperationException("Component is absent or has no data storage.");
     }
 
     if (kind == AccessKind.Write) {
@@ -84,6 +86,10 @@ public sealed partial class World {
     _access.EnsureActive(token, AccessKind.Structural);
     var location = RequireLocation(entity);
     var source = _chunks.Resolve(location.ChunkId);
+    if (source.Archetype.IsAwaitingCleanup) {
+      throw NotAlive();
+    }
+
     var plan = _transitions.Add(source.Archetype, component);
     var header = default(BufferHeader);
     var published = false;

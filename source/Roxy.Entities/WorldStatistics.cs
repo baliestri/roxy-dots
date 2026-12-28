@@ -21,6 +21,12 @@ public readonly record struct WorldStatistics(
   long PeakPayloadBytes,
   long GrowthEvents
 ) {
+  /// <summary>
+  ///   Destroyed entities that still have cleanup components, which <see cref="EntityCount" /> leaves out. A number that
+  ///   keeps growing means that something is never released.
+  /// </summary>
+  public uint AwaitingCleanupCount { get; init; }
+
   /// <summary>Prepared queries published in this World.</summary>
   public int QueryPlanCount { get; init; }
 

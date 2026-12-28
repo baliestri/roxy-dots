@@ -24,6 +24,32 @@ internal sealed class TransitionPlanner {
   internal TransitionPlan Remove(Archetype source, RegisteredComponent component)
     => GetOrCreate(source, component, false);
 
+  /// <summary>
+  ///   Where an entity with cleanup components goes when it is destroyed: the archetype of those components and the tag.
+  /// </summary>
+  internal TransitionPlan Destroy(Archetype source) {
+    _registry.Validate(source);
+    // No component has the default identifier, so it stands for all the ones that leave.
+    var key = (source.Id, default(ComponentTypeId).Value, false);
+    if (_cache.TryGetValue(key, out var existing)) {
+      return existing;
+    }
+
+    if (!source.HasCleanup ||
+        source.IsAwaitingCleanup) {
+      throw new InvalidOperationException("Archetype has nothing to clean up, or already awaits it.");
+    }
+
+    var ids = new List<ComponentTypeId>(source.Signature.Ids.Length + 1);
+    foreach (var id in source.Signature.Ids)
+      if (_registry.Resolve(id).IsCleanup) {
+        ids.Add(id);
+      }
+
+    ids.Add(_registry.AwaitingCleanup);
+    return Publish(key, source, CollectionsMarshal.AsSpan(ids));
+  }
+
   private TransitionPlan GetOrCreate(Archetype source, RegisteredComponent component, bool add) {
     _registry.Validate(source);
     var local = _registry.Resolve(component.Id);
@@ -40,7 +66,11 @@ internal sealed class TransitionPlanner {
       return existing;
     }
 
-    var ids = MergeIds(source.Signature.Ids, component.Id, add);
+    return Publish(key, source, MergeIds(source.Signature.Ids, component.Id, add));
+  }
+
+  private TransitionPlan Publish((uint Source, int Component, bool Add) key, Archetype source,
+    ReadOnlySpan<ComponentTypeId> ids) {
     var destination = _registry.GetOrCreate(ids);
     var plan = CreatePlan(source, destination);
     _cache.EnsureCapacity(checked(_cache.Count + 1));

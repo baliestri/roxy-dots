@@ -18,6 +18,7 @@ internal static class Program {
       PrintContext(quick);
       QueryBenchmarks.Run(quick);
       StorageBenchmarks.Run(quick);
+      CleanupBenchmarks.Run(quick);
       CommandBenchmarks.Run(quick);
       CreationBenchmarks.Run(quick);
       BufferBenchmarks.Run(quick);
