@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -28,6 +29,13 @@ internal static class NativeMemoryHelper {
 
     return (void*)address;
   }
+
+  // Not ObjectDisposedException.ThrowIf: it takes an object or a Type, so a name is reported as System.String, and
+  // on .NET 10 compiling a caller of the Type overload allocates on the calling thread.
+  [DoesNotReturn]
+  [MethodImpl(MethodImplOptions.NoInlining)]
+  internal static void ThrowDisposed(string collection)
+    => throw new ObjectDisposedException(collection);
 
   internal static JobHandle ScheduleFree(INativeAllocator allocator, nint address, JobHandle dependency) {
     if (address == 0) {

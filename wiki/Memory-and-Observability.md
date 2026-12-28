@@ -55,8 +55,9 @@ Tests measure zero managed allocation, after warm-up, for:
 - scoped access through `World.Read()` and `World.Write()`;
 - prepared query traversal over several chunks, with typed access and with column handles, including
   traversals with a change filter and with row checks for components that can be disabled;
-- generated system runners, with and without resources, with optional components, with a change filter, and
-  over components that can be disabled;
+- generated system runners, with and without resources, with optional components, with lookups, with a change
+  filter, and over components that can be disabled;
+- finding components of other entities through a lookup, in sequential and parallel traversals;
 - parallel traversal of a query and parallel system runners, with and without workers, including the ones that
   record commands into a buffer with capacity, measured on the calling thread; what the worker threads
   allocate is not measured;
@@ -65,6 +66,10 @@ Tests measure zero managed allocation, after warm-up, for:
 - recording into reserved command buffer capacity, including creations, commands on deferred entities, and
   enabling or disabling;
 - `Set` playback and enabling or disabling playback on existing entities;
+- playback that creates entities [with their components in one step](Command-Buffers.md#creating-with-components-in-one-step),
+  into chunks with room;
+- creating entities from a [blueprint](Components-and-Storage.md#creating-with-components), one by one or many at once,
+  into chunks with room;
 - scheduling and completing [jobs](Jobs.md) of every kind, with dependencies, measured on the calling thread;
 - creating, filling, and disposing [native collections](Native-Collections.md) allocated from an arena, including
   disposal scheduled after a job;

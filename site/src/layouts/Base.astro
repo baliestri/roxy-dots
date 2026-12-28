@@ -1,0 +1,64 @@
+---
+import icon from "../../../docs/brand/icon-128.png";
+import preview from "../../../docs/brand/social-preview.png";
+import SearchDialog from "../components/SearchDialog.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import { newest } from "../lib/docs.ts";
+import { SITE } from "../lib/site.ts";
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  /** The address search engines should keep. */
+  canonical: string;
+  /** The version the search looks in. */
+  version?: string;
+  noIndex?: boolean;
+}
+
+const { title, description, canonical, version = newest.name, noIndex = false } = Astro.props;
+const canonicalUrl = new URL(canonical, Astro.site).href.replace(/\/$/, canonical === "/" ? "/" : "");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noIndex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonicalUrl} />}
+    <link rel="icon" type="image/png" href={icon.src} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={new URL(preview.src, Astro.site).href} />
+    <meta property="og:image:width" content={String(preview.width)} />
+    <meta property="og:image:height" content={String(preview.height)} />
+    <meta property="og:image:alt" content="Roxy DOTS: a data-oriented ECS for .NET, independent of any engine." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script is:inline>
+      // Before the page is drawn, so that it does not flash in the other theme.
+      const theme = localStorage.getItem("theme");
+      if (theme) document.documentElement.dataset.theme = theme;
+    </script>
+  </head>
+  <body class="flex min-h-dvh flex-col">
+    <a
+      href="#content"
+      class="bg-accent text-on-accent sr-only z-50 rounded-md px-4 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+    >
+      Skip to content
+    </a>
+    <SiteHeader />
+    <div class="flex-1">
+      <slot />
+    </div>
+    <SiteFooter />
+    <SearchDialog version={version} />
+  </body>
+</html>

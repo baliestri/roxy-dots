@@ -51,6 +51,8 @@ pack() {
   nuspec=$(unzip -p "$nupkg" "${package_id}.nuspec")
   grep -Fq "<version>${version}</version>" <<<"$nuspec" || fail "The manifest of '${nupkg}' is not at '${version}'."
 
+  grep -Fq '<icon>icon.png</icon>' <<<"$nuspec" || fail "The manifest of '${nupkg}' does not declare its icon."
+
   local entries frameworks framework entry
   entries=$(unzip -Z1 "$nupkg")
   IFS=';' read -ra frameworks <<<"$target_frameworks"
@@ -58,7 +60,7 @@ pack() {
   for framework in "${frameworks[@]}"; do
     require_entry "$nupkg" "$entries" "lib/${framework}/${package_id}.dll"
   done
-  for entry in README.md LICENSE.md "$@"; do
+  for entry in README.md LICENSE.md icon.png "$@"; do
     require_entry "$nupkg" "$entries" "$entry"
   done
 }

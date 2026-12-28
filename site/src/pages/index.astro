@@ -1,0 +1,63 @@
+---
+import logoDark from "../../../docs/brand/logo-dark.png";
+import logoLight from "../../../docs/brand/logo-light.png";
+import Base from "../layouts/Base.astro";
+import { newest } from "../lib/docs.ts";
+import { SITE } from "../lib/site.ts";
+
+const links = [
+  { href: "/docs", title: "Documentation", text: "Guides and reference of every version." },
+  { href: "/changelog", title: "Changelog", text: `What changed up to ${newest.name}.` },
+  { href: SITE.samples, title: "Samples", text: "Small games that run in the browser." }
+];
+---
+
+<Base title={`${SITE.name} — a data-oriented ECS for .NET`} description={SITE.description} canonical="/">
+  <main id="content" class="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-24">
+    <h1>
+      <img
+        src={logoLight.src}
+        alt="Roxy DOTS"
+        width={logoLight.width}
+        height={logoLight.height}
+        class="h-auto w-full max-w-lg dark:hidden"
+      />
+      <img
+        src={logoDark.src}
+        alt="Roxy DOTS"
+        width={logoDark.width}
+        height={logoDark.height}
+        class="hidden h-auto w-full max-w-lg dark:block"
+      />
+    </h1>
+    <p class="mt-10 text-2xl leading-snug font-semibold text-balance sm:text-3xl">
+      A data-oriented ECS for .NET, independent of any engine.
+    </p>
+    <p class="text-muted mt-4 max-w-2xl text-lg">
+      Entities, components, and systems stored and processed the data-oriented way, in plain .NET. It fits inside any
+      game framework or engine, or inside something that is not a game at all.
+    </p>
+    <pre class="border-line bg-code mt-8 w-fit max-w-full overflow-x-auto rounded-md border px-4 py-3 font-mono text-sm"><code>dotnet add package Roxy.Entities</code></pre>
+    <div class="mt-8 flex flex-wrap gap-3">
+      <a
+        href="/docs/getting-started"
+        class="bg-accent text-on-accent hover:bg-accent-strong rounded-md px-5 py-2.5 font-semibold"
+      >
+        Get started
+      </a>
+      <a href={SITE.package} class="border-line-strong hover:border-accent rounded-md border px-5 py-2.5 font-semibold">
+        NuGet
+      </a>
+    </div>
+    <ul class="mt-16 grid gap-4 sm:grid-cols-3">
+      {links.map((link) => (
+        <li>
+          <a href={link.href} class="border-line hover:border-accent block h-full rounded-md border p-5">
+            <span class="text-accent font-semibold">{link.title}</span>
+            <span class="text-muted mt-1 block text-sm">{link.text}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </main>
+</Base>

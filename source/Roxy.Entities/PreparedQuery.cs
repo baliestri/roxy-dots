@@ -36,6 +36,10 @@ public sealed class PreparedQuery {
     throw new InvalidOperationException("Query does not declare access to the requested component.");
   }
 
+  /// <summary>Resolves a declared lookup once. Fails when <typeparamref name="T" /> has no declared lookup.</summary>
+  public QueryLookup<T> Lookup<T>() where T : unmanaged, IComponent
+    => new(_plan, _plan.Definition.Lookups.Require(_owner.ResolveQueryComponent<T>().Id, QueryAccessMode.Read));
+
   /// <summary>
   ///   Acquires read access and starts a traversal. Fails when the query declares writes or the access conflicts with
   ///   an active one. Dispose the scope to end the access.

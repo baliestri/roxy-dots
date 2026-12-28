@@ -50,7 +50,7 @@ public sealed partial class World {
 
     _queries.Validate(plan);
     if (kind == AccessKind.Read &&
-        plan.Definition.Access.HasWrites) {
+        plan.Definition.HasWrites) {
       throw new InvalidOperationException("A query declaring writes cannot acquire Read access.");
     }
   }

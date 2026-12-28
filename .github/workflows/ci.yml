@@ -81,6 +81,7 @@ jobs:
               - 'source/Roxy.Entities.Stride/**'
               - 'tests/Roxy.Entities.Stride.*/**'
               - 'LICENSE.md'
+              - 'docs/brand/icon-128.png'
             packaging:
               - 'source/!(Roxy.Entities.Stride)/**'
               - 'Directory.Build.props'
@@ -88,6 +89,7 @@ jobs:
               - 'global.json'
               - 'NuGet.config'
               - 'LICENSE.md'
+              - 'docs/brand/icon-128.png'
               - '{tests,benchmarks}/!(Roxy.Entities.Stride.*)/packages.lock.json'
             changelog:
               - 'cliff.toml'

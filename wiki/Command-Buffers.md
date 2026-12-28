@@ -157,14 +157,14 @@ public readonly struct Player : IComponent
   after `Destroy` of the same deferred entity fails with `EntityNotAlive`.
 - After playback, `Resolve(deferred)` returns the created entity; `TryResolve` does the same without throwing.
 
-  | Situation | `Resolve` | `TryResolve` |
-  | --- | --- | --- |
-  | Before playback | throws | false |
-  | Playback completed | the entity | true |
-  | Playback failed after the creation was applied | the entity | true |
-  | Playback failed before reaching the creation | throws | false |
-  | After `Reset`, or a value of another buffer | throws | false |
-  | A value created inside a parallel system | throws | false |
+  | Situation                                      | `Resolve`  | `TryResolve` |
+  | ---------------------------------------------- | ---------- | ------------ |
+  | Before playback                                | throws     | false        |
+  | Playback completed                             | the entity | true         |
+  | Playback failed after the creation was applied | the entity | true         |
+  | Playback failed before reaching the creation   | throws     | false        |
+  | After `Reset`, or a value of another buffer    | throws     | false        |
+  | A value created inside a parallel system       | throws     | false        |
 
 - There is no rollback. When playback fails, the entities created by the applied prefix stay in the World, and
   they still resolve so the application can clean them up.
@@ -172,8 +172,31 @@ public readonly struct Player : IComponent
 - Resolution keeps working after the buffer is disposed, like `LastResult`.
 - A reference to an entity that does not exist yet cannot be recorded inside a component value. Play the buffer
   back, resolve the entity, and record the reference in a second pass.
-- Each recorded `Add` migrates the new entity to another archetype at playback, as the same calls on the World
-  would. There is no creation with a whole set of components at once.
+
+### Creating with components in one step
+
+Playback applies a creation and the `Add` commands recorded right after it for the same entity in one step. The
+entity goes directly to the archetype with all those components, instead of migrating once per component. There is
+nothing to ask for: record the components right after `Create()`.
+
+```csharp
+var enemy = commands.Create();
+commands.Add<Enemy>(enemy);
+commands.Add(enemy, new Position { Value = spawnPoint });
+commands.Add<Shield>(enemy);               // created here with the three components
+commands.SetEnabled<Shield>(enemy, false); // any other command ends the group
+```
+
+- The first command that is not an `Add` of the same entity ends the group. A component added later migrates the
+  entity, as it does for any other entity, so record commands on other entities before or after the whole set.
+- `Set`, `Remove`, `SetEnabled`, and `Destroy` also end it, and are applied to the created entity as usual.
+- Results do not change. Each command of a group counts in `AppliedCount` and in the statistics, and a failure is
+  reported at the command that caused it. When a group cannot be applied, for example because memory ran out, its
+  commands are applied one by one.
+- The archetypes with only some of the components are not created, and entities already in them do not look changed
+  to a [change filter](Queries.md#change-filters).
+- On the World, `Create` followed by `Add` still migrates once per component, because each call takes effect at once.
+  A [blueprint](Components-and-Storage.md#creating-with-components) creates entities there with all their components.
 
 ## Capacity
 

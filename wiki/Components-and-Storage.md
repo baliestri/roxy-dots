@@ -27,11 +27,59 @@
 
 - An `Entity` is a transient handle bound to the World that created it. Stale handles and cross-World
   operations are rejected.
-- `Create` starts with an empty composition. `Add<T>(entity)` initializes data with `default(T)`, without
-  calling a user-defined constructor; `Add(entity, in value)` supplies data explicitly.
+- `Create` starts with an empty composition; a [blueprint](#creating-with-components) starts with a whole set.
+- `Add<T>(entity)` initializes data with `default(T)`, without calling a user-defined constructor;
+  `Add(entity, in value)` supplies data explicitly.
 - `Set` replaces an existing component and never adds one.
 - Duplicate adds and missing removes or accesses fail rather than behaving as upserts.
 - `Add`, `Remove`, `Create`, and `Destroy` are structural changes: they may move the entity to another chunk.
+
+## Creating with components
+
+`Create` followed by `Add` moves the entity once per component. A blueprint describes the whole set once, and creates
+entities directly where they end up:
+
+```csharp
+var colonist = world.Blueprint()
+  .Add<Colonist>()                       // a tag
+  .Add<Position>()                       // starts with zero bytes
+  .Add(new Speed { Value = 4.6f })       // starts with this value
+  .AddDisabled<Selected>()               // starts disabled
+  .Prepare();
+
+var one = colonist.Create();
+var other = colonist.Create(new Position { Value = spawnPoint });
+```
+
+- `Prepare` finds the archetype, so keep the blueprint and use it again. It belongs to its World, does not change when
+  the builder does, and fails after the World is disposed.
+- `Create` takes up to four values, which replace the defaults of their components. A value for a tag, for a
+  component outside the blueprint, or for a component that already got one fails, and nothing is created.
+- `Prepare`, `Create`, and `CreateMany` are structural: they fail while any access is active. From a system, record the
+  creation in a [command buffer](Command-Buffers.md#creating-with-components-in-one-step), which also creates the
+  entity in one step.
+
+`CreateMany` creates all the entities at once, and lets their values be filled in chunk by chunk:
+
+```csharp
+using (var created = colonist.CreateMany(10_000))
+{
+  foreach (var chunk in created)
+  {
+    var positions = chunk.Write<Position>();
+    for (var row = 0; row < positions.Length; row++)
+    {
+      positions[row].Value = NextSpawnPoint();
+    }
+  }
+}
+```
+
+- The entities exist with their defaults when `CreateMany` returns, so filling them in is optional. It creates all of
+  them or, when it fails, none.
+- A chunk shows only the new entities, through `Entities` and `Write<T>()`, whose rows match. The order of chunks and
+  rows is not specified.
+- The scope holds exclusive access to the World until it is disposed. Do not use a span after that.
 
 ## Enabling and disabling
 

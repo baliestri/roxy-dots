@@ -1,0 +1,87 @@
+---
+import Docs from "../../layouts/Docs.astro";
+import { type DocPage, type DocVersion, loadDocs, matchingPath, newest, pagePath } from "../../lib/docs.ts";
+import { docPath, toNewestLinks } from "../../lib/routes.ts";
+
+interface Props {
+  version: DocVersion;
+  page: DocPage;
+  /** Whether this address names the version. The pages of the newest release have one of each. */
+  pinned: boolean;
+}
+
+export async function getStaticPaths() {
+  const versions = await loadDocs();
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Astro runs getStaticPaths apart from the page
+  const route = (props: Props) => ({
+    params: { path: docPath(props.page.slug, props.pinned ? props.version.name : undefined).slice(6) || undefined },
+    props
+  });
+  return versions.flatMap((version) =>
+    [...version.pages.values()].flatMap((page) => [
+      route({ version, page, pinned: true }),
+      ...(version.name === newest.name ? [route({ version, page, pinned: false })] : [])
+    ])
+  );
+}
+
+const { version, page, pinned } = Astro.props;
+const versions = await loadDocs();
+const latest = versions.find((candidate) => candidate.name === newest.name) ?? version;
+const canonical = latest.pages.has(page.slug) ? matchingPath(page.slug, latest) : docPath(page.slug, version.name);
+const description = version.navigation
+  .flatMap((group) => group.items)
+  .find((item) => item.slug === page.slug)?.description;
+const html = version.name === newest.name ? toNewestLinks(page.html, version.name) : page.html;
+// The newest release is indexed once, at the addresses without a version.
+const indexed = version.name !== newest.name || !pinned;
+---
+
+{page.slug === "" ? (
+  <Docs
+    versions={versions}
+    version={version}
+    title="Documentation"
+    description={`Guides and reference of Roxy DOTS ${version.name}.`}
+    canonical={canonical}
+  >
+    <h1 class="text-3xl font-bold tracking-tight">Documentation</h1>
+    <p class="text-muted mt-3">
+      {version.released ? `Guides and reference of ${version.name}.` : "Guides and reference of what comes next."}
+    </p>
+    {version.navigation.map((group) => (
+      <section class="mt-8">
+        <h2 class="mb-3 font-semibold">{group.label}</h2>
+        <ul class="grid gap-3 sm:grid-cols-2">
+          {group.items.map((item) => (
+            <li>
+              <a
+                href={pagePath(item.slug, version.name)}
+                class="border-line hover:border-accent block h-full rounded-md border p-4"
+              >
+                <span class="text-accent block font-semibold">{item.title}</span>
+                <span class="text-muted mt-1 block text-sm">{item.description}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </Docs>
+) : (
+  <Docs
+    versions={versions}
+    version={version}
+    title={page.title}
+    description={description ?? page.title}
+    canonical={canonical}
+    page={page}
+  >
+    <article {...(indexed ? { "data-pagefind-body": true } : {})} data-pagefind-filter={`version:${version.name}`}>
+      <h1 class="mb-8 text-3xl font-bold tracking-tight text-balance" data-pagefind-meta="title">
+        {page.title}
+      </h1>
+      <div class="prose" set:html={html} />
+    </article>
+  </Docs>
+)}

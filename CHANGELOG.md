@@ -1,5 +1,75 @@
 # Roxy DOTS Changelog
 
+## [1.4.0](https://github.com/baliestri/roxy-dots/compare/v1.3.0..v1.4.0) - 2026-12-28
+
+### ⛰️  Features
+
+- *(codeanalysis)* Generate snapshot migrations from attributes - ([9818c3f](https://github.com/baliestri/roxy-dots/commit/9818c3f03510ad0bddf7b98cfa769a57dc1892f3))
+- *(codeanalysis)* Report blueprint creations inside Execute - ([3c01d3a](https://github.com/baliestri/roxy-dots/commit/3c01d3a1b0aae3bdfa7e8ba4208e7f4228d5a29b))
+- *(codeanalysis)* Accept component lookups in systems - ([8ae8748](https://github.com/baliestri/roxy-dots/commit/8ae874848ad66eb7433ce3cb53c3b226f41ff4fe))
+- *(entities)* Migrate components and resources of older snapshots - ([b8d43d6](https://github.com/baliestri/roxy-dots/commit/b8d43d6d719361243ae2e278d359d6b3ebc5806f))
+- *(entities)* Create entities from blueprints - ([e115568](https://github.com/baliestri/roxy-dots/commit/e115568f09a3eea0f03cb2accc470bd3bd798c2e))
+- *(entities)* Look up components of any entity from a query - ([210f3c6](https://github.com/baliestri/roxy-dots/commit/210f3c6573b6943fd2b2119cb6a0d7e0383fb41b))
+- *(site)* Show the documentation, the search, and the changelog - ([fbb090d](https://github.com/baliestri/roxy-dots/commit/fbb090d8f3d307fc25656f53f7bf843b8ecfc4b8))
+- *(site)* Read the wiki and the changelog of every release - ([8453dcf](https://github.com/baliestri/roxy-dots/commit/8453dcf6119c6940c230d3b3904010d0655b0f96))
+- Add an icon to the packages - ([41b7d53](https://github.com/baliestri/roxy-dots/commit/41b7d534ce79148357cd3a079d4ab9220cc4d9d0))
+
+### 🐛 Bug Fixes
+
+- *(codeanalysis)* Report inputs less accessible than the system - ([77c6b09](https://github.com/baliestri/roxy-dots/commit/77c6b09bb994740419ffc7232069badf3bc0b43b))
+- *(codeanalysis)* Report file-local types in systems and modules - ([2ae8b39](https://github.com/baliestri/roxy-dots/commit/2ae8b390e0612c93b199c88cb90d2c804cc82c96))
+- *(codeanalysis)* Report file-local types that a module cannot name - ([1d7e8df](https://github.com/baliestri/roxy-dots/commit/1d7e8df06cced1e2bae1d3d4413da52fbcc2c360))
+- *(entities)* Split restored chunks that exceed the capacity of the target - ([7162123](https://github.com/baliestri/roxy-dots/commit/71621233a6d2ecc64e285b917f836ac04e237110))
+- *(entities)* Name the native collection in disposed errors - ([8a4acae](https://github.com/baliestri/roxy-dots/commit/8a4acaeeee5427b5214ce0010572a7a967109b08))
+- *(entities)* Avoid a JIT-time allocation in the command buffer guard - ([32fa804](https://github.com/baliestri/roxy-dots/commit/32fa804d743f9e6bed826d7d9772bab5f9ecd3a5))
+- *(godot)* Suppress a false inspection finding on tags that can be disabled - ([f397d7c](https://github.com/baliestri/roxy-dots/commit/f397d7c2e015082fb7bbe0d87e9137fcf9dcd5dc))
+
+### 📚 Documentation
+
+- *(brand)* Show Roxy in the logo, icons, and social preview - ([fbfc7e2](https://github.com/baliestri/roxy-dots/commit/fbfc7e22cb2317faf22d0c6a033af8d361d408f4))
+- *(contributing)* Describe the documentation site - ([ad01604](https://github.com/baliestri/roxy-dots/commit/ad0160403e66de4e9538314abfaca224ceb50628))
+- *(readme)* Link the documentation site and NuGet - ([258abb5](https://github.com/baliestri/roxy-dots/commit/258abb557846b96ec486f719ccbfcc365fdd47b0))
+- *(stride)* Add measured results and the sample - ([fa664d7](https://github.com/baliestri/roxy-dots/commit/fa664d791942804bfb1d2f82aebee3877b7da0f3))
+- *(wiki)* Describe the accessibility an input type needs - ([21c1b4f](https://github.com/baliestri/roxy-dots/commit/21c1b4f336f5ca405aed0b418da9919469987962))
+- *(wiki)* Add a MonoGame and FNA guide - ([56a6c52](https://github.com/baliestri/roxy-dots/commit/56a6c526f0cb4088a299240e82d6ffd2cfe2172d))
+- Align Markdown tables with oxfmt - ([e925fde](https://github.com/baliestri/roxy-dots/commit/e925fdef6fec4400edb4852a636e8a22063f16be))
+- Describe snapshot migration with modules - ([0ff1c5c](https://github.com/baliestri/roxy-dots/commit/0ff1c5c77e5401a6269549fcbeea01b94d014edf))
+- Describe snapshot migration - ([03e4aa7](https://github.com/baliestri/roxy-dots/commit/03e4aa75a348f453b3a2a7f90bb0ebc1694d932e))
+- Describe entity blueprints - ([4129625](https://github.com/baliestri/roxy-dots/commit/4129625a9c0994c4cb06189a854ea6cf6586e449))
+- Describe creation with components in one step - ([c20f3e0](https://github.com/baliestri/roxy-dots/commit/c20f3e0c1c3dda1b5ebd8cc5e3e0ee88be9f4da2))
+- Describe component lookups - ([582d6f2](https://github.com/baliestri/roxy-dots/commit/582d6f27ac51f9b446e5f5493b5535ff1bd4889f))
+- Add the logo and the social preview image - ([255ee05](https://github.com/baliestri/roxy-dots/commit/255ee05992d8f7958b6887fa1f9ce2e766bbfcc7))
+
+### ⚡ Performance
+
+- *(benchmarks)* Measure restores with a converted component - ([5af3a60](https://github.com/baliestri/roxy-dots/commit/5af3a602b264976b393d6354da56a5fc1f2cbd9d))
+- *(benchmarks)* Measure creation from blueprints - ([f9d0a18](https://github.com/baliestri/roxy-dots/commit/f9d0a1876e8ece04647b9731c45baa10ebd057fe))
+- *(benchmarks)* Measure creation by number of components - ([161c065](https://github.com/baliestri/roxy-dots/commit/161c0657ffd2ec0059dab5876f6fa494ed5cebe5))
+- *(benchmarks)* Compare lookups with random access through a scope - ([c8d6b21](https://github.com/baliestri/roxy-dots/commit/c8d6b21197c09b87c925fd0bcab8645c28dc8857))
+- *(entities)* Create recorded entities directly in their final archetype - ([1daaa76](https://github.com/baliestri/roxy-dots/commit/1daaa76104ef2e002ae75a75b8fd860095f5f69b))
+
+### 🧪 Testing
+
+- *(smoke)* Migrate a snapshot through a generated module - ([34ec7a3](https://github.com/baliestri/roxy-dots/commit/34ec7a3ec473de98c4930080751921ccc82c22be))
+- *(smoke)* Migrate a snapshot under NativeAOT and WebAssembly - ([14f84a3](https://github.com/baliestri/roxy-dots/commit/14f84a3191c8184ceed3c715e43ff590957078c1))
+- *(smoke)* Create entities from blueprints - ([e1d7e75](https://github.com/baliestri/roxy-dots/commit/e1d7e75e418c2b13897cf69f3e0239479da36046))
+- *(smoke)* Check that recorded creations skip intermediate archetypes - ([9cdd4e2](https://github.com/baliestri/roxy-dots/commit/9cdd4e283dfa76bbabf718087211841c30ef30b5))
+- *(smoke)* Run component lookups under NativeAOT and WebAssembly - ([fc1d6e7](https://github.com/baliestri/roxy-dots/commit/fc1d6e7b3a395d38081f9af4acf0f893a27afcff))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(benchmarks)* Justify component fields that are only written - ([08cbf02](https://github.com/baliestri/roxy-dots/commit/08cbf02f73711d398fc8d1f87e9fd067bec956a0))
+- *(release)* Back-merge v1.3.0 into develop - ([8c1ea27](https://github.com/baliestri/roxy-dots/commit/8c1ea278d861c07df6ee486fc8ecdffd6fa4740a))
+- *(site)* Check and publish the site - ([e4421ec](https://github.com/baliestri/roxy-dots/commit/e4421ec418aad6848d1ca9890907642543a4b020))
+- Add CODEOWNERS - ([fc9dd59](https://github.com/baliestri/roxy-dots/commit/fc9dd59e980d4e2d3856339e991a9eca9caf72f0))
+- Check the package icon - ([f373307](https://github.com/baliestri/roxy-dots/commit/f373307161b2fb5e9125cbd7b974661c1024ebfa))
+
+### Build
+
+- *(devenv)* Add the tasks of the site - ([d1f3949](https://github.com/baliestri/roxy-dots/commit/d1f3949b052047c52a382f7ae609eacf81473696))
+- *(devenv)* Format and check Markdown with oxfmt - ([10bfa85](https://github.com/baliestri/roxy-dots/commit/10bfa8529041f19f3326c63441dd1324e0f9631d))
+- *(devenv)* Replace the mise tasks with a development environment - ([2c1fe4c](https://github.com/baliestri/roxy-dots/commit/2c1fe4c14964c087ee71fa0f57359e4ceaeda2db))
+
 ## [1.3.0](https://github.com/baliestri/roxy-dots/compare/v1.2.0..v1.3.0) - 2026-12-23
 
 ### ⛰️  Features
@@ -31,6 +101,7 @@
 
 ### ⚙️ Miscellaneous Tasks
 
+- *(release)* Merge branch 'release/v1.3.0' into main - ([cc29565](https://github.com/baliestri/roxy-dots/commit/cc29565c6e121a1d56efed19d6166afde1009339))
 - *(release)* Back-merge v1.2.0 into develop - ([841035e](https://github.com/baliestri/roxy-dots/commit/841035eabc6f568c07fc0a0c1035e9abf28f49da))
 - *(stride)* Check formatting, inspection, and packaging - ([a3409d5](https://github.com/baliestri/roxy-dots/commit/a3409d599836f9bb9239fe2c2e822d5eff76ff78))
 - Validate the Stride package - ([39ac6f8](https://github.com/baliestri/roxy-dots/commit/39ac6f8645ae830cd7998553e4aa03c17b7feb62))

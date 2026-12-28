@@ -1,4 +1,13 @@
-# Roxy DOTS
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.png">
+    <img src="docs/brand/logo-light.png" alt="Roxy DOTS" width="420">
+  </picture>
+</h1>
+
+[![NuGet](https://img.shields.io/nuget/v/Roxy.Entities?logo=nuget&label=NuGet)](https://www.nuget.org/packages/Roxy.Entities)
+
+**[Documentation](https://roxy.baliestri.dev/docs)** · [Changelog](https://roxy.baliestri.dev/changelog)
 
 A data-oriented runtime for .NET, inspired by the philosophy of Unity DOTS and independent of any engine,
 renderer, physics library, or game loop.
@@ -18,10 +27,11 @@ It is not affiliated with Unity.
 An ECS foundation, usable end to end:
 
 - **Storage.** Entities are handles bound to a World. Components are unmanaged structs stored in native,
-  structure-of-arrays chunks grouped by archetype.
+  structure-of-arrays chunks grouped by archetype. A blueprint creates entities, one by one or many at once, with all
+  their components from the start.
 - **Queries.** Prepared once, they traverse chunks through spans, with read and write permissions declared up
-  front and checked. They can take optional components, deliver only the chunks that changed, and skip
-  components that are disabled without being removed.
+  front and checked. They can take optional components, look up components of other entities, deliver only the
+  chunks that changed, and skip components that are disabled without being removed.
 - **Command buffers.** Structural changes recorded as data during a traversal and applied later, in order,
   including the creation of entities.
 - **Resources.** One value per type owned by a World, outside its entities: what a singleton is elsewhere.
@@ -44,7 +54,8 @@ An ECS foundation, usable end to end:
   `WorldSnapshot.Read` preserving entity indices, generations, free-list state, archetype SoA columns,
   enableable bitsets, change versions, and explicitly registered resources
   (`[RegistersResource<T>]`) across runtimes without reflection. Entity references inside components and
-  resources are mapped to the restored World.
+  resources are mapped to the restored World, and snapshots of older versions of a game are restored after a
+  component or resource was renamed, changed, or removed.
 - **Compile-time diagnostics.** Errors for declarations that break the contracts, warnings for concrete risks
   and costs, and automatic fixes where a modifier or an attribute is all that is missing.
 
@@ -134,6 +145,11 @@ dotnet add package Roxy.Entities.Godot
 `Roxy.Entities.Stride` draws crowds of entities through one instanced model, in Stride 4.5. It is not on NuGet.org yet,
 because Stride 4.5 is in beta. See the [Stride guide](wiki/Stride.md).
 
+### MonoGame and FNA
+
+These frameworks need no integration package: reference `Roxy.Entities` and use it from the `Game`. See the
+[MonoGame and FNA guide](wiki/MonoGame.md).
+
 ### Building from source
 
 Running the tests also needs the .NET 8 runtime, because the runtime tests cover both targets.
@@ -154,9 +170,19 @@ The same repository has a
 crowd through `CrowdRenderer`, or with one Node per entity for comparison. With 50,000 entities, the median frame took
 1.49 ms instead of 61.82 ms [on the machine we measured](wiki/Godot.md#compared-with-one-node-per-entity).
 
+It also has crowds for other engines and frameworks:
+
+- [Stride](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Stride.Crowd), through `CrowdRenderer` or
+  with one Stride entity per item
+- MonoGame and FNA [in 2D](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Sprite.Crowd), with
+  `SpriteBatch`
+- MonoGame and FNA [in 3D](https://github.com/baliestri/roxy-dots-samples/tree/develop/examples/Model.Crowd), with hardware
+  instancing or one draw call per entity
+
 ## Documentation
 
-The [wiki](wiki/Home.md) is the reference:
+[roxy.baliestri.dev](https://roxy.baliestri.dev/docs) has the documentation of every version, with search. It is made from
+the [wiki](wiki/Home.md), which describes the code of this branch:
 
 - [Getting started](wiki/Getting-Started.md)
 - [Components and storage](wiki/Components-and-Storage.md)
@@ -171,6 +197,7 @@ The [wiki](wiki/Home.md) is the reference:
 - [Snapshots](wiki/Snapshots.md)
 - [Godot](wiki/Godot.md)
 - [Stride](wiki/Stride.md)
+- [MonoGame and FNA](wiki/MonoGame.md)
 - [Diagnostics](wiki/Diagnostics.md)
 - [Memory and observability](wiki/Memory-and-Observability.md)
 - [Benchmarks](wiki/Benchmarks.md)
@@ -178,6 +205,10 @@ The [wiki](wiki/Home.md) is the reference:
 ## Contributing
 
 See [CONTRIBUTING](CONTRIBUTING.md) for how to build, validate, and submit changes.
+
+## The name
+
+Roxy is named after Roxy Migurdia, a character from _Mushoku Tensei_. The logo shows her made of blocks.
 
 ## License
 

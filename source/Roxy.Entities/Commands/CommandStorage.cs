@@ -95,6 +95,10 @@ internal sealed class CommandStorage {
     return _records[index];
   }
 
+  /// <summary>The records from a position to the last one.</summary>
+  internal ReadOnlySpan<CommandRecord> RecordsFrom(int index)
+    => _records.AsSpan(index, Count - index);
+
   // The span references only the payload array, never the record argument.
   internal ReadOnlySpan<byte> GetPayload(scoped in CommandRecord record) {
     if (record.PayloadOffset < 0 ||

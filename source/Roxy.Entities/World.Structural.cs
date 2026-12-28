@@ -32,12 +32,8 @@ public sealed partial class World {
       slot = _entities.Reserve();
       reserved = true;
       using var append = _chunks.PrepareAppend(_emptyArchetype);
-      var entity = new Entity(Id, slot.Index, slot.Generation);
       commitStarted = true;
-      append.Publish(entity);
-      append.Chunk.StampAll(ChangeVersion);
-      _entities.Publish(slot, new EntityLocation(append.Chunk.Id, checked((uint)append.Row)));
-      return entity;
+      return PublishCreation(slot, append);
     }
     finally {
       if (reserved && !commitStarted) {

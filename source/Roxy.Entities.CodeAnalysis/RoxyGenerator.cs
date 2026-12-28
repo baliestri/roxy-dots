@@ -50,9 +50,11 @@ public sealed class RoxyGenerator : IIncrementalGenerator {
       .Select(static (items, _) => new EquatableArray<ModuleModel>(items));
     var components = LocalComponents(context, KnownTypes.COMPONENT_ATTRIBUTE);
     var tags = LocalComponents(context, KnownTypes.TAG_ATTRIBUTE);
-    context.RegisterSourceOutput(modules.Combine(components).Combine(tags), static (output, input) =>
+    var formerNames = LocalFormerNames(context);
+    context.RegisterSourceOutput(modules.Combine(components).Combine(tags).Combine(formerNames), static (output, input)
+      =>
     {
-      var ((declared, localComponents), localTags) = input;
+      var (((declared, localComponents), localTags), localNames) = input;
       // Zero modules means manual registration; more than one is an error reported by the analyzer.
       if (declared.Count != 1) {
         return;
@@ -65,10 +67,21 @@ public sealed class RoxyGenerator : IIncrementalGenerator {
       foreach (var item in module.Listed) registrations[item.TypeName] = item;
       output.AddSource(module.HintName + ".Module.g.cs",
         SourceText.From(
-          TemplateRenderer.Render(TemplateRenderer.MODULE, ModuleTemplateModel.Create(module, registrations.Values)),
+          TemplateRenderer.Render(TemplateRenderer.MODULE,
+            ModuleTemplateModel.Create(module, registrations.Values, localNames)),
           Encoding.UTF8));
     });
   }
+
+  private static IncrementalValueProvider<EquatableArray<FormerNameModel>> LocalFormerNames(
+    IncrementalGeneratorInitializationContext context)
+    => context.SyntaxProvider.ForAttributeWithMetadataName(KnownTypes.FORMER_NAME_ATTRIBUTE,
+        static (node, _) => IsStruct(node),
+        static (syntax, _) => new EquatableArray<FormerNameModel>(
+          FormerNameClassifier.Classify((INamedTypeSymbol)syntax.TargetSymbol).Calls))
+      .SelectMany(static (calls, _) => calls)
+      .Collect()
+      .Select(static (items, _) => new EquatableArray<FormerNameModel>(items));
 
   // Open generic definitions are never registered on their own; closed types are listed on the module.
   private static IncrementalValueProvider<EquatableArray<ComponentModel>> LocalComponents(

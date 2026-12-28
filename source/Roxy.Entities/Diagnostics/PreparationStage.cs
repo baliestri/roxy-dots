@@ -16,5 +16,6 @@ internal enum PreparationStage {
   QueryBinding,
   QueryPublication,
   CommandRecords,
-  CommandPayload
+  CommandPayload,
+  CreationPlan
 }

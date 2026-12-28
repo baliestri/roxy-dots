@@ -2,6 +2,8 @@
 #nullable enable
 {{~ if mappers.size != 0 ~}}
 #pragma warning disable CS0612, CS0618 // A field may be obsolete and still hold a handle that has to be mapped.
+{{~ else if former_names.size != 0 ~}}
+#pragma warning disable CS0612, CS0618 // An old version of a type may be obsolete and still has to be read.
 {{~ end ~}}
 {{~ if namespace != "" ~}}
 namespace {{ namespace }}
@@ -17,6 +19,9 @@ partial {{ keyword }} {{ name }} : global::Roxy.Entities.IModule
 {{~ if item.mapper != "" ~}}
     builder.MapEntityReferences<{{ item.type }}>({{ item.mapper }}.Map);
 {{~ end ~}}
+{{~ end ~}}
+{{~ for item in former_names ~}}
+    builder.{{ item.method }}{{ item.types }}({{ item.display_name }}{{ if item.layout_hash != "" }}, {{ item.layout_hash }}{{ end }}{{ if item.without_hash }}, true{{ end }});
 {{~ end ~}}
   }
 }

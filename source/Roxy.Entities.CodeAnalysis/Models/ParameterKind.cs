@@ -33,5 +33,11 @@ internal enum ParameterKind {
   OptionalRead,
 
   /// <summary>A component the entity may not have, borrowed for writing (<c>OptionalWrite&lt;T&gt;</c>).</summary>
-  OptionalWrite
+  OptionalWrite,
+
+  /// <summary>A component of any entity, borrowed for reading (<c>ReadLookup&lt;T&gt;</c>).</summary>
+  ReadLookup,
+
+  /// <summary>A component of any entity, borrowed for writing (<c>WriteLookup&lt;T&gt;</c>).</summary>
+  WriteLookup
 }

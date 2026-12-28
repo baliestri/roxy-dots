@@ -44,6 +44,8 @@ internal static class SystemClassifier {
     var parallel = ParallelClassifier.IsMarked(type);
     var parameters = ClassifyParameters(execute, parallel, state);
     AddInvalidChangeFilters(type, filters, state, cancellationToken);
+    AddFileLocalTypes(type, state, cancellationToken);
+    AddLookupConflicts(filters, state);
     var orders = OrderClassifier.Read(type, cancellationToken);
     state.Violations.AddRange(OrderClassifier.Errors(type, orders));
     if (state.Violations.Count != 0 ||
@@ -73,8 +75,9 @@ internal static class SystemClassifier {
           state.Violations.Add(new Violation(shared, LocationOf(parameter), parameter.Name));
         }
 
-        // An optional parameter is modeled by its component, not by the wrapper it is declared with.
-        var modeled = kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite
+        // An optional parameter or a lookup is modeled by its component, not by the wrapper it is declared with.
+        var modeled = kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite or ParameterKind.ReadLookup
+          or ParameterKind.WriteLookup
           ? ((INamedTypeSymbol)parameter.Type).TypeArguments[0]
           : parameter.Type;
         parameters.Add(new ParameterModel(kind, modeled.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
@@ -116,6 +119,49 @@ internal static class SystemClassifier {
       }
   }
 
+  // The runner is nested in the system, so it can name the private types the system can, but it is in another file.
+  // A file-local type in the signature of Execute is already a compiler error.
+  private static void AddFileLocalTypes(INamedTypeSymbol type, ParameterState state,
+    CancellationToken cancellationToken) {
+    foreach (var attribute in type.GetAttributes())
+      if (attribute.AttributeClass is { TypeArguments: [var argument] } attributeClass &&
+          ComponentClassifier.IsFileLocal(argument) &&
+          IsReadByRunner(attributeClass)) {
+        var location = attribute.ApplicationSyntaxReference is { } reference
+          ? reference.GetSyntax(cancellationToken).GetLocation()
+          : LocationOf(type);
+        state.Violations.Add(new Violation(DiagnosticIds.FILE_LOCAL_ARGUMENT, location,
+          argument.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));
+      }
+  }
+
+  // The attributes whose type argument generated code has to write.
+  private static bool IsReadByRunner(INamedTypeSymbol attribute)
+    => KnownTypes.Is(attribute, KnownTypes.WITH_ALL_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.WITH_ANY_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.WITH_NONE_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.WITH_CHANGED_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.RUN_BEFORE_ATTRIBUTE) ||
+       KnownTypes.Is(attribute, KnownTypes.RUN_AFTER_ATTRIBUTE);
+
+  // A lookup reaches rows the run has visited and rows it has not. If anything else in the system writes what it
+  // reads, or uses what it writes, the result depends on the order of the rows, which is not specified. Checked
+  // once every parameter is known, so the lookup is reported wherever the other use is declared.
+  private static void AddLookupConflicts(Filters filters, ParameterState state) {
+    foreach (var lookup in state.ReadLookups)
+      if (state.Written.Contains(lookup.Key)) {
+        state.Reject(DiagnosticIds.CONFLICTING_LOOKUP, lookup.Value);
+      }
+
+    foreach (var lookup in state.WriteLookups)
+      if (state.Columns.Contains(lookup.Key) ||
+          state.Optionals.Contains(lookup.Key) ||
+          state.ReadLookups.ContainsKey(lookup.Key) ||
+          filters.Watched.Any(watched => SymbolEqualityComparer.Default.Equals(watched.Component, lookup.Key))) {
+        state.Reject(DiagnosticIds.CONFLICTING_LOOKUP, lookup.Value);
+      }
+  }
+
   private static IMethodSymbol? FindExecute(INamedTypeSymbol type) {
     IMethodSymbol? found = null;
     foreach (var member in type.GetMembers("Execute")) {
@@ -139,7 +185,9 @@ internal static class SystemClassifier {
     }
 
     if (KnownTypes.HasAttribute(parameter, KnownTypes.INPUT_ATTRIBUTE)) {
-      if (parameter is not { RefKind: RefKind.In, Type.IsUnmanagedType: true }) {
+      // Unlike every other type the runner names, an input is in the signature of a public method, Run.
+      if (parameter is not { RefKind: RefKind.In, Type.IsUnmanagedType: true } ||
+          !ComponentClassifier.IsAtLeastAsAccessibleAs(parameter.Type, parameter.ContainingType)) {
         return state.Reject(DiagnosticIds.INVALID_INPUT, parameter);
       }
 
@@ -162,14 +210,11 @@ internal static class SystemClassifier {
       return ParameterKind.Commands;
     }
 
-    if (parameter.Type is INamedTypeSymbol { TypeArguments: [INamedTypeSymbol optional] } wrapper) {
-      if (KnownTypes.Is(wrapper, KnownTypes.OPTIONAL_READ)) {
-        return ClassifyOptional(parameter, optional, ParameterKind.OptionalRead, state);
-      }
-
-      if (KnownTypes.Is(wrapper, KnownTypes.OPTIONAL_WRITE)) {
-        return ClassifyOptional(parameter, optional, ParameterKind.OptionalWrite, state);
-      }
+    if (parameter.Type is INamedTypeSymbol { TypeArguments: [INamedTypeSymbol component] } wrapper &&
+        WrapperKind(wrapper) is { } kind) {
+      return kind is ParameterKind.ReadLookup or ParameterKind.WriteLookup
+        ? ClassifyLookup(parameter, component, kind, state)
+        : ClassifyOptional(parameter, component, kind, state);
     }
 
     if (KnownTypes.Is(parameter.Type, KnownTypes.ENTITY)) {
@@ -188,6 +233,13 @@ internal static class SystemClassifier {
       ? ClassifyColumn(parameter, type, state)
       : state.Reject(DiagnosticIds.UNSUPPORTED_PARAMETER, parameter);
   }
+
+  private static ParameterKind? WrapperKind(INamedTypeSymbol wrapper)
+    => KnownTypes.Is(wrapper, KnownTypes.OPTIONAL_READ) ? ParameterKind.OptionalRead
+      : KnownTypes.Is(wrapper, KnownTypes.OPTIONAL_WRITE) ? ParameterKind.OptionalWrite
+      : KnownTypes.Is(wrapper, KnownTypes.READ_LOOKUP) ? ParameterKind.ReadLookup
+      : KnownTypes.Is(wrapper, KnownTypes.WRITE_LOOKUP) ? ParameterKind.WriteLookup
+      : null;
 
   // A resource is a reference into the World, never a copy, so its size is no concern and the same type may also
   // be a column or an input. Two parameters of one resource type would alias the same memory.
@@ -227,7 +279,38 @@ internal static class SystemClassifier {
       return state.Reject(DiagnosticIds.DUPLICATE_COMPONENT, parameter);
     }
 
+    if (kind == ParameterKind.OptionalWrite) {
+      state.Written.Add(component);
+    }
+
     return state.Excluded.Contains(component) ? state.Reject(DiagnosticIds.EXCLUDED_COMPONENT, parameter) : kind;
+  }
+
+  // A lookup names a component of other entities, so no filter on the selected ones contradicts it. Reading
+  // accepts a tag, because whether an entity has one is worth asking; there is nothing in it to write.
+  private static ParameterKind? ClassifyLookup(IParameterSymbol parameter, INamedTypeSymbol component,
+    ParameterKind kind, ParameterState state) {
+    if (ComponentClassifier.Classify(component).Violations.Length != 0) {
+      state.Generatable = false;
+      return null;
+    }
+
+    if (parameter.RefKind != RefKind.None) {
+      return state.Reject(DiagnosticIds.INVALID_OPTIONAL, parameter);
+    }
+
+    if (kind == ParameterKind.WriteLookup &&
+        KnownTypes.HasAttribute(component, KnownTypes.TAG_ATTRIBUTE)) {
+      return state.Reject(DiagnosticIds.TAG_AS_DATA, parameter);
+    }
+
+    var lookups = kind == ParameterKind.WriteLookup ? state.WriteLookups : state.ReadLookups;
+    if (lookups.ContainsKey(component)) {
+      return state.Reject(DiagnosticIds.DUPLICATE_COMPONENT, parameter);
+    }
+
+    lookups.Add(component, parameter);
+    return kind;
   }
 
   private static ParameterKind? ClassifyColumn(IParameterSymbol parameter, INamedTypeSymbol type,
@@ -260,7 +343,12 @@ internal static class SystemClassifier {
       return state.Reject(DiagnosticIds.EXCLUDED_COMPONENT, parameter);
     }
 
-    return parameter.RefKind == RefKind.Ref ? ParameterKind.WriteColumn : ParameterKind.ReadColumn;
+    if (parameter.RefKind == RefKind.In) {
+      return ParameterKind.ReadColumn;
+    }
+
+    state.Written.Add(type);
+    return ParameterKind.WriteColumn;
   }
 
   private static SystemModel CreateModel(INamedTypeSymbol type, ImmutableArray<ParameterModel> parameters,
@@ -296,14 +384,17 @@ internal static class SystemClassifier {
     if (type.TypeKind != TypeKind.Struct ||
         !type.IsReadOnly ||
         type.IsGenericType ||
+        type.IsFileLocal ||
         !KnownTypes.Implements(type, KnownTypes.SYSTEM_INTERFACE) ||
         !KnownTypes.IsPartial(type, cancellationToken)) {
       return false;
     }
 
-    // Generated code reopens every containing type, so each must be partial and non-generic.
+    // Generated code reopens every containing type, so each must be partial and non-generic. It is in another file,
+    // where a partial declaration of a file-local type would declare a different one.
     for (var container = type.ContainingType; container is not null; container = container.ContainingType)
       if (container.IsGenericType ||
+          container.IsFileLocal ||
           !KnownTypes.IsPartial(container, cancellationToken)) {
         return false;
       }
@@ -324,6 +415,13 @@ internal static class SystemClassifier {
     internal HashSet<ITypeSymbol> Resources { get; } = new(SymbolEqualityComparer.Default);
 
     internal HashSet<ITypeSymbol> Optionals { get; } = new(SymbolEqualityComparer.Default);
+
+    /// <summary>The columns and optional components the system writes.</summary>
+    internal HashSet<ITypeSymbol> Written { get; } = new(SymbolEqualityComparer.Default);
+
+    internal Dictionary<ITypeSymbol, IParameterSymbol> ReadLookups { get; } = new(SymbolEqualityComparer.Default);
+
+    internal Dictionary<ITypeSymbol, IParameterSymbol> WriteLookups { get; } = new(SymbolEqualityComparer.Default);
 
     internal HashSet<ITypeSymbol> Excluded { get; } = excluded;
 

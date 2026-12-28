@@ -29,7 +29,8 @@ public readonly ref struct QueryWriteScope {
   ///   workers the runtime was lent, and returns when all of them finished. The order of the chunks and the
   ///   thread of each one are unspecified. Without workers, or with fewer than two chunks, everything runs on
   ///   the calling thread. If the work throws, the other threads finish the chunk they are on and stop, and the
-  ///   exception of the earliest failed chunk is thrown here; what was already written stays written.
+  ///   exception of the earliest failed chunk is thrown here; what was already written stays written. Fails before
+  ///   any chunk runs when the query declares a lookup that writes.
   /// </summary>
   public void ForEachParallel(IWriteChunkWork work) {
     ArgumentNullException.ThrowIfNull(work);

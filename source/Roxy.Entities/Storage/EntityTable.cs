@@ -61,6 +61,29 @@ internal sealed class EntityTable {
     return new EntityReservation(index, slot.Generation);
   }
 
+  /// <summary>
+  ///   Prepares the next <paramref name="count" /> reservations, so that none of them allocates or fails. No slot is
+  ///   consumed.
+  /// </summary>
+  internal void EnsureReservations(int count) {
+    ArgumentOutOfRangeException.ThrowIfNegative(count);
+    var missing = (uint)count;
+    for (var index = FreeHead; index != FREE_END && missing != 0; index = GetSlot(index).NextFree) missing--;
+    if (missing == 0) {
+      return;
+    }
+
+    if (missing > FREE_END - AllocatedSlotCount) {
+      throw new InvalidOperationException("Entity index space exhausted.");
+    }
+
+    var pages = checked((int)(AllocatedSlotCount + missing - 1 >> PAGE_SHIFT)) + 1;
+    while (_pages.Count < pages) {
+      _faults?.Before(PreparationStage.EntityPage);
+      _pages.Add(new EntitySlot[PAGE_SIZE]);
+    }
+  }
+
   internal void Publish(EntityReservation reservation, EntityLocation location) {
     ref var slot = ref RequireReservation(reservation);
     ValidateLocation(location);

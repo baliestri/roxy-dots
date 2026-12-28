@@ -48,12 +48,18 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - **Allocators.** Allocating blocks of 64 bytes and releasing them, one by one with the persistent allocator and
   all at once by resetting an `ArenaAllocator`.
 - **Snapshots.** Writing a World into a reused buffer and restoring it into a new, empty World, reported per
-  entity, with the size of the snapshot.
-- **Random lookup** through a write scope, against sequential traversal.
+  entity, with the size of the snapshot. The same snapshot is also restored with one component converted, into a type
+  of the same size and into one twice as large, which splits the chunks.
+- **Random lookup.** The same entities, in the same random order, through `Get` of a write scope and through a
+  `WriteLookup<T>` with a `ReadLookup<T>`, and then only reading, through `Get` of a read scope and through a
+  `ReadLookup<T>`. Compare the two of each pair with each other, and all four with sequential traversal.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
   changes, and recording and playing back the creation of entities with one component, to compare with the
   immediate equivalent.
+- **Creation by number of components:** entities with one, three, and six components, created with `Create` and
+  `Add` on the World, by playing a command buffer back, and with a blueprint one by one and all at once, reported
+  per entity. The payload growth of each sample counts the chunks allocated on the way.
 
 ## How it is measured
 

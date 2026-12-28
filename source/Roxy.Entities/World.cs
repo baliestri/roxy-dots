@@ -18,6 +18,7 @@ public sealed partial class World : IDisposable {
   private readonly ArchetypeRegistry _archetypes;
   private readonly ChunkStore _chunks;
   private readonly ComponentRegistry _components;
+  private readonly CreationPlanner _creations;
   private readonly Archetype _emptyArchetype;
   private readonly EntityTable _entities;
   private readonly PreparationFaults _faults;
@@ -39,6 +40,7 @@ public sealed partial class World : IDisposable {
     _queries = new QueryRegistry(_components, faults);
     _archetypes = new ArchetypeRegistry(_components, faults: faults, queries: _queries);
     _transitions = new TransitionPlanner(_archetypes, faults);
+    _creations = new CreationPlanner(_archetypes, faults);
     _chunks = new ChunkStore(allocator, faults);
     _resources = new ResourceStore(allocator);
     _emptyArchetype = _archetypes.GetOrCreate([]);

@@ -15,7 +15,8 @@ namespace Roxy.Entities.CodeAnalysis.CodeFixes;
 /// <summary>
 ///   Gives a system the shape the generator needs: <c>partial</c>, <c>readonly</c> when that is safe,
 ///   <c>ISystem</c>, and <c>partial</c> on every containing type. It is not offered for generic declarations,
-///   which no modifier can make valid.
+///   which no modifier can make valid, nor for file-local ones, because removing <c>file</c> lets other files see the
+///   type.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(SystemShapeCodeFix))]
 [Shared]
@@ -31,7 +32,7 @@ public sealed class SystemShapeCodeFix : CodeFixProvider {
   public override async Task RegisterCodeFixesAsync(CodeFixContext context) {
     if (await TypeTarget.FindAsync(context).ConfigureAwait(false) is not { } target ||
         target.Symbol.TypeKind != TypeKind.Struct ||
-        IsGenericOrNestedInGeneric(target.Symbol) ||
+        IsInGenericOrFileLocal(target.Symbol) ||
         target.NameOf(KnownTypes.SYSTEM_INTERFACE) is not { } name) {
       return;
     }
@@ -67,9 +68,10 @@ public sealed class SystemShapeCodeFix : CodeFixProvider {
     return interfaceName is null ? result : Declarations.AddBaseType(result, interfaceName);
   }
 
-  private static bool IsGenericOrNestedInGeneric(INamedTypeSymbol type) {
+  private static bool IsInGenericOrFileLocal(INamedTypeSymbol type) {
     for (var current = type; current is not null; current = current.ContainingType)
-      if (current.IsGenericType) {
+      if (current.IsGenericType ||
+          current.IsFileLocal) {
         return true;
       }
 

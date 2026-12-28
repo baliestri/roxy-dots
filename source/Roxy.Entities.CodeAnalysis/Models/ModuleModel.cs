@@ -10,11 +10,13 @@ namespace Roxy.Entities.CodeAnalysis.Models;
 /// <param name="HintName">Stable prefix for the generated file name.</param>
 /// <param name="Listed">Types listed with the registers attribute.</param>
 /// <param name="Resources">Resources listed with the registers resource attribute.</param>
+/// <param name="FormerNames">What the module and the types it lists declare about older snapshots.</param>
 internal sealed record ModuleModel(
   string Namespace,
   string Keyword,
   string Name,
   string HintName,
   EquatableArray<ComponentModel> Listed,
-  EquatableArray<ResourceModel> Resources
+  EquatableArray<ResourceModel> Resources,
+  EquatableArray<FormerNameModel> FormerNames
 );

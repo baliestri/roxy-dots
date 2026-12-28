@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
 using Roxy.Entities.Dispatch;
 using Roxy.Entities.Tests.Fixtures;
 using static Roxy.Entities.Tests.Dispatch.DispatchFixtures;
@@ -96,6 +97,33 @@ public sealed class ParallelCommandTests {
     Assert.Equal(sequential.EntityCount, parallel.EntityCount);
     Assert.Equal(SumOf(sequential), SumOf(parallel));
     Assert.Equal(HealthInOrder(sequential), HealthInOrder(parallel));
+  }
+
+  [Theory]
+  [MemberData(nameof(Modes))]
+  public void Entities_created_with_several_components_go_straight_to_their_archetype(int workers) {
+    using var pool = CreatePool(workers);
+    using var world = CreateDispatchRuntime(pool).CreateWorld();
+    CreateHealthy(world, MANY);
+    using var commands = world.CreateCommandBuffer();
+    var before = world.GetStatistics().ArchetypeCount;
+
+    Record(world.Query().Read<Health>().Prepare(), new Spawner(), commands);
+    Assert.Equal(new PlaybackResult(3 * MANY, -1, PlaybackError.None), commands.Playback());
+
+    // The archetype with only the position, which each entity would pass through, is never created.
+    Assert.Equal(before + 1, world.GetStatistics().ArchetypeCount);
+    Assert.Equal(2u * MANY, world.EntityCount);
+    var spawned = 0;
+    using var scope = world.Query().Read<Health>().Read<Position>().Prepare().Read();
+    foreach (var chunk in scope) {
+      var health = chunk.Read<Health>();
+      var positions = chunk.Read<Position>();
+      spawned += chunk.Count;
+      for (var row = 0; row < chunk.Count; row++) Assert.Equal(health[row].Value, positions[row].Value.X);
+    }
+
+    Assert.Equal(MANY, spawned);
   }
 
   [Theory]
@@ -351,6 +379,18 @@ public sealed class ParallelCommandTests {
     public void Execute(QueryReadChunk chunk) {
       var commands = chunk.Commands;
       foreach (var health in chunk.Read<Health>()) commands.Add(commands.Create(), health);
+    }
+  }
+
+  /// <summary>Records one entity with two components for every row.</summary>
+  private sealed class Spawner : IReadChunkWork {
+    public void Execute(QueryReadChunk chunk) {
+      var commands = chunk.Commands;
+      foreach (var health in chunk.Read<Health>()) {
+        var spawned = commands.Create();
+        commands.Add(spawned, new Position(new Vector3(health.Value, 0, 0)));
+        commands.Add(spawned, health);
+      }
     }
   }
 

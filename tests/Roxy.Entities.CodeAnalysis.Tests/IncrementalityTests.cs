@@ -12,7 +12,8 @@ public sealed class IncrementalityTests {
     using Roxy.Entities;
     [Component] public struct P : IComponent { public float X; }
     [Tag] public struct T : IComponent;
-    [Module] public partial struct M;
+    [Module] [DropsComponent("Q")] public partial struct M;
+    [FormerName("P")] public struct OldP : Roxy.Entities.Serialization.IMigratesTo<P> { public int X; public P Migrate() => new() { X = X }; }
     """;
 
   private const string FIRST =
@@ -53,6 +54,22 @@ public sealed class IncrementalityTests {
     // Exactly one output was produced again; the other runner and the module came from the cache.
     Assert.Equal(1, OutputReasons(after).Count(static reason => reason == IncrementalStepRunReason.Modified));
     Assert.DoesNotContain(IncrementalStepRunReason.New, OutputReasons(after));
+  }
+
+  [Fact]
+  public void Changing_the_access_of_a_lookup_regenerates_only_its_system() {
+    const string LOOKUP =
+      "using Roxy.Entities; [Component] public struct L : IComponent { public int X; } [System] public readonly partial struct A : ISystem { public void Execute(in P p, ReadLookup<L> l) { } }";
+    var compilation = GeneratorHarness.Compile(COMPONENTS, LOOKUP, SECOND);
+    var driver = GeneratorHarness.CreateDriver().RunGenerators(compilation, TestContext.Current.CancellationToken);
+    var tree = compilation.SyntaxTrees.Single(static candidate
+      => string.Equals(candidate.FilePath, "Source1.cs", StringComparison.Ordinal));
+    var edited = compilation.ReplaceSyntaxTree(tree, CSharpSyntaxTree.ParseText(
+      LOOKUP.Replace("ReadLookup", "WriteLookup", StringComparison.Ordinal), path: "Source1.cs",
+      cancellationToken: TestContext.Current.CancellationToken));
+    var after = driver.RunGenerators(edited, TestContext.Current.CancellationToken).GetRunResult();
+    Assert.Contains("WriteLookup<global::L>", Text(after, "A.Runner.g.cs"), StringComparison.Ordinal);
+    Assert.Equal(1, OutputReasons(after).Count(static reason => reason == IncrementalStepRunReason.Modified));
   }
 
   [Fact]

@@ -85,7 +85,7 @@ public readonly partial struct MovementSystem(float speed) : ISystem
     => position.Value += velocity.Value * speed * delta.Seconds;
 }
 
-// Tags only appear in filters. A component type can also be used as an input.
+// A tag is never a column; here it is a filter. A component type can also be used as an input.
 [System]
 [WithAll<Player>]
 public readonly partial struct RegenerationSystem : ISystem
@@ -99,15 +99,20 @@ public readonly partial struct RegenerationSystem : ISystem
 
 - A system is a non-generic `readonly partial struct` marked with `[System]` that implements `ISystem`. Types
   that contain it must be partial and non-generic. Its fields are immutable configuration, not per-run state.
-  A `readonly partial record struct` works the same way.
+  A `readonly partial record struct` works the same way. Neither the system nor a type that contains it can be a
+  `file` type, and its attributes cannot name one ([ROXY0128](diagnostics/ROXY0128.md)), because the generated code is
+  in another file.
 - It declares exactly one `Execute`: an instance, synchronous, non-generic method returning `void`.
 - Parameters, in any order:
   - `ref T`: a component column, read and write;
   - `in T`: a component column, read only;
   - `OptionalRead<T>` or `OptionalWrite<T>`, by value: a component the entity may not have, read only or read
     and write;
+  - `ReadLookup<T>` or `WriteLookup<T>`, by value: access to a component of any entity, read only or read and
+    write;
   - `Entity`, by value or `in`, at most once: the entity of the current row;
-  - `[Input] in T`: any unmanaged per-run value;
+  - `[Input] in T`: any unmanaged per-run value, of a type at least as accessible as the system
+    ([ROXY0108](diagnostics/ROXY0108.md));
   - `[Resource] in T` or `[Resource] ref T`: a [resource](Resources.md) of the World, read only or read and
     write;
   - `CommandBuffer`, by value, at most once: the [command buffer](Command-Buffers.md) the run records
@@ -115,9 +120,9 @@ public readonly partial struct RegenerationSystem : ISystem
 - A component appears in at most one column or optional parameter. The same type may also be used as an input
   or as a resource; there it is not a column and takes no part in the selection.
 - The selection is the signature's columns plus `[WithAll<T>]`, `[WithAny<T>]`, `[WithNone<T>]`, and
-  `[WithChanged<T>]`. Tags can only be used in filters. A system with no columns is valid and runs once per
-  selected entity. A `[WithAll<T>]` that repeats a column is harmless and reported as a suggestion
-  ([ROXY0112](diagnostics/ROXY0112.md)).
+  `[WithChanged<T>]`. Tags can only be used in filters and in a `ReadLookup<T>`. A system with no columns is
+  valid and runs once per selected entity. A `[WithAll<T>]` that repeats a column is harmless and reported as a
+  suggestion ([ROXY0112](diagnostics/ROXY0112.md)).
 - `[RunBefore<T>]` and `[RunAfter<T>]` declare where the system runs among the others of its group in a
   [schedule](Schedules.md#order). They take no part in the selection and mean nothing to a runner called by
   hand.
@@ -250,6 +255,80 @@ public readonly partial struct ReportSystem : ISystem
   ([ROXY0105](diagnostics/ROXY0105.md)); a tag cannot be optional ([ROXY0106](diagnostics/ROXY0106.md)); and
   an optional component cannot be excluded with `[WithNone<T>]` ([ROXY0107](diagnostics/ROXY0107.md)).
 
+### Components of other entities
+
+A component can hold an `Entity`. A lookup follows it, without another scope and without copying data out of the
+World first:
+
+```csharp
+[Component]
+public struct Harvesting : IComponent
+{
+  public Entity Target;
+}
+
+[Component]
+public struct ResourceNode : IComponent
+{
+  public int Remaining;
+}
+
+[Component]
+public struct CarryLoad : IComponent
+{
+  public int Amount;
+}
+
+[Tag]
+public struct Depleted : IComponent;
+
+[System]
+public readonly partial struct HarvestSystem : ISystem
+{
+  public void Execute(ref CarryLoad load, in Harvesting work, WriteLookup<ResourceNode> nodes,
+    ReadLookup<Depleted> depleted)
+  {
+    if (depleted.Has(work.Target))
+    {
+      return;
+    }
+
+    var node = nodes.Find(work.Target);
+    if (!node.HasValue)
+    {
+      return;
+    }
+
+    node.Value.Remaining--;
+    load.Amount++;
+  }
+}
+```
+
+- `Find` returns the component as an `OptionalRead<T>` or `OptionalWrite<T>`: a reference to it, or nothing. `Has`
+  only tells whether it is there. Neither fails for an entity that was destroyed, is `default`, belongs to another
+  World, lacks the component, or has it disabled: it has no value.
+- `Find` of a `WriteLookup<T>` counts as a [change](#change-filters) of the component it finds, whether or not
+  anything is assigned. Use `Has` when only the answer matters.
+- `Has` of a World scope is different: it is true for a disabled component.
+- A lookup takes no part in the selection, and `WriteLookup<T>` makes the run take `Write` access.
+- `ReadLookup<T>` accepts a tag, for `Has`. `Find` of a tag throws, because a tag has no data.
+- A lookup sees the World, not the commands recorded and not yet played back.
+- When several rows write one target, each sees what the earlier ones wrote. The order of the rows is unspecified,
+  so only an operation that does not depend on it, such as adding or subtracting integers, has a specified
+  result.
+- `WriteLookup<T>` cannot share its component with a column, an optional parameter, a `[WithChanged<T>]`, or a
+  `ReadLookup<T>`, and `ReadLookup<T>` cannot share it with a `ref T` or an `OptionalWrite<T>`
+  ([ROXY0126](diagnostics/ROXY0126.md)). A system that needs its own `T` as well takes an `Entity` and finds it
+  through the same `WriteLookup<T>`.
+- Two lookups of one component with the same access are an error ([ROXY0105](diagnostics/ROXY0105.md)), and so are a
+  `WriteLookup<T>` of a tag ([ROXY0106](diagnostics/ROXY0106.md)) and a lookup that is not passed by value
+  ([ROXY0116](diagnostics/ROXY0116.md)).
+- A [parallel system](Parallel-Systems.md) can take a `ReadLookup<T>` but not a `WriteLookup<T>`
+  ([ROXY0127](diagnostics/ROXY0127.md)).
+- A column is read in order from memory; a lookup locates the entity and lands anywhere. It costs tens of times more
+  per row ([measured](Benchmarks.md)), so keep what a system needs for every row in columns.
+
 ### Change filters
 
 - `[WithChanged<T>]` requires `T` and runs the system only over the chunks in which `T` was written since the
@@ -287,10 +366,11 @@ public readonly partial struct ReportSystem : ISystem
 - `Run(in system, in inputs...)`, or `Run(in system, commands, in inputs...)` when `Execute` declares a
   `CommandBuffer`:
   1. copies the system and every input once;
-  2. acquires `Write` access if any column or resource is `ref` or any parameter is an `OptionalWrite<T>`,
-     and `Read` access otherwise;
+  2. acquires `Write` access if any column or resource is `ref` or any parameter is an `OptionalWrite<T>`
+     or a `WriteLookup<T>`, and `Read` access otherwise;
   3. looks every resource up once, and fails before the first row when one is missing;
-  4. calls `Execute` directly for every row, with no delegate, boxing, or per-entity lookup;
+  4. calls `Execute` directly for every row, with no delegate or boxing, and no per-entity lookup except those
+     that `Execute` makes through a `ReadLookup<T>` or a `WriteLookup<T>`;
   5. releases access when it finishes, including when `Execute` throws.
 - Resources are not arguments of `Run`; only inputs are. A resource reaches `Execute` as a reference into the
   World, without a copy.
@@ -319,14 +399,16 @@ public readonly partial struct ReportSystem : ISystem
 ## Modules
 
 - An assembly declares at most one module: a non-generic, top-level `partial struct`, or
-  `partial record struct`, marked with `[Module]`. The generator makes it implement `IModule` and register
-  every non-generic `[Component]` and `[Tag]` declared in that assembly, in a deterministic order, using the
-  qualified type name as the display name.
+  `partial record struct`, marked with `[Module]`. It cannot be a `file` type. The generator makes it
+  implement `IModule` and register every non-generic `[Component]` and `[Tag]` declared in that assembly, in a
+  deterministic order, using the qualified type name as the display name.
 - Closed generic components are never registered automatically; list each one with `[Registers<T>]` on the
   module, for example `[Registers<Value<int>>]`. A system that uses an unlisted closed type fails in `Prepare`
   like any unregistered component.
 - List each resource that [snapshots](Snapshots.md) save with `[RegistersResource<T>("name")]` on the module. It
   registers the resource with a layout hash and maps the entities it refers to.
+- When a type is renamed, changes its fields, or is removed, `[FormerName]`, `IMigratesTo<T>`, `[DropsComponent]`, and
+  `[DropsResource]` tell the module how to restore [older snapshots](Snapshots.md#older-snapshots).
 - The application chooses modules explicitly with `RuntimeBuilder.AddModule<TModule>()`. Components of another
   assembly come from that assembly's module.
 - Modules compose with each other and with manual registration. Registering the same type again with a

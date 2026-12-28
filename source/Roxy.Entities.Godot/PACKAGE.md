@@ -7,10 +7,10 @@ Draws crowds of [`Roxy.Entities`](https://www.nuget.org/packages/Roxy.Entities) 
 dotnet add package Roxy.Entities.Godot
 ```
 
-| Godot | Project target framework |
-| --- | --- |
-| 4.4 to 4.7 | `net8.0` |
-| 4.8 | `net10.0` |
+| Godot      | Project target framework |
+| ---------- | ------------------------ |
+| 4.4 to 4.7 | `net8.0`                 |
+| 4.8        | `net10.0`                |
 
 Both need the .NET SDK 10.0.405 or a later patch to build. The package brings `Roxy.Entities` with it, including the source
 generator and the analyzers.

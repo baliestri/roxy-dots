@@ -13,6 +13,8 @@ internal static class DiagnosticIds {
   internal const string INACCESSIBLE_COMPONENT = "ROXY0006";
   internal const string OVERSIZED_COMPONENT = "ROXY0007";
   internal const string UNMAPPED_REFERENCE = "ROXY0008";
+  internal const string UNUSABLE_FORMER_NAME = "ROXY0009";
+  internal const string MISSING_FORMER_NAME = "ROXY0010";
   internal const string INVALID_SYSTEM_SHAPE = "ROXY0101";
   internal const string EXECUTE_COUNT = "ROXY0102";
   internal const string INVALID_EXECUTE_SHAPE = "ROXY0103";
@@ -41,6 +43,9 @@ internal static class DiagnosticIds {
   // able to, and the number stays unused.
   internal const string PARALLEL_SHARES_REFERENCE = "ROXY0124";
   internal const string PARALLEL_WITHOUT_EFFECT = "ROXY0125";
+  internal const string CONFLICTING_LOOKUP = "ROXY0126";
+  internal const string PARALLEL_WRITES_LOOKUP = "ROXY0127";
+  internal const string FILE_LOCAL_ARGUMENT = "ROXY0128";
   internal const string INVALID_MODULE_SHAPE = "ROXY0201";
   internal const string MULTIPLE_MODULES = "ROXY0202";
   internal const string REGISTERS_WITHOUT_MODULE = "ROXY0203";

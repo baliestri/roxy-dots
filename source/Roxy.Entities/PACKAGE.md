@@ -25,12 +25,12 @@ runtime together with its Roslyn source generator, compile-time analyzers (`ROXY
 
 ## Supported platforms
 
-| Platform | Runtime Identifiers | Execution Modes |
-| --- | --- | --- |
-| Windows | `win-x64`, `win-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
-| Linux | `linux-x64`, `linux-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
-| macOS | `osx-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
-| WebAssembly | `browser-wasm` | Interpreter, Emscripten AOT (automatic single-threaded `WorkerPool` fallback) |
+| Platform    | Runtime Identifiers        | Execution Modes                                                               |
+| ----------- | -------------------------- | ----------------------------------------------------------------------------- |
+| Windows     | `win-x64`, `win-arm64`     | JIT, NativeAOT (`IsAotCompatible`)                                            |
+| Linux       | `linux-x64`, `linux-arm64` | JIT, NativeAOT (`IsAotCompatible`)                                            |
+| macOS       | `osx-arm64`                | JIT, NativeAOT (`IsAotCompatible`)                                            |
+| WebAssembly | `browser-wasm`             | Interpreter, Emscripten AOT (automatic single-threaded `WorkerPool` fallback) |
 
 The table describes `net10.0`. The `net8.0` target supports the same platforms except WebAssembly, is
 [temporary](https://github.com/baliestri/roxy-dots/blob/main/wiki/Getting-Started.md#target-frameworks), and still needs
@@ -39,10 +39,12 @@ the .NET SDK 10.0.405 or a later patch to build.
 ## What the package includes
 
 - **Storage.** `Entity` handles bound to a `World`, with unmanaged `IComponent` structs and zero-size `[Tag]`
-  markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype.
+  markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype. `EntityBlueprint` creates
+  entities, one by one or many at once, with all their components from the start.
 - **Queries.** Prepared once and traversed over `Span<T>` / `ReadOnlySpan<T>` with explicit read and write
-  permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`), changed-chunk
-  filters (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`).
+  permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`),
+  lookups of components of other entities (`ReadLookup<T>` / `WriteLookup<T>`), changed-chunk filters
+  (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`).
 - **Command buffers.** Deferred structural changes (`Create`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
   recorded as data during traversal and played back deterministically in order.
 - **Resources.** One value per type owned by a `World` outside its entities, injectable into systems via
@@ -57,7 +59,7 @@ the .NET SDK 10.0.405 or a later patch to build.
   `JobHandle`; custom unmanaged memory via `INativeAllocator`, `NativeAllocators.Persistent`, and
   `ArenaAllocator`; `NativeArray<T>`, `NativeList<T>`, `NativeHashMap<TKey, TValue>`, and `NativeQueue<T>` with
   deferred `Dispose(JobHandle)`; and reflection-free binary `WorldSnapshot` serialization that
-  maps entity references to the restored World.
+  maps entity references to the restored World and migrates snapshots of older versions of a game.
 - **Compile-time diagnostics.** `ROXY` errors for contract violations, warnings for concrete safety or cost pitfalls
   (such as structural calls inside `Execute` or oversized components), and automatic declaration code fixes.
 

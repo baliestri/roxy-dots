@@ -9,7 +9,8 @@ namespace Roxy.Entities.CodeAnalysis.Templates;
 
 /// <summary>Flattens a module and everything it registers into the variables of the module template.</summary>
 internal static class ModuleTemplateModel {
-  internal static ScriptObject Create(ModuleModel module, IEnumerable<ComponentModel> components) {
+  internal static ScriptObject Create(ModuleModel module, IEnumerable<ComponentModel> components,
+    IEnumerable<FormerNameModel> localNames) {
     var registrations = new ScriptArray();
     var mappers = new ScriptArray();
     foreach (var item in components)
@@ -27,8 +28,31 @@ internal static class ModuleTemplateModel {
     model.SetValue("name", module.Name, true);
     model.SetValue("registrations", registrations, true);
     model.SetValue("mappers", mappers, true);
+    model.SetValue("former_names", FormerNames(module.FormerNames.Concat(localNames)), true);
     return model;
   }
+
+  // A type listed on the module can also be found on its own, and a partial one is found once per declaration.
+  private static ScriptArray FormerNames(IEnumerable<FormerNameModel> names) {
+    var calls = new ScriptArray();
+    foreach (var item in names.Distinct().OrderBy(static name => name.Method, StringComparer.Ordinal)
+               .ThenBy(static name => name.Types, StringComparer.Ordinal)
+               .ThenBy(static name => name.DisplayName, StringComparer.Ordinal)
+               .ThenBy(static name => name.WithoutHash)) {
+      var call = TemplateRenderer.CreateObject();
+      call.SetValue("method", item.Method, true);
+      call.SetValue("types", item.Types, true);
+      call.SetValue("display_name", item.DisplayName, true);
+      call.SetValue("layout_hash", Literal(item.LayoutHash), true);
+      call.SetValue("without_hash", item.WithoutHash, true);
+      calls.Add(call);
+    }
+
+    return calls;
+  }
+
+  private static string Literal(ulong layoutHash)
+    => layoutHash == 0 ? string.Empty : "0x" + layoutHash.ToString("X16", CultureInfo.InvariantCulture) + "UL";
 
   private static ScriptObject Registration(string method, string type, string displayName, ulong layoutHash,
     ReferenceModel references, ScriptArray mappers) {
@@ -42,8 +66,7 @@ internal static class ModuleTemplateModel {
     entry.SetValue("method", method, true);
     entry.SetValue("type", type, true);
     entry.SetValue("display_name", displayName, true);
-    entry.SetValue("layout_hash",
-      layoutHash == 0 ? string.Empty : "0x" + layoutHash.ToString("X16", CultureInfo.InvariantCulture) + "UL", true);
+    entry.SetValue("layout_hash", Literal(layoutHash), true);
     entry.SetValue("mapper", mapper, true);
     return entry;
   }

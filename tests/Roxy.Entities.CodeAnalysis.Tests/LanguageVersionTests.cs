@@ -13,17 +13,21 @@ namespace Roxy.Entities.CodeAnalysis.Tests;
 public sealed class LanguageVersionTests {
   private const string SOURCE = """
     using Roxy.Entities;
+    using Roxy.Entities.Serialization;
 
     namespace Game
     {
       [Module]
       [RegistersResource<Leader>("leader")]
+      [DropsComponent("Game.Mana")]
+      [DropsResource("weather")]
       public partial struct GameModule;
       [System.Runtime.CompilerServices.InlineArray(4)] public struct Slots { private Entity _first; }
       public record struct Leader(Entity Handle);
       [Component] public struct Squad : IComponent { public Slots Members; private Entity? _leader; }
       [Component] public struct Position : IComponent { public float X; }
-      [Component] public struct Velocity : IComponent { public float X; }
+      [FormerName("Game.PositionV1", WithoutHash = true)] public struct PositionV1 : IMigratesTo<Position> { public short X; public Position Migrate() => new() { X = X }; }
+      [Component] [FormerName("Game.Speed")] public struct Velocity : IComponent { public float X; }
       [Component] public struct Shield : IEnableableComponent { public int Value; }
       [Tag] public struct Player : IComponent;
       public struct Step { public float Value; }
@@ -53,6 +57,20 @@ public sealed class LanguageVersionTests {
           CommandBuffer commands) { }
       }
 
+      [System]
+      [Parallel]
+      public readonly partial struct Follow : ISystem
+      {
+        public void Execute(ref Velocity velocity, in Squad squad, ReadLookup<Position> positions,
+          ReadLookup<Player> players) { }
+      }
+
+      [System]
+      public readonly partial struct Push : ISystem
+      {
+        public void Execute(in Squad squad, WriteLookup<Position> positions) { }
+      }
+
       [Component] public record struct Mass(float Value) : IComponent;
 
       public partial record struct Physics
@@ -72,7 +90,7 @@ public sealed class LanguageVersionTests {
 
     var (output, result) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(parseOptions, SOURCE), parseOptions);
 
-    Assert.Equal(5, result.GeneratedTrees.Length);
+    Assert.Equal(7, result.GeneratedTrees.Length);
     Assert.Empty(result.Diagnostics);
     Assert.Empty(GeneratorHarness.Errors(output));
   }

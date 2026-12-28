@@ -29,7 +29,10 @@ internal static class SpawnSmoke {
 
     // Nothing is created during the run; the creations are only recorded.
     Check(world.EntityCount == ENTITIES, "Recorded creations must not create entities before playback.");
+    var archetypes = world.GetStatistics().ArchetypeCount;
     var result = commands.Playback();
+    Check(world.GetStatistics().ArchetypeCount == archetypes + 1,
+      "A recorded creation must go straight to the archetype with all its components.");
     Check(result.Succeeded && result.AppliedCount == players * 3, "Playback of recorded creations failed.");
     Check(world.EntityCount == ENTITIES + players, "Playback created the wrong number of entities.");
     VerifySpawned(world, players);

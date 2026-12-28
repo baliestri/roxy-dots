@@ -82,6 +82,12 @@ internal static class SmokeComponents {
     public int Value = value;
   }
 
+  /// <summary>Names the entity a lookup follows.</summary>
+  [Component]
+  internal struct Link(Entity target) : IComponent {
+    public Entity Target = target;
+  }
+
   /// <summary>Absorbs damage while enabled; it is disabled, not removed, when it breaks.</summary>
   [Component]
   internal struct Shield(int absorbed) : IEnableableComponent {

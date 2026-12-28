@@ -157,6 +157,42 @@ public readonly ref struct QueryWriteChunk {
   }
 
   /// <summary>
+  ///   Hands out a declared lookup that reads <typeparamref name="T" /> of any entity. It is valid until the
+  ///   acquisition ends.
+  /// </summary>
+  public ReadLookup<T> ReadLookup<T>() where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    var component = owner.ResolveQueryComponent<T>();
+    return new ReadLookup<T>(owner, _token, _plan!.Definition.Lookups.Require(component.Id, QueryAccessMode.Read));
+  }
+
+  /// <summary>Like <see cref="ReadLookup{T}()" />, through a handle of this query.</summary>
+  public ReadLookup<T> ReadLookup<T>(QueryLookup<T> lookup) where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    return new ReadLookup<T>(owner, _token, lookup.Require(_plan!, QueryAccessMode.Read));
+  }
+
+  /// <summary>
+  ///   Hands out a declared lookup that writes <typeparamref name="T" /> of any entity. It is valid until the
+  ///   acquisition ends.
+  /// </summary>
+  public WriteLookup<T> WriteLookup<T>() where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    var component = owner.ResolveQueryComponent<T>();
+    return new WriteLookup<T>(owner, _token, _plan!.Definition.Lookups.Require(component.Id, QueryAccessMode.Write));
+  }
+
+  /// <summary>Like <see cref="WriteLookup{T}()" />, through a handle of this query.</summary>
+  public WriteLookup<T> WriteLookup<T>(QueryLookup<T> lookup) where T : unmanaged, IComponent {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Write);
+    return new WriteLookup<T>(owner, _token, lookup.Require(_plan!, QueryAccessMode.Write));
+  }
+
+  /// <summary>
   ///   Whether the query selects a row of this chunk. Spans include every row; a row is left out when a required
   ///   component that can be disabled is disabled in it, or an excluded one is enabled. Always true for a query
   ///   without such components.
