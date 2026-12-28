@@ -76,6 +76,8 @@ Tests measure zero managed allocation, after warm-up, for:
   into chunks with room, and many at once with buffers;
 - recording and playing back [commands that add, replace, or extend buffers](Buffers.md#creating-and-changing-with-commands),
   into chunks with room;
+- destroying entities with [cleanup components](Cleanup-Components.md) and removing these, directly and with commands,
+  into chunks with room;
 - scheduling and completing [jobs](Jobs.md) of every kind, with dependencies, measured on the calling thread;
 - creating, filling, and disposing [native collections](Native-Collections.md) allocated from an arena, including
   disposal scheduled after a job;
@@ -91,6 +93,8 @@ allocate.
 `World.GetStatistics()` returns a snapshot by value, built from maintained counters:
 
 - live entities, allocated slots and pages;
+- `AwaitingCleanupCount`: destroyed entities that still have [cleanup components](Cleanup-Components.md), which are not
+  in the count of live ones;
 - archetypes and chunks;
 - active, retained, and peak native payload bytes, and payload growth events;
 - `QueryPlanCount`, `QueryBindingCount`, and `QueryGrowthEvents`;
