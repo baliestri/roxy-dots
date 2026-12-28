@@ -11,8 +11,10 @@ using Roxy.Entities.Storage;
 namespace Roxy.Entities;
 
 public sealed partial class World {
-  // Version 2 stores the layout hash of each component and resource; version 1 is still read, without it.
-  private const ushort SNAPSHOT_VERSION = 2;
+  // Version 3 says which components are buffers, and version 2 stores the layout hash of each component and resource.
+  // Both older versions are still read, without what they lack.
+  private const ushort SNAPSHOT_VERSION = 3;
+  private const ushort SNAPSHOT_VERSION_WITHOUT_BUFFERS = 2;
   private const ushort SNAPSHOT_VERSION_WITHOUT_LAYOUT = 1;
   private const ushort FLAG_INCLUDE_RESOURCES = 1;
 
@@ -95,10 +97,6 @@ public sealed partial class World {
         continue;
       }
 
-      if (archetype.Layout.BufferColumns.Length != 0) {
-        throw new InvalidOperationException("Snapshots cannot hold entities with buffers yet.");
-      }
-
       archetypeCount++;
       var ids = archetype.Signature.Ids;
       foreach (var id in ids) {
@@ -149,10 +147,11 @@ public sealed partial class World {
     foreach (var componentId in componentIds) {
       var component = _components.Resolve(new ComponentTypeId(componentId));
       writer.WriteString(component.DisplayName);
-      writer.WriteInt32(component.StorageSize);
+      writer.WriteInt32(component.SavedSize);
       writer.WriteUInt64(component.LayoutHash);
       writer.WriteBoolean(component.IsTag);
       writer.WriteBoolean(component.IsEnableable);
+      writer.WriteBoolean(component.IsBuffer);
     }
   }
 
@@ -199,7 +198,10 @@ public sealed partial class World {
     var layout = archetype.Layout;
     foreach (var componentTypeId in ids) {
       var component = _components.Resolve(componentTypeId);
-      if (!component.IsTag) {
+      if (component.IsBuffer) {
+        WriteBufferColumn(writer, chunk, layout.GetColumn(component.Id), component.ElementSize);
+      }
+      else if (!component.IsTag) {
         var column = layout.GetColumn(component.Id);
         writer.WriteBytes(chunk.RawColumnBytes(column, rowCount));
         writer.WriteUInt64(chunk.GetVersion(column));
@@ -240,7 +242,7 @@ public sealed partial class World {
     var header = ReadSnapshotHeader(ref reader);
     var references = new SnapshotReferences(options, header.SourceWorldId, Id);
     var hasLayout = header.Version != SNAPSHOT_VERSION_WITHOUT_LAYOUT;
-    var components = ReadComponentTable(ref reader, header.ComponentCount, hasLayout);
+    var components = ReadComponentTable(ref reader, in header);
     ReadEntityTable(ref reader, header.EntitySlotCount, header.FreeHead);
     ReadArchetypeBlocks(ref reader, header.ArchetypeCount, components, in references);
     _entities.ValidateRestoredTable();
@@ -261,7 +263,7 @@ public sealed partial class World {
     }
 
     var version = reader.ReadUInt16();
-    if (version is not (SNAPSHOT_VERSION or SNAPSHOT_VERSION_WITHOUT_LAYOUT)) {
+    if (version is not (SNAPSHOT_VERSION or SNAPSHOT_VERSION_WITHOUT_BUFFERS or SNAPSHOT_VERSION_WITHOUT_LAYOUT)) {
       throw new InvalidDataException($"Unsupported snapshot format version '{version}'.");
     }
 
@@ -285,31 +287,35 @@ public sealed partial class World {
       archetypeCount, resourceCount);
   }
 
-  private RestoredType<RegisteredComponent>[] ReadComponentTable(ref SnapshotReader reader, int componentCount,
-    bool hasLayout) {
-    if (componentCount == 0) {
+  private RestoredType<RegisteredComponent>[] ReadComponentTable(ref SnapshotReader reader,
+    in SnapshotHeader header) {
+    if (header.ComponentCount == 0) {
       return [];
     }
 
-    var resolved = new RestoredType<RegisteredComponent>[componentCount];
-    for (var index = 0; index < componentCount; index++) {
+    var hasLayout = header.Version != SNAPSHOT_VERSION_WITHOUT_LAYOUT;
+    var hasBuffers = header.Version == SNAPSHOT_VERSION;
+    var resolved = new RestoredType<RegisteredComponent>[header.ComponentCount];
+    for (var index = 0; index < resolved.Length; index++) {
       var name = reader.ReadString();
       var size = reader.ReadInt32();
       var layoutHash = hasLayout ? reader.ReadUInt64() : 0;
       var saved = new SavedSchema(name, size, layoutHash) {
         IsTag = reader.ReadBoolean(),
-        IsEnableable = reader.ReadBoolean()
+        IsEnableable = reader.ReadBoolean(),
+        IsBuffer = hasBuffers && reader.ReadBoolean()
       };
       // Dropping is the only way a size that belongs to no type here gets past the table.
       if (size is < 0 or > ChunkLayout.PAYLOAD_BYTES) {
         throw new InvalidDataException("Invalid component size in snapshot.");
       }
 
-      resolved[index] = _components.ResolveSaved(in saved);
-      if (resolved[index] is { IsDropped: false, Target.IsBuffer: true }) {
-        throw new InvalidOperationException(
-          $"Snapshot component '{name}' was saved as one value, but '{resolved[index].Target.DisplayName}' is a buffer.");
+      if (saved.IsBuffer &&
+          (saved.IsTag || saved.IsEnableable || size == 0)) {
+        throw new InvalidDataException("Invalid buffer in snapshot.");
       }
+
+      resolved[index] = _components.ResolveSaved(in saved);
     }
 
     return resolved;
@@ -415,7 +421,11 @@ public sealed partial class World {
   }
 
   private static void SkipChunkComponentData(ref SnapshotReader reader, in SavedSchema saved, SavedRows rows) {
-    if (!saved.IsTag) {
+    if (saved.IsBuffer) {
+      ReadBufferElements(ref reader, saved.Size, rows, out var _);
+      reader.ReadUInt64();
+    }
+    else if (!saved.IsTag) {
       rows.Take(ref reader, saved.Size);
       reader.ReadUInt64();
     }
@@ -428,10 +438,13 @@ public sealed partial class World {
     }
   }
 
-  private static void ReadChunkComponentData(ref SnapshotReader reader, ChunkDescriptor chunk, ChunkLayout layout,
+  private void ReadChunkComponentData(ref SnapshotReader reader, ChunkDescriptor chunk, ChunkLayout layout,
     in RestoredType<RegisteredComponent> restored, SavedRows rows, in SnapshotReferences references) {
     var component = restored.Target;
-    if (!component.IsTag) {
+    if (component.IsBuffer) {
+      ReadBufferColumn(ref reader, chunk, layout.GetColumn(component.Id), in restored, rows, in references);
+    }
+    else if (!component.IsTag) {
       var column = layout.GetColumn(component.Id);
       var destination = chunk.RawColumnBytes(column, rows.Count);
       var source = rows.Take(ref reader, restored.Saved.Size);
@@ -442,7 +455,7 @@ public sealed partial class World {
         restored.Conversion.Convert(source, destination);
       }
 
-      references.ApplyToColumn(in component, destination, rows.Count);
+      references.ApplyToValues(in component, destination, rows.Count, component.StorageSize);
       chunk.SetVersion(column.Index, reader.ReadUInt64());
     }
 

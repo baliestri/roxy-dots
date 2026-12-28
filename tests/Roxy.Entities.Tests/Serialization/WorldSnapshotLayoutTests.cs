@@ -29,10 +29,32 @@ public sealed class WorldSnapshotLayoutTests {
       0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00
     ];
 
+  /// <summary>
+  ///   Written by the 1.4.0 runtime: what <see cref="Version1Snapshot" /> has, with the layout hash <c>0xA1</c>, and
+  ///   another entity with <c>Stunned { Seconds = 3 }</c>, disabled.
+  /// </summary>
+  private static ReadOnlySpan<byte> Version2Snapshot
+    => [
+      0x52, 0x4F, 0x58, 0x59, 0x02, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x08, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF,
+      0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x50, 0x6F, 0x73, 0x69, 0x74, 0x69,
+      0x6F, 0x6E, 0x08, 0x00, 0x00, 0x00, 0xA1, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x06, 0x00,
+      0x00, 0x00, 0x50, 0x6C, 0x61, 0x79, 0x65, 0x72, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+      0x00, 0x00, 0x01, 0x00, 0x07, 0x00, 0x00, 0x00, 0x53, 0x74, 0x75, 0x6E, 0x6E, 0x65, 0x64, 0x04, 0x00, 0x00,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF,
+      0xFF, 0x01, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+      0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
+      0x00, 0x07, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+      0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
+      0x00, 0x01, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x8E,
+      0x09, 0x00, 0x00, 0x00, 0x53, 0x69, 0x6D, 0x43, 0x6F, 0x6E, 0x66, 0x69, 0x67, 0x04, 0x00, 0x00, 0x00, 0xA1,
+      0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00
+    ];
+
   [Fact]
-  public void Snapshots_are_written_in_format_version_2() {
+  public void Snapshots_are_written_in_format_version_3() {
     var snapshot = Write(CreateRuntime(LAYOUT_A, LAYOUT_A));
-    Assert.Equal((byte)2, snapshot[4]);
+    Assert.Equal((byte)3, snapshot[4]);
     Assert.Equal((byte)0, snapshot[5]);
   }
 
@@ -41,6 +63,7 @@ public sealed class WorldSnapshotLayoutTests {
     var snapshot = Write(CreateRuntime(LAYOUT_A, LAYOUT_A));
     using var target = CreateRuntime(LAYOUT_A, LAYOUT_A).CreateWorld();
     WorldSnapshot.Read(target, snapshot);
+    Assert.Equal(1u, target.EntityCount);
     AssertRestored(target);
   }
 
@@ -79,6 +102,7 @@ public sealed class WorldSnapshotLayoutTests {
     var snapshot = Write(CreateRuntime(written, written));
     using var target = CreateRuntime(read, read).CreateWorld();
     WorldSnapshot.Read(target, snapshot);
+    Assert.Equal(1u, target.EntityCount);
     AssertRestored(target);
   }
 
@@ -86,7 +110,25 @@ public sealed class WorldSnapshotLayoutTests {
   public void A_version_1_snapshot_still_restores_into_a_runtime_with_hashes() {
     using var target = CreateRuntime(LAYOUT_A, LAYOUT_A).CreateWorld();
     WorldSnapshot.Read(target, Version1Snapshot);
+    Assert.Equal(1u, target.EntityCount);
     AssertRestored(target);
+  }
+
+  [Fact]
+  public void A_version_2_snapshot_still_restores_and_compares_the_hashes() {
+    var runtime = CreateBuilder(LAYOUT_A, LAYOUT_A).RegisterComponent<Stunned>("Stunned").Build();
+    using var target = runtime.CreateWorld();
+    WorldSnapshot.Read(target, Version2Snapshot);
+    Assert.Equal(2u, target.EntityCount);
+    AssertRestored(target);
+    var stunned = new Entity(target.Id, 1, 1);
+    using (var read = target.Read()) {
+      Assert.Equal(3, read.Get<Stunned>(stunned).Seconds);
+      Assert.False(read.IsEnabled<Stunned>(stunned));
+    }
+
+    using var other = CreateBuilder(LAYOUT_B, LAYOUT_A).RegisterComponent<Stunned>("Stunned").Build().CreateWorld();
+    Assert.Throws<InvalidOperationException>(() => WorldSnapshot.Read(other, Version2Snapshot));
   }
 
   [Fact]
@@ -115,11 +157,13 @@ public sealed class WorldSnapshotLayoutTests {
   }
 
   private static Runtime CreateRuntime(ulong positionLayout, ulong configLayout)
+    => CreateBuilder(positionLayout, configLayout).Build();
+
+  private static RuntimeBuilder CreateBuilder(ulong positionLayout, ulong configLayout)
     => new RuntimeBuilder()
       .RegisterComponent<Position>("Position", positionLayout)
       .RegisterTag<Player>("Player")
-      .RegisterResource<SimConfig>("SimConfig", configLayout)
-      .Build();
+      .RegisterResource<SimConfig>("SimConfig", configLayout);
 
   private static byte[] Write(Runtime runtime) {
     using var world = runtime.CreateWorld();
@@ -133,7 +177,6 @@ public sealed class WorldSnapshotLayoutTests {
   }
 
   private static void AssertRestored(World target) {
-    Assert.Equal(1u, target.EntityCount);
     Assert.True(target.HasResource<SimConfig>());
     var query = target.Query().Read<Position>().Prepare();
     var rows = 0;
@@ -159,6 +202,8 @@ public sealed class WorldSnapshotLayoutTests {
   }
 
   private struct Player : IComponent;
+
+  private readonly record struct Stunned(int Seconds) : IEnableableComponent;
 
   private struct SimConfig {
     public int Tick;

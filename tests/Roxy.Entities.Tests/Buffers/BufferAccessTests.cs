@@ -1,10 +1,8 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
-using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using Roxy.Entities.Memory;
-using Roxy.Entities.Serialization;
 using Roxy.Entities.Tests.Fixtures;
 using static Roxy.Entities.Tests.Fixtures.TestBuffers;
 
@@ -343,32 +341,6 @@ public sealed class BufferAccessTests {
       foreach (ref readonly var item in read.GetBuffer<Item>(entities[3]).AsReadOnlySpan()) total += item.Value;
       return total;
     }
-  }
-
-  [Fact]
-  public void A_snapshot_is_not_written_with_the_addresses_of_buffers() {
-    using var world = CreateBufferRuntime().CreateWorld();
-    var entity = world.Create();
-    world.Add<Item>(entity);
-    var destination = new ArrayBufferWriter<byte>();
-
-    Assert.Throws<InvalidOperationException>(() => WorldSnapshot.Write(world, destination));
-    Assert.Equal(0, destination.WrittenCount);
-
-    world.Remove<Item>(entity);
-    WorldSnapshot.Write(world, destination);
-  }
-
-  [Fact]
-  public void A_component_of_a_snapshot_does_not_become_a_buffer() {
-    using var source = new RuntimeBuilder().RegisterComponent<Value<Entity>>("Row").Build().CreateWorld();
-    source.Add(source.Create(), new Value<Entity>(new Entity(1, 2, 3)));
-    var destination = new ArrayBufferWriter<byte>();
-    WorldSnapshot.Write(source, destination);
-    // A row of this buffer has the size of the component that was saved under its name.
-    using var target = new RuntimeBuilder().RegisterBuffer<Item>("Row", inlineCapacity: 0).Build().CreateWorld();
-
-    Refuse(() => WorldSnapshot.Read(target, destination.WrittenSpan));
   }
 
   private static Entity[] CreateMany(World world) {

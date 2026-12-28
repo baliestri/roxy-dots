@@ -18,9 +18,6 @@ internal readonly record struct RegisteredComponent(
   /// <summary>What maps the handles inside a value on restore, or null when nothing was registered for the type.</summary>
   internal EntityReferenceMapping? References { get; init; }
 
-  /// <summary>Whether each row is a buffer. <see cref="StorageSize" /> is then the header with the inline elements.</summary>
-  internal bool IsBuffer => _elementSize != 0;
-
   /// <summary>The size of one element of a buffer, or zero for anything else.</summary>
   internal int ElementSize {
     get => _elementSize;
@@ -35,6 +32,11 @@ internal readonly record struct RegisteredComponent(
 
   /// <summary>Whether a row is one value of the type, which is not so for a tag or for a buffer.</summary>
   internal bool IsValue => !IsTag && !IsBuffer;
+
+  /// <summary>Whether each row is a buffer. <see cref="StorageSize" /> is then the header with the inline elements.</summary>
+  public bool IsBuffer => _elementSize != 0;
+
+  public int SavedSize => IsBuffer ? _elementSize : StorageSize;
 
   /// <summary>Whether the type implements <see cref="IEnableableComponent" />, which gives it a bit per row.</summary>
   public bool IsEnableable { get; init; }

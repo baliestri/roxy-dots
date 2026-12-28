@@ -15,12 +15,12 @@ internal readonly struct SnapshotReferences(SnapshotOptions? options, ulong sour
 
   internal bool HasRemapper => _remapper is not null;
 
-  internal void ApplyToColumn(in RegisteredComponent component, Span<byte> column, int rowCount) {
+  /// <summary>Changes consecutive values of a component: those of a column, or the elements of one buffer.</summary>
+  internal void ApplyToValues(in RegisteredComponent component, Span<byte> values, int count, int stride) {
     // The remapper sees the bytes as they were saved; the mappers only change handles it left on the source.
-    _remapper?.RemapComponent(component.DisplayName, column, rowCount, component.StorageSize, sourceWorldId,
-      targetWorldId);
+    _remapper?.RemapComponent(component.DisplayName, values, count, stride, sourceWorldId, targetWorldId);
     if (_mapsReferences) {
-      component.References?.MapColumn(column, new EntityReferenceMap(sourceWorldId, targetWorldId));
+      component.References?.MapColumn(values, new EntityReferenceMap(sourceWorldId, targetWorldId));
     }
   }
 

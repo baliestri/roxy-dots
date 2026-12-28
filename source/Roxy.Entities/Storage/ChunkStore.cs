@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Memory;
 using Roxy.Entities.Registration;
@@ -230,6 +231,11 @@ internal sealed partial class ChunkStore : IDisposable {
     return chunk;
   }
 
+  private static unsafe void ClearBuffers(ChunkDescriptor chunk, int count) {
+    foreach (ref readonly var column in chunk.Archetype.Layout.BufferColumns)
+      NativeMemory.Clear((byte*)chunk.Payload.Address + column.Offset, checked((nuint)count * (nuint)column.RowSize));
+  }
+
   internal ChunkDescriptor AllocateRestoredChunk(Archetype archetype, int count) {
     ObjectDisposedException.ThrowIf(_disposed, this);
     ArgumentNullException.ThrowIfNull(archetype);
@@ -251,6 +257,9 @@ internal sealed partial class ChunkStore : IDisposable {
     }
 
     archetype.AddChunk(chunk);
+    // The rows count from now on, and the payload has what its memory had. Buffers must be empty before anything can
+    // fail, because the rows own what their headers point to.
+    ClearBuffers(chunk, count);
     chunk.Count = count;
     if (count == archetype.Layout.Capacity) {
       archetype.RemoveNonFull(chunk);

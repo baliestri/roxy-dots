@@ -7,8 +7,12 @@ namespace Roxy.Entities.Registration;
 internal interface IRegisteredType {
   Type Type { get; }
   string DisplayName { get; }
-  int StorageSize { get; }
+
+  /// <summary>The size of what a snapshot saves: a value, or one element of a buffer.</summary>
+  int SavedSize { get; }
+
   ulong LayoutHash { get; }
   bool IsTag { get; }
   bool IsEnableable { get; }
+  bool IsBuffer { get; }
 }
