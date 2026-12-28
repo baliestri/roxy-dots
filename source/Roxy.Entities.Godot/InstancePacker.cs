@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Roxy.Entities.Collections;
 using Roxy.Entities.Memory;
@@ -18,6 +19,8 @@ internal sealed class InstancePacker<TTag> : IDisposable where TTag : unmanaged,
   private const int FLOATS_PER_INSTANCE = 12;
 
   // InstanceTransform cannot be disabled, so only the tag can leave rows of a selected chunk out.
+  [SuppressMessage("ReSharper", "SuspiciousTypeConversion.Global",
+    Justification = "Tags that can be disabled are declared by applications, not by this library.")]
   private readonly static bool _tagCanBeDisabled = default(TTag) is IEnableableComponent;
 
   private readonly INativeAllocator _allocator;
