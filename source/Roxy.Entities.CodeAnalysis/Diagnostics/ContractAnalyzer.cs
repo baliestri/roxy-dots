@@ -77,7 +77,7 @@ public sealed class ContractAnalyzer : DiagnosticAnalyzer {
     Report(context, system.Violations);
     Report(context, system.Advisories);
     foreach (var violation in ModuleClassifier.Classify(type, context.CancellationToken).Violations)
-      if (string.Equals(violation.Id, DiagnosticIds.UNMAPPED_REFERENCE, StringComparison.Ordinal)) {
+      if (violation.Id is DiagnosticIds.UNMAPPED_REFERENCE or DiagnosticIds.INACCESSIBLE_COMPONENT) {
         deferred.Add(violation);
       }
       else {

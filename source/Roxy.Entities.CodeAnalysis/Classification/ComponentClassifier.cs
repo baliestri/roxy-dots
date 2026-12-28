@@ -67,17 +67,22 @@ internal static class ComponentClassifier {
   private static ComponentClassification Invalid(string id, Location location, INamedTypeSymbol type)
     => new(null, ImmutableArray.Create(new Violation(id, location, type.Name)), false);
 
-  // Generated registration lives in the same assembly, so internal is enough; private and protected are not.
-  internal static bool IsAccessibleFromAssembly(INamedTypeSymbol type) {
-    for (var current = type; current is not null; current = current.ContainingType) {
-      if (current.DeclaredAccessibility is Accessibility.Private or Accessibility.Protected
-          or Accessibility.ProtectedAndInternal) {
+  // Generated registration lives in the same assembly, so internal is enough; private and protected are not. A
+  // file-local type counts as internal, but generated code is in another file.
+  internal static bool IsAccessibleFromAssembly(ITypeSymbol type) {
+    if (type is IArrayTypeSymbol array) {
+      return IsAccessibleFromAssembly(array.ElementType);
+    }
+
+    for (var current = type as INamedTypeSymbol; current is not null; current = current.ContainingType) {
+      if (current.IsFileLocal ||
+          current.DeclaredAccessibility is Accessibility.Private or Accessibility.Protected
+            or Accessibility.ProtectedAndInternal) {
         return false;
       }
 
       foreach (var argument in current.TypeArguments)
-        if (argument is INamedTypeSymbol named &&
-            !IsAccessibleFromAssembly(named)) {
+        if (!IsAccessibleFromAssembly(argument)) {
           return false;
         }
     }

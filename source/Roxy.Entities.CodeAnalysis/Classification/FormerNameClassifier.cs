@@ -63,7 +63,7 @@ internal static class FormerNameClassifier {
       return Unusable(type, "it is not unmanaged");
     }
 
-    return IsAccessible(type)
+    return ComponentClassifier.IsAccessibleFromAssembly(type)
       ? _nothing with { Calls = Renames(type, true) }
       : Unusable(type, "it is not accessible to the module; make it at least internal");
   }
@@ -126,12 +126,12 @@ internal static class FormerNameClassifier {
       return "it converts to '" + named.Name + "', which is another old version; convert it to the current type";
     }
 
-    if (!IsAccessible(type)) {
+    if (!ComponentClassifier.IsAccessibleFromAssembly(type)) {
       return "it is not accessible to the module; make it at least internal";
     }
 
     // An inaccessible component is reported on its own declaration.
-    return IsComponent(named) || IsAccessible(named)
+    return IsComponent(named) || ComponentClassifier.IsAccessibleFromAssembly(named)
       ? null
       : "it converts to '" + named.Name + "', which is not accessible to the module; make it at least internal";
   }
@@ -149,16 +149,6 @@ internal static class FormerNameClassifier {
     => KnownTypes.Implements(type, KnownTypes.COMPONENT_INTERFACE) ||
        KnownTypes.HasAttribute(type, KnownTypes.COMPONENT_ATTRIBUTE) ||
        KnownTypes.HasAttribute(type, KnownTypes.TAG_ATTRIBUTE);
-
-  // A file-local type counts as internal, but generated code is in another file.
-  private static bool IsAccessible(INamedTypeSymbol type) {
-    for (var current = type; current is not null; current = current.ContainingType)
-      if (current.IsFileLocal) {
-        return false;
-      }
-
-    return ComponentClassifier.IsAccessibleFromAssembly(type);
-  }
 
   private static string NameOf(ITypeSymbol type)
     => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);

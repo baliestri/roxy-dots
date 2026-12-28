@@ -20,7 +20,7 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0003](diagnostics/ROXY0003.md) | Error    | `[Component]` and `[Tag]` on the same type                                            |
 | [ROXY0004](diagnostics/ROXY0004.md) | Error    | A component is not unmanaged                                                          |
 | [ROXY0005](diagnostics/ROXY0005.md) | Error    | A tag declares instance fields, including auto-property backing fields                |
-| [ROXY0006](diagnostics/ROXY0006.md) | Error    | A component or tag is not accessible to the assembly's module                         |
+| [ROXY0006](diagnostics/ROXY0006.md) | Error    | A component, tag, or listed resource is not accessible to the assembly's module       |
 | [ROXY0007](diagnostics/ROXY0007.md) | Error    | A component is too large to fit in a chunk                                            |
 | [ROXY0008](diagnostics/ROXY0008.md) | Warning  | A component or resource holds an `Entity` that snapshots do not map                   |
 | [ROXY0009](diagnostics/ROXY0009.md) | Error    | A `[FormerName]` is on a struct that the module cannot use for older snapshots        |
