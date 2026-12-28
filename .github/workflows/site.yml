@@ -1,0 +1,105 @@
+name: Site
+
+# Apart from ci.yml, because release.yml runs all of that one. The site shows the wiki of the release tags, so a change
+# to wiki/ alone is only checked here, and published by the next release.
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths:
+      - "site/**"
+      - "wiki/**"
+      - "docs/brand/**"
+      - "CHANGELOG.md"
+      - ".github/workflows/site.yml"
+  push:
+    branches:
+      - develop
+    paths:
+      - "site/**"
+      - "docs/brand/**"
+      - ".github/workflows/site.yml"
+  workflow_run:
+    workflows:
+      - Release
+    types:
+      - completed
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.event.pull_request.number || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build site
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Only develop is published, whatever started the workflow.
+          ref: ${{ github.event_name == 'pull_request' && github.ref || 'develop' }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: site/package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Install packages
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the formatting and lint
+        run: pnpm run lint
+
+      - name: Test
+        run: pnpm run test
+
+      - name: Build with the wiki of this branch
+        run: pnpm run build:working-tree
+
+      - name: Check the types
+        run: pnpm run typecheck
+
+      - name: Build with the releases only
+        run: pnpm run build
+
+      - name: Upload the site
+        if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/dist
+
+  deploy:
+    name: Publish site
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
