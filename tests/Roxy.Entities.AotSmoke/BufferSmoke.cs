@@ -2,6 +2,7 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using Roxy.Entities.Serialization;
 using static Roxy.Entities.AotSmoke.SmokeComponents;
 
@@ -9,9 +10,9 @@ namespace Roxy.Entities.AotSmoke;
 
 /// <summary>
 ///   Exercises buffers as a consumer: elements in the chunk and outside it, through scopes, chunks, lookups, and
-///   parallel traversals, commands, blueprints, and snapshots, and the memory they leave behind.
+///   parallel traversals, generated systems, commands, blueprints, and snapshots, and the memory they leave behind.
 /// </summary>
-internal static class BufferSmoke {
+internal static partial class BufferSmoke {
   // Enough chunks for a parallel traversal to wake a worker.
   private const int ENTITIES = 8000;
   private const int WORKERS = 2;
@@ -29,6 +30,7 @@ internal static class BufferSmoke {
     VerifyScopes(world, entities[0]);
     VerifyTraversal(world, entities);
     VerifyLookup(world, entities);
+    VerifySystems(world, entities);
     VerifyRelease(world, entities);
     VerifyCommands();
     VerifyBlueprint();
@@ -85,6 +87,26 @@ internal static class BufferSmoke {
     }
 
     Check(found == 7, "A lookup reached the wrong buffer.");
+    world.Destroy(walker);
+  }
+
+  // Every buffer has five stops here, from its index on.
+  private static void VerifySystems(World world, Entity[] entities) {
+    ExtendSystem.Prepare(world).Run(default);
+    var walker = world.Create();
+    world.Add(walker, new Health(0));
+    world.AddBuffer(walker, [new Contact(entities[3]), new Contact(walker), new Contact(entities[4])]);
+    VisitSystem.Prepare(world).Run(default);
+
+    using (var read = world.Read()) {
+      for (var index = 0; index < ENTITIES; index++) {
+        var stops = read.GetBuffer<Stop>(entities[index]);
+        Check(stops.Length == 6 && stops[^1].Value == index + 5, "A system did not extend a buffer.");
+      }
+
+      Check(read.Get<Health>(walker).Value == 8 + 9, "A system reached the wrong buffers.");
+    }
+
     world.Destroy(walker);
   }
 
@@ -187,6 +209,29 @@ internal static class BufferSmoke {
         var stops = buffers[row];
         for (var step = 0; step < 4; step++) stops.Add(new Stop(stops[^1].Value + 1));
       }
+    }
+  }
+
+  /// <summary>Adds the stop that follows the last one, on several threads.</summary>
+  [System]
+  [Parallel]
+  [SuppressMessage("ReSharper", "MemberCanBePrivate.Global",
+    Justification = "Execute is the kernel contract a consumer declares; it stays public as in the documented form.")]
+  internal readonly partial struct ExtendSystem : ISystem {
+    public void Execute(WriteBuffer<Stop> stops)
+      => stops.Add(new Stop(stops[^1].Value + 1));
+  }
+
+  /// <summary>Adds up the last stop of every contact that has one.</summary>
+  [System]
+  [SuppressMessage("ReSharper", "MemberCanBePrivate.Global",
+    Justification = "Execute is the kernel contract a consumer declares; it stays public as in the documented form.")]
+  internal readonly partial struct VisitSystem : ISystem {
+    public void Execute(ReadBuffer<Contact> contacts, ref Health total, ReadBufferLookup<Stop> stops) {
+      foreach (var contact in contacts.AsReadOnlySpan())
+        if (stops.TryFind(contact.Target, out var found)) {
+          total.Value += found[^1].Value;
+        }
     }
   }
 }
