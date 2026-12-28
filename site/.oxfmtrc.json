@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [".astro/**", ".versions/**", "dist/**", "pnpm-lock.yaml"],
+  "printWidth": 120,
+  "semi": true,
+  "endOfLine": "lf",
+  "singleQuote": false,
+  "trailingComma": "none",
+  "insertFinalNewline": true,
+  "sortTailwindcss": true,
+  "astro": true
+}
