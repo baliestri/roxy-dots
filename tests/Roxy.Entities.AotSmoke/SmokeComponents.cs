@@ -93,4 +93,8 @@ internal static class SmokeComponents {
   internal struct Shield(int absorbed) : IEnableableComponent {
     public int Absorbed = absorbed;
   }
+
+  /// <summary>One stop of a route, of which two fit in the chunk.</summary>
+  [BufferElement(InlineCapacity = 2)]
+  internal readonly record struct Stop(int Value) : IBufferElement;
 }
