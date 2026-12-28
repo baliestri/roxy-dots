@@ -53,6 +53,9 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - **Random lookup.** The same entities, in the same random order, through `Get` of a write scope and through a
   `WriteLookup<T>` with a `ReadLookup<T>`, and then only reading, through `Get` of a read scope and through a
   `ReadLookup<T>`. Compare the two of each pair with each other, and all four with sequential traversal.
+- **Buffers.** Eight integers per entity, appended one by one and then read, in a [buffer](Buffers.md) inside the chunk,
+  in a buffer outside it, in a component with an array of fixed length, and in one `NativeList<T>` per entity. Every
+  list has its room before the interval, so none pays for growth.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
   changes, and recording and playing back the creation of entities with one component, to compare with the
