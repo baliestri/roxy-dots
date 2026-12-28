@@ -135,6 +135,10 @@ public sealed partial class RuntimeBuilder {
   private RuntimeBuilder Register<T>(string displayName, bool isTag, ulong layoutHash) where T : unmanaged, IComponent {
     ThrowIfBuilt();
     ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
+    if (default(T) is IBufferElement) {
+      throw new InvalidOperationException("A buffer element is registered with RegisterBuffer.");
+    }
+
     var key = ComponentKey<T>.Value;
     var size = isTag ? 0 : Unsafe.SizeOf<T>();
     if (_byType.TryGetValue(key, out var existing)) {

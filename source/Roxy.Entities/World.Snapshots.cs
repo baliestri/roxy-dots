@@ -95,6 +95,10 @@ public sealed partial class World {
         continue;
       }
 
+      if (archetype.Layout.BufferColumns.Length != 0) {
+        throw new InvalidOperationException("Snapshots cannot hold entities with buffers yet.");
+      }
+
       archetypeCount++;
       var ids = archetype.Signature.Ids;
       foreach (var id in ids) {
@@ -302,6 +306,10 @@ public sealed partial class World {
       }
 
       resolved[index] = _components.ResolveSaved(in saved);
+      if (resolved[index] is { IsDropped: false, Target.IsBuffer: true }) {
+        throw new InvalidOperationException(
+          $"Snapshot component '{name}' was saved as one value, but '{resolved[index].Target.DisplayName}' is a buffer.");
+      }
     }
 
     return resolved;

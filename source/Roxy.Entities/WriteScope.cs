@@ -19,6 +19,15 @@ public readonly ref struct WriteScope {
   public ref T Get<T>(Entity entity) where T : unmanaged, IComponent
     => ref Owner.GetWrite<T>(_token, entity);
 
+  /// <summary>
+  ///   Borrows the buffer of an entity for writing until this acquisition is disposed, which counts as a change of it.
+  ///   Fails when the entity is not alive or lacks it.
+  /// </summary>
+  public WriteBuffer<T> GetBuffer<T>(Entity entity) where T : unmanaged, IBufferElement {
+    var header = Owner.GetBuffer<T>(_token, entity, AccessKind.Write, out var inlineCapacity);
+    return new WriteBuffer<T>(Owner, _token, header, inlineCapacity);
+  }
+
   /// <summary>Replaces the data of <typeparamref name="T" /> on the entity. It never adds the component.</summary>
   public void Set<T>(Entity entity, in T value) where T : unmanaged, IComponent {
     var snapshot = value;

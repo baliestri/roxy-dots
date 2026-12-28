@@ -94,6 +94,10 @@ public sealed partial class World {
       var snapshot = value;
       RequireLocation(entity);
       var component = _components.Resolve<T>();
+      if (supplied && component.IsBuffer) {
+        throw RegisteredComponent.BufferUsedAsValue();
+      }
+
       var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref snapshot, 1));
       AddUnderAccess(token, entity, component, supplied ? bytes : [], supplied);
     }
@@ -107,6 +111,7 @@ public sealed partial class World {
     var location = RequireLocation(entity);
     var chunk = _chunks.Resolve(location.ChunkId);
     _chunks.PrepareRemoval(chunk);
+    _chunks.ReleaseBuffers(chunk, checked((int)location.Row));
     var moved = chunk.RemoveAt(checked((int)location.Row));
     if (moved.WorldId != 0) {
       _entities.Move(moved.Index, moved.Generation, location with { ChunkId = chunk.Id });
@@ -124,6 +129,8 @@ public sealed partial class World {
     using var append = _chunks.PrepareAppend(plan.Destination);
     _chunks.PrepareRemoval(source);
     CopyShared(plan, source, checked((int)location.Row), append);
+    // The other buffers have moved with the copy; the row they leave is never read again.
+    _chunks.ReleaseBuffer(source, checked((int)location.Row), in component);
     PublishMigration(entity, location, source, append);
   }
 

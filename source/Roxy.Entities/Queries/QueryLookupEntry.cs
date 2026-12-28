@@ -12,7 +12,16 @@ namespace Roxy.Entities.Queries;
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
 internal readonly record struct QueryLookupEntry(ComponentTypeId Id, QueryAccessMode Mode) {
+  // In 16 bits it fits where the struct, which every lookup copies, had room to spare.
+  private readonly ushort _inlineCapacity;
+
   internal bool IsTag { get; init; }
 
   internal bool IsEnableable { get; init; }
+
+  /// <summary>How many elements a row holds when the component is a buffer.</summary>
+  internal int InlineCapacity {
+    get => _inlineCapacity;
+    init => _inlineCapacity = checked((ushort)value);
+  }
 }

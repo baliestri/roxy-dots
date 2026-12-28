@@ -88,6 +88,9 @@ internal sealed class ChunkDescriptor {
     return Payload.Address + column.Offset + checked(row * column.ElementSize);
   }
 
+  internal unsafe BufferHeader* BufferAt(in BufferColumnLayout column, int row)
+    => (BufferHeader*)(Payload.Address + column.Offset + checked(row * column.RowSize));
+
   internal unsafe void WriteEntity(int row, Entity entity)
     => Unsafe.Write((void*)EntityAddress(row), entity);
 

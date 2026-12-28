@@ -33,10 +33,16 @@ internal sealed class CreationTemplate {
 
   internal Archetype Destination { get; }
 
-  /// <summary>Finds where the data of a component is. Fails for a tag and for a component outside the set.</summary>
+  /// <summary>
+  ///   Finds where the data of a component is. Fails for a tag, for a buffer, and for a component outside the set.
+  /// </summary>
   internal ColumnLayout RequireColumn(RegisteredComponent component) {
     if (component.IsTag) {
       throw new InvalidOperationException("Tags have no data storage.");
+    }
+
+    if (component.IsBuffer) {
+      throw RegisteredComponent.BufferUsedAsValue();
     }
 
     return Destination.Layout.TryGetColumn(component.Id, out var column)

@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Memory;
+using Roxy.Entities.Registration;
 
 namespace Roxy.Entities.Storage;
 
@@ -21,8 +22,12 @@ internal sealed partial class ChunkStore : IDisposable {
     ArgumentNullException.ThrowIfNull(allocator);
     ArgumentNullException.ThrowIfNull(faults);
     _allocator = allocator;
+    Buffers = new BufferMemory(allocator);
     _faults = faults;
   }
+
+  /// <summary>The memory of the buffers that outgrew the chunks of this store.</summary>
+  internal BufferMemory Buffers { get; }
 
   internal int Count { get; private set; }
   internal long ActivePayloadBytes { get; private set; }
@@ -52,6 +57,10 @@ internal sealed partial class ChunkStore : IDisposable {
     for (var index = 1; index < _chunks.Count; index++) {
       if (_chunks[index] is not { } chunk) {
         continue;
+      }
+
+      if (chunk.Archetype.Layout.BufferColumns.Length != 0) {
+        for (var row = 0; row < chunk.Count; row++) ReleaseBuffers(chunk, row, default);
       }
 
       chunk.Archetype.RemoveChunk(chunk);
@@ -181,6 +190,33 @@ internal sealed partial class ChunkStore : IDisposable {
     else {
       chunk.Archetype.AddNonFull(chunk);
     }
+  }
+
+  /// <summary>
+  ///   Frees what the buffers of a row have outside the chunk and leaves them empty. The row is about to go, and nothing
+  ///   else knows of that memory.
+  /// </summary>
+  internal void ReleaseBuffers(ChunkDescriptor chunk, int row) {
+    // Most archetypes have no buffers, and every entity that is destroyed asks.
+    if (chunk.Archetype.Layout.BufferColumns.Length != 0) {
+      ReleaseBuffers(chunk, row, default);
+    }
+  }
+
+  /// <summary>Does what <see cref="ReleaseBuffers(ChunkDescriptor, int)" /> does, for one component, if it is a buffer.</summary>
+  internal void ReleaseBuffer(ChunkDescriptor chunk, int row, in RegisteredComponent component) {
+    if (component.IsBuffer) {
+      ReleaseBuffers(chunk, row, component.Id);
+    }
+  }
+
+  // The default identifier belongs to no component and stands for all of them.
+  private unsafe void ReleaseBuffers(ChunkDescriptor chunk, int row, ComponentTypeId only) {
+    foreach (ref readonly var column in chunk.Archetype.Layout.BufferColumns)
+      if (only == default ||
+          column.Id == only) {
+        Buffers.Release(chunk.BufferAt(in column, row), column.ElementSize);
+      }
   }
 
   internal ChunkDescriptor Resolve(uint id) {

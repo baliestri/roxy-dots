@@ -7,6 +7,7 @@ using System.Reflection;
 using Roxy.Entities.Access;
 using Roxy.Entities.Dispatch;
 using Roxy.Entities.Memory;
+using Roxy.Entities.Storage;
 using Roxy.Entities.Tests.Fixtures;
 
 namespace Roxy.Entities.Tests.Correctness;
@@ -68,6 +69,15 @@ public sealed class GateContentionAllocationTests {
     using var arena = new ArenaAllocator();
 
     var allocated = AllocatedWhileBlocked(GateOf(arena), () => _ = arena.UsedBytes);
+
+    Assert.Equal(0L, allocated);
+  }
+
+  [Fact]
+  public void Waiting_for_the_gate_of_buffer_memory_allocates_nothing() {
+    var memory = new BufferMemory(new TrackingNativeAllocator());
+
+    var allocated = AllocatedWhileBlocked(GateOf(memory), () => _ = memory.Usage);
 
     Assert.Equal(0L, allocated);
   }

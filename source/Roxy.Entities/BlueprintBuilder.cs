@@ -48,7 +48,7 @@ public sealed class BlueprintBuilder {
     => _owner.PrepareBlueprint(CollectionsMarshal.AsSpan(_components));
 
   private BlueprintBuilder AddValue<T>(in T value, bool enabled) where T : unmanaged, IComponent {
-    var component = _owner.ResolveQueryComponent<T>();
+    var component = _owner.ResolveUnbuffered<T>();
     if (component.IsTag) {
       throw new InvalidOperationException("Tags have no data storage.");
     }
