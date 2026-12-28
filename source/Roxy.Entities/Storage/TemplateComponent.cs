@@ -8,7 +8,7 @@ namespace Roxy.Entities.Storage;
 
 /// <summary>
 ///   One component of a set that entities are created with. The value is null for a tag and for data that starts as
-///   zero bytes.
+///   zero bytes, and for a buffer it is the elements, or null when there are none.
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
 internal readonly record struct TemplateComponent(RegisteredComponent Component, byte[]? Value, bool Enabled);

@@ -22,6 +22,15 @@ public sealed partial class World {
     return _components.Resolve<T>();
   }
 
+  /// <summary>
+  ///   Like <see cref="ResolveQueryComponent{T}" />, for a member that would treat a row as one value of
+  ///   <typeparamref name="T" />, which a buffer is not. What a tag cannot do is left to the caller.
+  /// </summary>
+  internal RegisteredComponent ResolveUnbuffered<T>() where T : unmanaged, IComponent {
+    var component = ResolveQueryComponent<T>();
+    return component.IsBuffer ? throw RegisteredComponent.BufferUsedAsValue() : component;
+  }
+
   internal AccessToken AcquireQuery(QueryPlan plan, AccessKind kind) {
     EnsureAlive();
     ValidateQueryPlan(plan, kind);

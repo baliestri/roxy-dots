@@ -120,7 +120,7 @@ public sealed partial class World {
 
     if (record.Kind != CommandKind.Destroy) {
       var present = _chunks.Resolve(location.ChunkId).Archetype.Contains(component.Id);
-      if (record.Kind is CommandKind.AddDefault or CommandKind.AddValue) {
+      if (record.Kind is CommandKind.AddDefault or CommandKind.AddValue or CommandKind.AddBuffer) {
         if (present) {
           return PlaybackError.ComponentAlreadyPresent;
         }
@@ -148,6 +148,12 @@ public sealed partial class World {
         break;
       case CommandKind.Enable or CommandKind.Disable:
         SetEnabledUnderAccess(token, entity, component, record.Kind == CommandKind.Enable);
+        break;
+      case CommandKind.AddBuffer:
+        AddBufferUnderAccess(token, entity, component, payload);
+        break;
+      case CommandKind.SetBuffer or CommandKind.AppendToBuffer:
+        ChangeBufferUnderAccess(token, entity, component, payload, record.Kind == CommandKind.AppendToBuffer);
         break;
       default:
         throw new ArgumentOutOfRangeException(nameof(record), record.Kind, "Unknown command kind.");
@@ -182,9 +188,19 @@ public sealed partial class World {
       case CommandKind.AddValue or CommandKind.Set:
       {
         var component = _components.Resolve(record.Component);
-        if (component.IsTag ||
+        if (!component.IsValue ||
             payload.Length != component.StorageSize) {
           throw new ArgumentException("Recorded value does not match the component storage.", nameof(payload));
+        }
+
+        return component;
+      }
+      case CommandKind.AddBuffer or CommandKind.SetBuffer or CommandKind.AppendToBuffer:
+      {
+        var component = _components.Resolve(record.Component);
+        if (!component.IsBuffer ||
+            payload.Length % component.ElementSize != 0) {
+          throw new ArgumentException("Recorded elements do not match the buffer.", nameof(payload));
         }
 
         return component;

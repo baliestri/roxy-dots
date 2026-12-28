@@ -7,6 +7,7 @@
   `Dispose` hooks.
 - A tag is a struct marked with `[Tag]` that implements `IComponent` and declares no instance fields. Tags
   have presence only: use `Add`, `Remove`, and `Has`, not `Get` or `Set`.
+- A component can also hold a list per entity instead of one value: see [buffers](Buffers.md).
 - Either one can be a `record struct`, such as `public record struct Health(int Value) : IComponent;`.
 - Pointer and handle lifetimes inside a component remain the application's responsibility; `unmanaged` alone
   does not prove safe ownership.
@@ -77,7 +78,8 @@ using (var created = colonist.CreateMany(10_000))
 
 - The entities exist with their defaults when `CreateMany` returns, so filling them in is optional. It creates all of
   them or, when it fails, none.
-- A chunk shows only the new entities, through `Entities` and `Write<T>()`, whose rows match. The order of chunks and
+- A chunk shows only the new entities, through `Entities`, `Write<T>()`, and `WriteBuffers<T>()` for a
+  [buffer](Buffers.md#creating-and-changing-with-commands), whose rows match. The order of chunks and
   rows is not specified.
 - The scope holds exclusive access to the World until it is disposed. Do not use a span after that.
 

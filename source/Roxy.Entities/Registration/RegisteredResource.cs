@@ -30,7 +30,11 @@ internal readonly unsafe struct RegisteredResource : IRegisteredType {
   /// <summary>The hash of the type's fields given at registration, or zero when none was given.</summary>
   public ulong LayoutHash { get; private init; }
 
+  int IRegisteredType.SavedSize => StorageSize;
+
   bool IRegisteredType.IsTag => false;
+
+  bool IRegisteredType.IsBuffer => false;
 
   bool IRegisteredType.IsEnableable => false;
 

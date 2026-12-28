@@ -17,13 +17,16 @@ internal sealed class ChunkLayout {
   /// <summary>The most rows any chunk can have: those of an entity without components.</summary>
   internal const int MAX_CAPACITY = PAYLOAD_BYTES / ENTITY_SIZE;
 
+  private readonly BufferColumnLayout[] _bufferColumns;
   private readonly ColumnLayout[] _columns;
   private readonly EnableColumnLayout[] _enableColumns;
 
-  private ChunkLayout(int capacity, ColumnLayout[] columns, EnableColumnLayout[] enableColumns, int versionCount) {
+  private ChunkLayout(int capacity, ColumnLayout[] columns, EnableColumnLayout[] enableColumns,
+    BufferColumnLayout[] bufferColumns, int versionCount) {
     Capacity = capacity;
     _columns = columns;
     _enableColumns = enableColumns;
+    _bufferColumns = bufferColumns;
     VersionCount = versionCount;
   }
 
@@ -31,6 +34,9 @@ internal sealed class ChunkLayout {
   internal int EntityOffset => 0;
   internal ReadOnlySpan<ColumnLayout> Columns => _columns;
   internal ReadOnlySpan<EnableColumnLayout> EnableColumns => _enableColumns;
+
+  /// <summary>The data columns whose rows are buffers. Empty for most archetypes.</summary>
+  internal ReadOnlySpan<BufferColumnLayout> BufferColumns => _bufferColumns;
 
   /// <summary>One change version per data column, plus one per enableable tag, which has no data column.</summary>
   internal int VersionCount { get; }
@@ -41,6 +47,7 @@ internal sealed class ChunkLayout {
   internal static ChunkLayout Create(ReadOnlySpan<RegisteredComponent> components) {
     var columnCount = 0;
     var enableCount = 0;
+    var bufferCount = 0;
     var previousId = 0;
     foreach (var component in components) {
       if (component.Id.Value <= previousId ||
@@ -52,12 +59,15 @@ internal sealed class ChunkLayout {
       previousId = component.Id.Value;
       columnCount += component.IsTag ? 0 : 1;
       enableCount += component.IsEnableable ? 1 : 0;
+      bufferCount += component.IsBuffer ? 1 : 0;
     }
 
     var capacity = FindCapacity(components);
     var columns = new ColumnLayout[columnCount];
     var enableColumns = new EnableColumnLayout[enableCount];
+    var bufferColumns = bufferCount == 0 ? [] : new BufferColumnLayout[bufferCount];
     var columnIndex = 0;
+    var bufferIndex = 0;
     var cursor = checked((long)capacity * ENTITY_SIZE);
     foreach (var component in components) {
       if (component.IsTag) {
@@ -69,6 +79,11 @@ internal sealed class ChunkLayout {
         Index = columnIndex
       };
       columnIndex++;
+      if (component.IsBuffer) {
+        bufferColumns[bufferIndex++] = new BufferColumnLayout(component.Id, checked((int)start), component.StorageSize,
+          component.ElementSize, component.InlineCapacity);
+      }
+
       cursor = checked(start + (long)capacity * component.StorageSize);
     }
 
@@ -85,7 +100,7 @@ internal sealed class ChunkLayout {
       cursor += BitBytes(capacity);
     }
 
-    return new ChunkLayout(capacity, columns, enableColumns, versionCount);
+    return new ChunkLayout(capacity, columns, enableColumns, bufferColumns, versionCount);
   }
 
   internal ColumnLayout GetColumn(ComponentTypeId id)

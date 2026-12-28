@@ -113,6 +113,10 @@ public sealed partial class CommandBuffer {
       throw new InvalidOperationException("Tags have no data storage.");
     }
 
+    if (component.IsBuffer) {
+      throw RegisteredComponent.BufferUsedAsValue();
+    }
+
     var snapshot = value;
     var payload = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref snapshot, 1));
     Append(Record(kind, target, component.Id, payload.Length), payload);

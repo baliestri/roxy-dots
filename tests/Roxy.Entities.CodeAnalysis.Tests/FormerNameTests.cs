@@ -113,6 +113,10 @@ public sealed class FormerNameTests {
         "[FormerName(\"box\")] public struct Box<T> where T : unmanaged { public T X; } [RegistersResource<Box<int>>(\"Box\")]"
         + MODULE,
         "RenameResource<global::Box<int>>(\"box\");"
+      }, {
+        "[FormerName(\"Game.Stop\")] [BufferElement] public struct Waypoint : IBufferElement { public float X; }" +
+        MODULE,
+        "RenameComponent<global::Waypoint>(\"Game.Stop\");"
       },
       { "[DropsComponent(\"Game.Mana\")]" + MODULE, "DropComponent(\"Game.Mana\");" },
       { "[DropsResource(\"weather\")]" + MODULE, "DropResource(\"weather\");" }
@@ -168,6 +172,19 @@ public sealed class FormerNameTests {
     // An old version is not a component of this runtime, and holds no handle that has to be mapped.
     Assert.DoesNotContain("RegisterComponent<global::HealthV1>", text, StringComparison.Ordinal);
     Assert.DoesNotContain("MapEntityReferences", text, StringComparison.Ordinal);
+  }
+
+  [Fact]
+  public async Task Old_element_is_migrated_like_a_component() {
+    const string FIELDS = "{ public int X; ";
+    var text = await GenerateAsync($$"""
+      [BufferElement] public struct Waypoint : IBufferElement { public float X; public float Y; }
+      [FormerName("Game.Waypoint")] public struct WaypointV1 : IMigratesTo<Waypoint> {{FIELDS}} public Waypoint Migrate() => default; }
+      {{MODULE}}
+      """);
+    Assert.Contains("MigrateComponent<global::WaypointV1, global::Waypoint>(\"Game.Waypoint\", " +
+                    Hash("public struct S " + FIELDS + "}") + ");", text, StringComparison.Ordinal);
+    Assert.DoesNotContain("RegisterBuffer<global::WaypointV1>", text, StringComparison.Ordinal);
   }
 
   [Fact]

@@ -87,7 +87,8 @@ public struct Score
   - the table of entity slots, with every generation and the list of free slots, so that restored entities keep
     their index and generation, and entities created afterwards reuse the same slots in the same order;
   - for each archetype that has entities, its components and the rows of its chunks: the entities, the bytes of
-    every component column, and which rows have each [enableable component](Queries.md) enabled;
+    every component column, the length and the elements of every [buffer](Buffers.md), and which rows have each
+    [enableable component](Queries.md) enabled;
   - the change version of the World and of each column, so that change filters behave the same after a
     restore;
   - unless `IncludeResources` is false, the resources registered with `[RegistersResource<T>]` on a module or with
@@ -113,6 +114,8 @@ public struct Score
 - A component is matched by its display name, the name given when it was registered, and must have the same
   size and be a tag, or be enableable, in both. Registration order does not matter, and the target may register
   components the snapshot does not use.
+- A [buffer](Buffers.md) is matched by the size and the layout hash of its element. Its inline capacity can differ. A
+  component does not become a buffer, or the other way around, even with the same name and size.
 - Components registered by a [module](Systems-and-Modules.md) take the full name of their type, namespace
   included, as display name. Renaming a component type or moving it to another namespace makes older snapshots
   fail to restore, unless its former name is declared; see [Older snapshots](#older-snapshots).
@@ -148,7 +151,7 @@ it. Declare what happened, and they are restored again. Nothing changes in the s
 | The fields          | `[FormerName("...")]` on a copy of the old struct that implements `IMigratesTo<T>` | `MigrateComponent<TOld, T>(formerName, layoutHash)` |
 | It no longer exists | `[DropsComponent("...")]` on the module                                            | `DropComponent(formerName)`                         |
 
-A rename and a drop also apply to tags. For resources there are `[DropsResource]`, `RenameResource`, `MigrateResource`,
+All three apply to [buffers](Buffers.md), whose elements are converted one by one. A rename and a drop also apply to tags. For resources there are `[DropsResource]`, `RenameResource`, `MigrateResource`,
 and `DropResource`, and `[FormerName]` is the same.
 
 ### With a module
@@ -340,8 +343,8 @@ public struct Mana : IComponent
 ### Which type is chosen
 
 A saved component is compared with the type registered under its name, the types renamed from it, and the migrations
-declared for it. The size, whether it is a tag, and whether it can be disabled must match, except that a migration
-only compares the size.
+declared for it. The size, whether it is a tag or a buffer, and whether it can be disabled must match, except that a
+migration only compares the size and whether it is a buffer.
 
 1. An equal layout hash decides, in that order.
 2. Without one, the only candidate left is taken: the size may be enough when a side has no hash.
@@ -400,21 +403,22 @@ suits data that no function by type can describe:
 
 - `RemapComponent` is called once for each chunk column of each component, with the component's display name,
   the column's bytes, the number of values, and the size of one value, before the target can see them. A renamed or
-  migrated component has its current name and layout by then, and a dropped one is not seen.
+  migrated component has its current name and layout by then, and a dropped one is not seen. For a buffer, it is called
+  once for each one that is not empty, with its elements as the values.
 - `RemapResource` is called once for each resource, with its bytes.
 - Both receive the source and target World ids. Index and generation need no change.
 - Afterwards, the handles it left on the source World are mapped as above, unless `MapEntityReferences` is false.
 
 ## Format and compatibility
 
-- A snapshot starts with `ROXY` and a format version. This release writes version 2, which adds the layout
-  hashes, and still reads version 1, written by Roxy 1.0, without comparing hashes. Any other version throws
-  `InvalidDataException`.
+- A snapshot starts with `ROXY` and a format version. This release writes version 3, which adds buffers, and still
+  reads version 2, which has none, and version 1, written by Roxy 1.0, without comparing hashes. Any other version
+  throws `InvalidDataException`, so an older release does not read a snapshot of this one.
 - Counts and names are little-endian and UTF-8. Component and resource bytes are in the memory layout of the
   machine that wrote them; every [supported platform](Getting-Started.md#requirements) is little-endian, so
   snapshots move between them when the types have the same layout.
-- A snapshot is not encrypted or signed. It checks counts and indices, but restores whatever component bytes it
-  contains; restore only snapshots from a source you trust.
+- A snapshot is not encrypted or signed. Restoring checks counts, indices, and the lengths of buffers, but takes
+  whatever component bytes it contains; restore only snapshots from a source you trust.
 
 ## Memory
 

@@ -13,6 +13,9 @@ public sealed partial class World {
   // The rows of the last creation of many. Only one can be held at a time, so they are kept here and used again.
   private readonly List<ChunkRows> _createdRows = [];
 
+  // The memory of the buffers of a creation that has not happened yet.
+  private readonly BufferReservations _reservedBuffers;
+
   /// <summary>
   ///   Starts describing a set of components, to create entities that have all of them from the start. The blueprint
   ///   belongs to this World.
@@ -51,11 +54,32 @@ public sealed partial class World {
   /// <summary>Creates an entity from a template under an already active structural token.</summary>
   internal CreatedRow CreateUnderAccess(AccessToken token, CreationTemplate template) {
     ValidateCreation(token);
+    if (template.HasOutsideBuffers) {
+      return CreateWithBuffers(template);
+    }
+
     using var append = _chunks.PrepareAppend(template.Destination);
     // Reserved last, so that a failure consumes no slot.
     var slot = _entities.Reserve();
     template.Write(append.Chunk, append.Row, 1);
     return new CreatedRow(PublishCreation(slot, append), append.Chunk, append.Row);
+  }
+
+  // Creates an entity with elements outside its chunk. Their memory is reserved first.
+  private CreatedRow CreateWithBuffers(CreationTemplate template) {
+    try {
+      template.Reserve(_reservedBuffers, 1);
+      using var append = _chunks.PrepareAppend(template.Destination);
+      var slot = _entities.Reserve();
+      // Nothing from here on allocates or fails.
+      template.Write(append.Chunk, append.Row, 1);
+      template.PlaceOutside(_reservedBuffers, new ChunkRows(append.Chunk, append.Row, 1), 0, 1);
+      _reservedBuffers.Commit();
+      return new CreatedRow(PublishCreation(slot, append), append.Chunk, append.Row);
+    }
+    finally {
+      _reservedBuffers.Cancel();
+    }
   }
 
   /// <summary>
@@ -69,10 +93,14 @@ public sealed partial class World {
     var created = false;
     try {
       _entities.EnsureReservations(count);
+      template.Reserve(_reservedBuffers, count);
       _chunks.AppendRows(template.Destination, count, _createdRows);
       // Nothing from here on allocates or fails.
+      var first = 0;
       foreach (var rows in _createdRows) {
         template.Write(rows.Chunk, rows.First, rows.Count);
+        template.PlaceOutside(_reservedBuffers, rows, first, count);
+        first += rows.Count;
         for (var row = rows.First; row < rows.First + rows.Count; row++) {
           var slot = _entities.Reserve();
           rows.Chunk.WriteEntity(row, new Entity(Id, slot.Index, slot.Generation));
@@ -82,11 +110,13 @@ public sealed partial class World {
         rows.Chunk.StampAll(ChangeVersion);
       }
 
+      _reservedBuffers.Commit();
       created = true;
       return token;
     }
     finally {
       if (!created) {
+        _reservedBuffers.Cancel();
         _access.Release(token);
       }
     }
@@ -118,7 +148,8 @@ public sealed partial class World {
 
       var plan = _creations.Prepare(set);
       var additions = following[..set.Count];
-      if (!CanWrite(plan, additions)) {
+      if (!Prepare(plan, additions, commands)) {
+        _reservedBuffers.Cancel();
         return 0;
       }
 
@@ -134,6 +165,7 @@ public sealed partial class World {
       return set.Count + 1;
     }
     catch (Exception) when (!commitStarted) {
+      _reservedBuffers.Cancel();
       return 0;
     }
   }
@@ -155,7 +187,7 @@ public sealed partial class World {
     var set = _creations.Empty;
     foreach (ref readonly var record in following) {
       if (record.Deferred != deferred ||
-          record.Kind is not (CommandKind.AddDefault or CommandKind.AddValue) ||
+          record.Kind is not (CommandKind.AddDefault or CommandKind.AddValue or CommandKind.AddBuffer) ||
           _creations.Extend(set, record.Component) is not { } extended) {
         break;
       }
@@ -166,9 +198,18 @@ public sealed partial class World {
     return set;
   }
 
-  private static bool CanWrite(CreationPlan plan, ReadOnlySpan<CommandRecord> additions) {
+  // Checks what is supplied to each component, and reserves memory for the elements that do not fit in the row.
+  private bool Prepare(CreationPlan plan, ReadOnlySpan<CommandRecord> additions, CommandStorage commands) {
     var columns = plan.Columns;
     for (var index = 0; index < additions.Length; index++) {
+      if (additions[index].Kind == CommandKind.AddBuffer) {
+        if (!PrepareElements(plan.Buffers[index], commands.GetPayload(in additions[index]))) {
+          return false;
+        }
+
+        continue;
+      }
+
       var supplied = additions[index].Kind == CommandKind.AddValue;
       if (additions[index].PayloadLength != (supplied ? columns[index].Size : 0) ||
           supplied && columns[index].Size == 0) {
@@ -179,9 +220,23 @@ public sealed partial class World {
     return true;
   }
 
-  private static unsafe void WriteRecorded(CreationPlan plan, ReadOnlySpan<CommandRecord> additions,
+  private bool PrepareElements(CreationPlan.Elements buffer, ReadOnlySpan<byte> elements) {
+    if (buffer.Size == 0 ||
+        elements.Length % buffer.Size != 0) {
+      return false;
+    }
+
+    if (!buffer.FitInline(elements.Length)) {
+      _reservedBuffers.Add(elements);
+    }
+
+    return true;
+  }
+
+  private unsafe void WriteRecorded(CreationPlan plan, ReadOnlySpan<CommandRecord> additions,
     CommandStorage commands, AppendReservation append) {
     var columns = plan.Columns;
+    var reserved = 0;
     for (var index = 0; index < additions.Length; index++) {
       var column = columns[index];
       if (column.Size == 0) {
@@ -193,9 +248,29 @@ public sealed partial class World {
       if (additions[index].Kind == CommandKind.AddValue) {
         commands.GetPayload(in additions[index]).CopyTo(new Span<byte>(address, column.Size));
       }
-      else {
+      else if (additions[index].Kind == CommandKind.AddDefault) {
         NativeMemory.Clear(address, (nuint)column.Size);
       }
+      else {
+        WriteElements(plan.Buffers[index], commands.GetPayload(in additions[index]), (BufferHeader*)address,
+          ref reserved);
+      }
     }
+
+    if (reserved != 0) {
+      _reservedBuffers.Commit();
+    }
+  }
+
+  private unsafe void WriteElements(CreationPlan.Elements buffer, ReadOnlySpan<byte> elements, BufferHeader* header,
+    ref int reserved) {
+    *header = new BufferHeader { Length = elements.Length / buffer.Size };
+    if (buffer.FitInline(elements.Length)) {
+      elements.CopyTo(new Span<byte>(header + 1, elements.Length));
+      return;
+    }
+
+    header->Address = _reservedBuffers.AddressOf(reserved++);
+    header->OutsideCapacity = header->Length;
   }
 }

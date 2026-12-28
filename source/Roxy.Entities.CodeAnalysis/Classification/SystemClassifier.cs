@@ -75,11 +75,9 @@ internal static class SystemClassifier {
           state.Violations.Add(new Violation(shared, LocationOf(parameter), parameter.Name));
         }
 
-        // An optional parameter or a lookup is modeled by its component, not by the wrapper it is declared with.
-        var modeled = kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite or ParameterKind.ReadLookup
-          or ParameterKind.WriteLookup
-          ? ((INamedTypeSymbol)parameter.Type).TypeArguments[0]
-          : parameter.Type;
+        // An optional parameter, a buffer, or a lookup is modeled by its component, not by the wrapper it is
+        // declared with.
+        var modeled = IsWrapped(kind) ? ((INamedTypeSymbol)parameter.Type).TypeArguments[0] : parameter.Type;
         parameters.Add(new ParameterModel(kind, modeled.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
           parameter.Name) {
           Enableable = IsComponentKind(kind) && KnownTypes.Implements(modeled, KnownTypes.ENABLEABLE_INTERFACE)
@@ -103,6 +101,15 @@ internal static class SystemClassifier {
   private static bool IsComponentKind(ParameterKind kind)
     => kind is ParameterKind.ReadColumn or ParameterKind.WriteColumn or ParameterKind.OptionalRead
       or ParameterKind.OptionalWrite;
+
+  private static bool IsWrapped(ParameterKind kind)
+    => kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite or ParameterKind.ReadBuffer
+         or ParameterKind.WriteBuffer ||
+       IsLookup(kind);
+
+  private static bool IsLookup(ParameterKind kind)
+    => kind is ParameterKind.ReadLookup or ParameterKind.WriteLookup or ParameterKind.ReadBufferLookup
+      or ParameterKind.WriteBufferLookup;
 
   // A change filter requires its component and watches its data. A tag has no data, unless it can be disabled,
   // and a component the system excludes is never there, so either filter would select nothing forever.
@@ -212,9 +219,7 @@ internal static class SystemClassifier {
 
     if (parameter.Type is INamedTypeSymbol { TypeArguments: [INamedTypeSymbol component] } wrapper &&
         WrapperKind(wrapper) is { } kind) {
-      return kind is ParameterKind.ReadLookup or ParameterKind.WriteLookup
-        ? ClassifyLookup(parameter, component, kind, state)
-        : ClassifyOptional(parameter, component, kind, state);
+      return ClassifyWrapper(parameter, component, kind, state);
     }
 
     if (KnownTypes.Is(parameter.Type, KnownTypes.ENTITY)) {
@@ -229,7 +234,8 @@ internal static class SystemClassifier {
 
     return parameter.Type is INamedTypeSymbol type &&
            (KnownTypes.HasAttribute(type, KnownTypes.COMPONENT_ATTRIBUTE) ||
-            KnownTypes.HasAttribute(type, KnownTypes.TAG_ATTRIBUTE))
+            KnownTypes.HasAttribute(type, KnownTypes.TAG_ATTRIBUTE) ||
+            KnownTypes.HasAttribute(type, KnownTypes.BUFFER_ELEMENT_ATTRIBUTE))
       ? ClassifyColumn(parameter, type, state)
       : state.Reject(DiagnosticIds.UNSUPPORTED_PARAMETER, parameter);
   }
@@ -239,7 +245,37 @@ internal static class SystemClassifier {
       : KnownTypes.Is(wrapper, KnownTypes.OPTIONAL_WRITE) ? ParameterKind.OptionalWrite
       : KnownTypes.Is(wrapper, KnownTypes.READ_LOOKUP) ? ParameterKind.ReadLookup
       : KnownTypes.Is(wrapper, KnownTypes.WRITE_LOOKUP) ? ParameterKind.WriteLookup
+      : KnownTypes.Is(wrapper, KnownTypes.READ_BUFFER) ? ParameterKind.ReadBuffer
+      : KnownTypes.Is(wrapper, KnownTypes.WRITE_BUFFER) ? ParameterKind.WriteBuffer
+      : KnownTypes.Is(wrapper, KnownTypes.READ_BUFFER_LOOKUP) ? ParameterKind.ReadBufferLookup
+      : KnownTypes.Is(wrapper, KnownTypes.WRITE_BUFFER_LOOKUP) ? ParameterKind.WriteBufferLookup
       : null;
+
+  // What a wrapper holds is a reference already, so all of them are passed by value.
+  private static ParameterKind? ClassifyWrapper(IParameterSymbol parameter, INamedTypeSymbol component,
+    ParameterKind kind, ParameterState state) {
+    if (ComponentClassifier.Classify(component).Violations.Length != 0) {
+      // The component declaration is itself invalid and carries its own error; do not cascade one here.
+      state.Generatable = false;
+      return null;
+    }
+
+    if (kind is ParameterKind.OptionalRead or ParameterKind.OptionalWrite or ParameterKind.ReadLookup
+          or ParameterKind.WriteLookup &&
+        KnownTypes.HasAttribute(component, KnownTypes.BUFFER_ELEMENT_ATTRIBUTE)) {
+      return state.Reject(DiagnosticIds.BUFFER_AS_COMPONENT, parameter);
+    }
+
+    if (parameter.RefKind != RefKind.None) {
+      return state.Reject(DiagnosticIds.INVALID_OPTIONAL, parameter);
+    }
+
+    return IsLookup(kind)
+      ? ClassifyLookup(parameter, component, kind, state)
+      : kind is ParameterKind.ReadBuffer or ParameterKind.WriteBuffer
+        ? ClassifyBuffer(parameter, component, kind, state)
+        : ClassifyOptional(parameter, component, kind, state);
+  }
 
   // A resource is a reference into the World, never a copy, so its size is no concern and the same type may also
   // be a column or an input. Two parameters of one resource type would alias the same memory.
@@ -261,15 +297,6 @@ internal static class SystemClassifier {
   // passed by value. It takes no part in the selection, so a filter that requires the component is allowed.
   private static ParameterKind? ClassifyOptional(IParameterSymbol parameter, INamedTypeSymbol component,
     ParameterKind kind, ParameterState state) {
-    if (ComponentClassifier.Classify(component).Violations.Length != 0) {
-      state.Generatable = false;
-      return null;
-    }
-
-    if (parameter.RefKind != RefKind.None) {
-      return state.Reject(DiagnosticIds.INVALID_OPTIONAL, parameter);
-    }
-
     if (KnownTypes.HasAttribute(component, KnownTypes.TAG_ATTRIBUTE)) {
       return state.Reject(DiagnosticIds.TAG_AS_DATA, parameter);
     }
@@ -286,25 +313,32 @@ internal static class SystemClassifier {
     return state.Excluded.Contains(component) ? state.Reject(DiagnosticIds.EXCLUDED_COMPONENT, parameter) : kind;
   }
 
+  // The buffer of the row is a column whose value is a list: the entity must have it, and nothing else in the
+  // signature may reach the same one.
+  private static ParameterKind? ClassifyBuffer(IParameterSymbol parameter, INamedTypeSymbol element,
+    ParameterKind kind, ParameterState state) {
+    if (!state.Columns.Add(element)) {
+      return state.Reject(DiagnosticIds.DUPLICATE_COMPONENT, parameter);
+    }
+
+    if (kind == ParameterKind.WriteBuffer) {
+      state.Written.Add(element);
+    }
+
+    return state.Excluded.Contains(element) ? state.Reject(DiagnosticIds.EXCLUDED_COMPONENT, parameter) : kind;
+  }
+
   // A lookup names a component of other entities, so no filter on the selected ones contradicts it. Reading
   // accepts a tag, because whether an entity has one is worth asking; there is nothing in it to write.
   private static ParameterKind? ClassifyLookup(IParameterSymbol parameter, INamedTypeSymbol component,
     ParameterKind kind, ParameterState state) {
-    if (ComponentClassifier.Classify(component).Violations.Length != 0) {
-      state.Generatable = false;
-      return null;
-    }
-
-    if (parameter.RefKind != RefKind.None) {
-      return state.Reject(DiagnosticIds.INVALID_OPTIONAL, parameter);
-    }
-
-    if (kind == ParameterKind.WriteLookup &&
+    var writes = kind is ParameterKind.WriteLookup or ParameterKind.WriteBufferLookup;
+    if (writes &&
         KnownTypes.HasAttribute(component, KnownTypes.TAG_ATTRIBUTE)) {
       return state.Reject(DiagnosticIds.TAG_AS_DATA, parameter);
     }
 
-    var lookups = kind == ParameterKind.WriteLookup ? state.WriteLookups : state.ReadLookups;
+    var lookups = writes ? state.WriteLookups : state.ReadLookups;
     if (lookups.ContainsKey(component)) {
       return state.Reject(DiagnosticIds.DUPLICATE_COMPONENT, parameter);
     }
@@ -319,6 +353,10 @@ internal static class SystemClassifier {
       // The component declaration is itself invalid and carries its own error; do not cascade one here.
       state.Generatable = false;
       return null;
+    }
+
+    if (KnownTypes.HasAttribute(type, KnownTypes.BUFFER_ELEMENT_ATTRIBUTE)) {
+      return state.Reject(DiagnosticIds.BUFFER_AS_COMPONENT, parameter);
     }
 
     // Accessibility is not checked: the runner is nested in the system, which can already name the type.
@@ -410,13 +448,14 @@ internal static class SystemClassifier {
 
   /// <summary>Mutable bookkeeping while the parameters of one Execute are classified.</summary>
   private sealed class ParameterState(HashSet<ITypeSymbol> excluded) {
+    /// <summary>The components and the buffers that every selected entity has.</summary>
     internal HashSet<ITypeSymbol> Columns { get; } = new(SymbolEqualityComparer.Default);
 
     internal HashSet<ITypeSymbol> Resources { get; } = new(SymbolEqualityComparer.Default);
 
     internal HashSet<ITypeSymbol> Optionals { get; } = new(SymbolEqualityComparer.Default);
 
-    /// <summary>The columns and optional components the system writes.</summary>
+    /// <summary>The columns, optional components, and buffers the system writes.</summary>
     internal HashSet<ITypeSymbol> Written { get; } = new(SymbolEqualityComparer.Default);
 
     internal Dictionary<ITypeSymbol, IParameterSymbol> ReadLookups { get; } = new(SymbolEqualityComparer.Default);

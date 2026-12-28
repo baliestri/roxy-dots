@@ -11,7 +11,10 @@ internal sealed class CreationTemplate {
   // One entry per bit column, in layout order.
   private readonly bool[] _enabled;
 
-  // One entry per data column, in layout order. Null stands for zero bytes.
+  // The buffers whose elements do not fit in a row. Their value has everything but the address of the elements.
+  private readonly OutsideBuffer[] _outside;
+
+  // One entry per data column, in layout order: a whole row, or null for zero bytes.
   private readonly byte[]?[] _values;
 
   internal CreationTemplate(Archetype destination, ReadOnlySpan<TemplateComponent> components) {
@@ -19,9 +22,13 @@ internal sealed class CreationTemplate {
     var layout = destination.Layout;
     _values = new byte[]?[layout.Columns.Length];
     _enabled = new bool[layout.EnableColumns.Length];
+    var outside = new List<OutsideBuffer>();
     foreach (var (component, value, enabled) in components) {
       if (!component.IsTag) {
-        _values[layout.GetColumn(component.Id).Index] = value;
+        var column = layout.GetColumn(component.Id);
+        _values[column.Index] = value is not null && component.IsBuffer
+          ? CreateBufferRow(component, column, value, outside)
+          : value;
       }
 
       for (var index = 0; index < _enabled.Length; index++)
@@ -29,19 +36,59 @@ internal sealed class CreationTemplate {
           _enabled[index] = enabled;
         }
     }
+
+    _outside = [.. outside];
   }
 
   internal Archetype Destination { get; }
 
-  /// <summary>Finds where the data of a component is. Fails for a tag and for a component outside the set.</summary>
+  /// <summary>
+  ///   Whether creating an entity takes memory outside the chunk, given by <see cref="Reserve" /> and
+  ///   <see cref="PlaceOutside" />.
+  /// </summary>
+  internal bool HasOutsideBuffers => _outside.Length != 0;
+
+  /// <summary>
+  ///   Finds where the data of a component is. Fails for a tag, for a buffer, and for a component outside the set.
+  /// </summary>
   internal ColumnLayout RequireColumn(RegisteredComponent component) {
     if (component.IsTag) {
       throw new InvalidOperationException("Tags have no data storage.");
     }
 
+    if (component.IsBuffer) {
+      throw RegisteredComponent.BufferUsedAsValue();
+    }
+
     return Destination.Layout.TryGetColumn(component.Id, out var column)
       ? column
       : throw new InvalidOperationException("Component is not part of the blueprint.");
+  }
+
+  /// <summary>Finds where a buffer is. Fails for one outside the set.</summary>
+  internal ColumnLayout RequireBufferColumn(RegisteredComponent component)
+    => Destination.Layout.TryGetColumn(component.Id, out var column)
+      ? column
+      : throw new InvalidOperationException("Component is not part of the blueprint.");
+
+  /// <summary>Reserves the memory outside the chunks of a number of new entities.</summary>
+  internal void Reserve(BufferReservations reservations, int count) {
+    foreach (var buffer in _outside)
+      for (var index = 0; index < count; index++)
+        reservations.Add(buffer.Elements);
+  }
+
+  /// <summary>
+  ///   Gives the buffers of rows that <see cref="Write" /> has written their memory. The rows are those of the
+  ///   entities from <paramref name="created" /> on, of the <paramref name="total" /> it was reserved for.
+  /// </summary>
+  internal unsafe void PlaceOutside(BufferReservations reservations, ChunkRows rows, int created, int total) {
+    for (var buffer = 0; buffer < _outside.Length; buffer++) {
+      var address = (byte*)rows.Chunk.AddressOf(_outside[buffer].Column, rows.First);
+      for (var row = 0; row < rows.Count; row++)
+        ((BufferHeader*)(address + (long)row * _outside[buffer].Column.ElementSize))->Address =
+          reservations.AddressOf(checked(buffer * total + created + row));
+    }
   }
 
   /// <summary>
@@ -67,6 +114,24 @@ internal sealed class CreationTemplate {
     }
   }
 
+  // The bytes of a row with these elements, or with only their number when they do not fit in it.
+  private static byte[] CreateBufferRow(RegisteredComponent component, ColumnLayout column, byte[] elements,
+    List<OutsideBuffer> outside) {
+    var row = new byte[column.ElementSize];
+    var length = elements.Length / component.ElementSize;
+    var header = new BufferHeader { Length = length };
+    if (length <= component.InlineCapacity) {
+      elements.CopyTo(row, BufferHeader.BYTES);
+    }
+    else {
+      header.OutsideCapacity = length;
+      outside.Add(new OutsideBuffer(column, elements));
+    }
+
+    MemoryMarshal.Write(row, in header);
+    return row;
+  }
+
   // Each step copies everything written so far, so the number of copies grows with the logarithm of the rows.
   private static void Repeat(ReadOnlySpan<byte> value, Span<byte> destination) {
     value.CopyTo(destination);
@@ -75,4 +140,7 @@ internal sealed class CreationTemplate {
       destination[..length].CopyTo(destination[written..]);
     }
   }
+
+  [StructLayout(LayoutKind.Auto)]
+  private readonly record struct OutsideBuffer(ColumnLayout Column, byte[] Elements);
 }

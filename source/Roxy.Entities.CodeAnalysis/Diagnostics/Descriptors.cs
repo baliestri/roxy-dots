@@ -27,24 +27,7 @@ internal static class Descriptors {
 
   private static ImmutableDictionary<string, DiagnosticDescriptor> Create() {
     var builder = ImmutableDictionary.CreateBuilder<string, DiagnosticDescriptor>(StringComparer.Ordinal);
-    Add(builder, DiagnosticIds.MISSING_COMPONENT_INTERFACE, "Component does not implement IComponent",
-      "'{0}' is marked as a component or tag but does not implement IComponent");
-    Add(builder, DiagnosticIds.MISSING_MARKER, "IComponent without a component or tag marker",
-      "'{0}' implements IComponent but is not marked with [Component] or [Tag]");
-    Add(builder, DiagnosticIds.CONTRADICTORY_MARKERS, "Component and tag markers on the same type",
-      "'{0}' is marked with both [Component] and [Tag]; use exactly one");
-    Add(builder, DiagnosticIds.MANAGED_COMPONENT, "Component is not unmanaged",
-      "Component '{0}' must be an unmanaged struct; it contains a managed reference");
-    Add(builder, DiagnosticIds.TAG_WITH_FIELDS, "Tag declares instance fields",
-      "Tag '{0}' must not declare instance fields, including auto-property backing fields");
-    Add(builder, DiagnosticIds.INACCESSIBLE_COMPONENT, "Component is not accessible to the module",
-      "'{0}' cannot be registered by the assembly module because generated code cannot name it; make it, the types that contain it, and its type arguments at least internal and not file-local",
-      compilationEnd: true);
-    Add(builder, DiagnosticIds.OVERSIZED_COMPONENT, "Component does not fit in a chunk",
-      "Component '{0}' is larger than 16,368 bytes, so not even one entity with it fits in a chunk");
-    Add(builder, DiagnosticIds.UNMAPPED_REFERENCE, "Entity reference is not mapped by snapshots",
-      "'{0}' holds an Entity that generated code cannot reach, so it still names the source World after a snapshot is restored; map it with RuntimeBuilder.MapEntityReferences",
-      DiagnosticSeverity.Warning, true);
+    AddComponentRules(builder);
     Add(builder, DiagnosticIds.INVALID_SYSTEM_SHAPE, "System has an unsupported shape",
       "System '{0}' must be a non-generic readonly partial struct that implements ISystem, and every containing type must be partial and non-generic; neither the system nor a containing type can be file-local");
     Add(builder, DiagnosticIds.EXECUTE_COUNT, "System must declare exactly one Execute method",
@@ -54,7 +37,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.COMPONENT_BY_VALUE, "Component passed by value",
       "Component parameter '{0}' must be passed by ref (read and write) or in (read only)");
     Add(builder, DiagnosticIds.DUPLICATE_COMPONENT, "Component used by more than one parameter",
-      "Parameter '{0}' repeats a component that another column or optional parameter, or another lookup of the same kind, of this system already uses");
+      "Parameter '{0}' repeats a component that another column, optional parameter, or buffer, or another lookup of the same kind, of this system already uses");
     Add(builder, DiagnosticIds.TAG_AS_DATA, "Tag used as a data parameter",
       "Parameter '{0}' is a tag, which has no data; use it in a filter or through a ReadLookup");
     Add(builder, DiagnosticIds.EXCLUDED_COMPONENT, "Component is excluded by a filter",
@@ -62,7 +45,7 @@ internal static class Descriptors {
     Add(builder, DiagnosticIds.INVALID_INPUT, "Input parameter is not supported",
       "Input parameter '{0}' must be passed by in and have an unmanaged type that is at least as accessible as the system, including the types that contain it and its type arguments");
     Add(builder, DiagnosticIds.UNSUPPORTED_PARAMETER, "Parameter is not supported by Execute",
-      "Parameter '{0}' is not supported; use a component by ref or in, an OptionalRead, OptionalWrite, ReadLookup, or WriteLookup of a component, a single Entity, an [Input] value, a [Resource], or a CommandBuffer");
+      "Parameter '{0}' is not supported; use a component by ref or in, an OptionalRead, OptionalWrite, ReadLookup, or WriteLookup of a component, a ReadBuffer, WriteBuffer, ReadBufferLookup, or WriteBufferLookup of a buffer element, a single Entity, an [Input] value, a [Resource], or a CommandBuffer");
     Add(builder, DiagnosticIds.STRUCTURAL_CALL, "Structural change inside Execute",
       "'{0}' needs exclusive access and fails while a runner holds access to the same World; do it after the run, recording entity changes in a CommandBuffer",
       DiagnosticSeverity.Warning);
@@ -76,14 +59,39 @@ internal static class Descriptors {
       "Parameter '{0}' repeats a resource type that another parameter of this system already uses");
     Add(builder, DiagnosticIds.INVALID_COMMANDS, "Command buffer parameter is not supported",
       "Command buffer parameter '{0}' must be passed by value, and Execute takes at most one");
-    Add(builder, DiagnosticIds.INVALID_OPTIONAL, "Optional component or lookup is not passed by value",
-      "Parameter '{0}' must be passed by value; optional components and lookups are references already");
+    Add(builder, DiagnosticIds.INVALID_OPTIONAL, "Optional component, buffer, or lookup is not passed by value",
+      "Parameter '{0}' must be passed by value; optional components, buffers, and lookups are references already");
+    Add(builder, DiagnosticIds.BUFFER_AS_COMPONENT, "Buffer element used as a component",
+      "Parameter '{0}' takes a buffer element as if the entity had one value of it; take the buffer with ReadBuffer or WriteBuffer, or the buffers of any entity with ReadBufferLookup or WriteBufferLookup");
     AddAttributeRules(builder);
     AddLookupRules(builder);
     AddOrderRules(builder);
     AddParallelRules(builder);
     AddModuleRules(builder);
     return builder.ToImmutable();
+  }
+
+  private static void AddComponentRules(ImmutableDictionary<string, DiagnosticDescriptor>.Builder builder) {
+    Add(builder, DiagnosticIds.MISSING_COMPONENT_INTERFACE, "Component does not implement its interface",
+      "'{0}' does not implement the interface of its marker: IComponent for [Component] and [Tag], or IBufferElement for [BufferElement]");
+    Add(builder, DiagnosticIds.MISSING_MARKER, "Component without a marker",
+      "'{0}' is not marked: a type that implements IComponent needs [Component] or [Tag], and one that implements IBufferElement needs [BufferElement]");
+    Add(builder, DiagnosticIds.CONTRADICTORY_MARKERS, "Component with more than one marker",
+      "'{0}' is marked with more than one of [Component], [Tag], and [BufferElement]; use exactly one");
+    Add(builder, DiagnosticIds.MANAGED_COMPONENT, "Component is not unmanaged",
+      "Component '{0}' must be an unmanaged struct; it contains a managed reference");
+    Add(builder, DiagnosticIds.TAG_WITH_FIELDS, "Tag declares instance fields",
+      "Tag '{0}' must not declare instance fields, including auto-property backing fields");
+    Add(builder, DiagnosticIds.INACCESSIBLE_COMPONENT, "Component is not accessible to the module",
+      "'{0}' cannot be registered by the assembly module because generated code cannot name it; make it, the types that contain it, and its type arguments at least internal and not file-local",
+      compilationEnd: true);
+    Add(builder, DiagnosticIds.OVERSIZED_COMPONENT, "Component does not fit in a chunk",
+      "Component '{0}' is larger than 16,368 bytes, or is a buffer whose header and inline elements are larger than 16,320 bytes, so not even one entity with it fits in a chunk");
+    Add(builder, DiagnosticIds.UNMAPPED_REFERENCE, "Entity reference is not mapped by snapshots",
+      "'{0}' holds an Entity that generated code cannot reach, so it still names the source World after a snapshot is restored; map it with RuntimeBuilder.MapEntityReferences",
+      DiagnosticSeverity.Warning, true);
+    Add(builder, DiagnosticIds.INVALID_BUFFER_ELEMENT, "Buffer element is not valid",
+      "Buffer element '{0}' must be marked with [BufferElement], must not implement IEnableableComponent, and must not have a negative InlineCapacity");
   }
 
   // What a type or a module says about the snapshots of older versions.

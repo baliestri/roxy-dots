@@ -150,9 +150,10 @@ public sealed class EntityReferenceTests {
     var runtime = CreateBuilder().Build();
     using var source = runtime.CreateWorld();
     Populate(source);
-    var version2 = SaveWithoutResources(source);
-    // Version 1 is version 2 without the hash, which follows the 44-byte header, the name "Link" and the size.
-    byte[] version1 = [.. version2[..56], .. version2[64..]];
+    var current = SaveWithoutResources(source);
+    // Version 1 lacks the hash, which follows the 44-byte header, the name "Link" and the size, and what says that a
+    // component is a buffer, which follows two other bytes.
+    byte[] version1 = [.. current[..56], .. current[64..66], .. current[67..]];
     version1[4] = 1;
 
     using var target = runtime.CreateWorld();

@@ -50,27 +50,29 @@ public sealed class RoxyGenerator : IIncrementalGenerator {
       .Select(static (items, _) => new EquatableArray<ModuleModel>(items));
     var components = LocalComponents(context, KnownTypes.COMPONENT_ATTRIBUTE);
     var tags = LocalComponents(context, KnownTypes.TAG_ATTRIBUTE);
+    var buffers = LocalComponents(context, KnownTypes.BUFFER_ELEMENT_ATTRIBUTE);
     var formerNames = LocalFormerNames(context);
-    context.RegisterSourceOutput(modules.Combine(components).Combine(tags).Combine(formerNames), static (output, input)
-      =>
-    {
-      var (((declared, localComponents), localTags), localNames) = input;
-      // Zero modules means manual registration; more than one is an error reported by the analyzer.
-      if (declared.Count != 1) {
-        return;
-      }
+    context.RegisterSourceOutput(modules.Combine(components).Combine(tags).Combine(buffers).Combine(formerNames),
+      static (output, input) =>
+      {
+        var ((((declared, localComponents), localTags), localBuffers), localNames) = input;
+        // Zero modules means manual registration; more than one is an error reported by the analyzer.
+        if (declared.Count != 1) {
+          return;
+        }
 
-      var module = declared[0];
-      var registrations = new SortedDictionary<string, ComponentModel>(StringComparer.Ordinal);
-      foreach (var item in localComponents) registrations[item.TypeName] = item;
-      foreach (var item in localTags) registrations[item.TypeName] = item;
-      foreach (var item in module.Listed) registrations[item.TypeName] = item;
-      output.AddSource(module.HintName + ".Module.g.cs",
-        SourceText.From(
-          TemplateRenderer.Render(TemplateRenderer.MODULE,
-            ModuleTemplateModel.Create(module, registrations.Values, localNames)),
-          Encoding.UTF8));
-    });
+        var module = declared[0];
+        var registrations = new SortedDictionary<string, ComponentModel>(StringComparer.Ordinal);
+        foreach (var item in localComponents) registrations[item.TypeName] = item;
+        foreach (var item in localTags) registrations[item.TypeName] = item;
+        foreach (var item in localBuffers) registrations[item.TypeName] = item;
+        foreach (var item in module.Listed) registrations[item.TypeName] = item;
+        output.AddSource(module.HintName + ".Module.g.cs",
+          SourceText.From(
+            TemplateRenderer.Render(TemplateRenderer.MODULE,
+              ModuleTemplateModel.Create(module, registrations.Values, localNames)),
+            Encoding.UTF8));
+      });
   }
 
   private static IncrementalValueProvider<EquatableArray<FormerNameModel>> LocalFormerNames(

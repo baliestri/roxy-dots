@@ -10,7 +10,8 @@ namespace Roxy.Entities.Serialization;
 public interface IEntityRemapper {
   /// <summary>
   ///   Patches <paramref name="count" /> contiguous component values of <paramref name="stride" /> bytes each for the
-  ///   component registered under <paramref name="displayName" />.
+  ///   component registered under <paramref name="displayName" />. For a buffer, it is called once for each one that is
+  ///   not empty, and the values are its elements.
   /// </summary>
   void RemapComponent(string displayName, Span<byte> rawData, int count, int stride, ulong sourceWorldId,
     ulong targetWorldId);

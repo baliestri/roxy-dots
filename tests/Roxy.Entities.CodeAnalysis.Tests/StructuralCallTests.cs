@@ -14,6 +14,7 @@ public sealed class StructuralCallTests {
     using Roxy.Entities;
     [Component] public struct Position : IComponent { public float X; }
     [Component] public struct Health : IComponent { public int Value; }
+    [BufferElement] public struct Item : IBufferElement { public int Value; }
     public sealed class Services { public World World = null!; public CommandBuffer Commands = null!; public EntityBlueprint Blueprint = null!; }
 
     """;
@@ -23,6 +24,8 @@ public sealed class StructuralCallTests {
   [InlineData("services.World.Destroy(entity);", "services.World.Destroy(entity)")]
   [InlineData("services.World.Add<Health>(entity);", "services.World.Add<Health>(entity)")]
   [InlineData("services.World.Add(entity, new Health());", "services.World.Add(entity, new Health())")]
+  [InlineData("services.World.AddBuffer<Item>(entity, [new Item()]);",
+    "services.World.AddBuffer<Item>(entity, [new Item()])")]
   [InlineData("services.World.Remove<Health>(entity);", "services.World.Remove<Health>(entity)")]
   [InlineData("services.Commands.Playback();", "services.Commands.Playback()")]
   [InlineData("services.World.SetResource(new Health());", "services.World.SetResource(new Health())")]

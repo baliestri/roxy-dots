@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
 namespace Roxy.Entities.CodeAnalysis.Tests.Fixtures;
@@ -43,4 +44,16 @@ internal static class GeneratedComponents {
     where T : unmanaged {
     public T Data = data;
   }
+
+  /// <summary>An element that gives the capacity of its buffer.</summary>
+  [BufferElement(InlineCapacity = 2)]
+  [SuppressMessage("ReSharper", "NotAccessedPositionalProperty.Global",
+    Justification = "Tests compare elements through record equality.")]
+  internal readonly record struct Waypoint(int Value) : IBufferElement;
+
+  /// <summary>An element with the default capacity, and a handle to map.</summary>
+  [BufferElement]
+  [SuppressMessage("ReSharper", "NotAccessedPositionalProperty.Global",
+    Justification = "Tests compare elements through record equality.")]
+  internal readonly record struct Follower(Entity Target) : IBufferElement;
 }

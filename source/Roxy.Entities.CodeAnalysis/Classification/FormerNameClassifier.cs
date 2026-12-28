@@ -148,7 +148,8 @@ internal static class FormerNameClassifier {
   private static bool IsComponent(INamedTypeSymbol type)
     => KnownTypes.Implements(type, KnownTypes.COMPONENT_INTERFACE) ||
        KnownTypes.HasAttribute(type, KnownTypes.COMPONENT_ATTRIBUTE) ||
-       KnownTypes.HasAttribute(type, KnownTypes.TAG_ATTRIBUTE);
+       KnownTypes.HasAttribute(type, KnownTypes.TAG_ATTRIBUTE) ||
+       KnownTypes.HasAttribute(type, KnownTypes.BUFFER_ELEMENT_ATTRIBUTE);
 
   private static string NameOf(ITypeSymbol type)
     => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);

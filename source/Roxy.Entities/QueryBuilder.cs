@@ -95,7 +95,7 @@ public sealed class QueryBuilder {
     => Optional<T>(QueryAccessMode.Write);
 
   private QueryBuilder Optional<T>(QueryAccessMode mode) where T : unmanaged, IComponent {
-    var component = _owner.ResolveQueryComponent<T>();
+    var component = _owner.ResolveUnbuffered<T>();
     if (component.IsTag) {
       throw new InvalidOperationException("Tags have no data storage.");
     }
@@ -130,7 +130,8 @@ public sealed class QueryBuilder {
   private QueryBuilder Lookup(RegisteredComponent component, QueryAccessMode mode) {
     _lookups.Add(new QueryLookupEntry(component.Id, mode) {
       IsTag = component.IsTag,
-      IsEnableable = component.IsEnableable
+      IsEnableable = component.IsEnableable,
+      InlineCapacity = component.InlineCapacity
     });
     return this;
   }

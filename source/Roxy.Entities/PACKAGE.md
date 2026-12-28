@@ -40,7 +40,8 @@ later patch to build.
 
 - **Storage.** `Entity` handles bound to a `World`, with unmanaged `IComponent` structs and zero-size `[Tag]`
   markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype. `EntityBlueprint` creates
-  entities, one by one or many at once, with all their components from the start.
+  entities, one by one or many at once, with all their components from the start. A `[BufferElement]` gives each entity
+  a list that grows on its own.
 - **Queries.** Prepared once and traversed over `Span<T>` / `ReadOnlySpan<T>` with explicit read and write
   permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`),
   lookups of components of other entities (`ReadLookup<T>` / `WriteLookup<T>`), changed-chunk filters

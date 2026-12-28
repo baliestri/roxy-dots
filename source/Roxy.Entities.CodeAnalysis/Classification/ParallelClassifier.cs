@@ -18,14 +18,14 @@ internal static class ParallelClassifier {
 
   /// <summary>
   ///   What a parameter of <c>Execute</c> would make every thread write to: a resource by reference, or a component
-  ///   of any entity through a lookup. Null when the parameter is fine. A command buffer is fine, because each
-  ///   thread records into one of its own.
+  ///   or a buffer of any entity through a lookup. Null when the parameter is fine. A command buffer is fine, because
+  ///   each thread records into one of its own.
   /// </summary>
   internal static string? Rejects(ParameterKind kind)
     => kind switch {
       ParameterKind.WriteResource => DiagnosticIds.PARALLEL_WRITES_RESOURCE,
       // Unlike the row of a column, the target of a lookup may be the same entity on every thread.
-      ParameterKind.WriteLookup => DiagnosticIds.PARALLEL_WRITES_LOOKUP,
+      ParameterKind.WriteLookup or ParameterKind.WriteBufferLookup => DiagnosticIds.PARALLEL_WRITES_LOOKUP,
       var _ => null
     };
 
