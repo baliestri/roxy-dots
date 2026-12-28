@@ -57,7 +57,9 @@ public sealed class ParameterModifierCodeFix : CodeFixProvider {
             COMPONENT_REF_KEY);
           break;
         // The modifier alone only helps when the type is already acceptable as an input.
-        case DiagnosticIds.INVALID_INPUT when symbol is { RefKind: not RefKind.In, Type.IsUnmanagedType: true }:
+        case DiagnosticIds.INVALID_INPUT when symbol is { RefKind: not RefKind.In, Type.IsUnmanagedType: true } &&
+                                              ComponentClassifier.IsAtLeastAsAccessibleAs(symbol.Type,
+                                                symbol.ContainingType):
           Register(context, root, parameter, diagnostic, SyntaxKind.InKeyword, INPUT_TITLE, INPUT_KEY);
           break;
         // Likewise for a resource, which additionally cannot be an input at the same time.

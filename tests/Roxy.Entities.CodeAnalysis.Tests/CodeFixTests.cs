@@ -228,6 +228,13 @@ public sealed class CodeFixTests {
     Assert.Null(await ApplyAsync(source, "ROXY0108", new ParameterModifierCodeFix(), "Roxy.InputByIn"));
   }
 
+  [Fact]
+  public async Task Input_fix_is_not_offered_for_an_input_less_accessible_than_the_system() {
+    var source = Preamble(
+      "internal struct Delta { public float Seconds; }\n[System] public readonly partial struct Move : ISystem { internal void Execute(ref Position p, [Input] Delta d) => p.X += d.Seconds; }");
+    Assert.Null(await ApplyAsync(source, "ROXY0108", new ParameterModifierCodeFix(), "Roxy.InputByIn"));
+  }
+
   [Theory]
   [InlineData("[System]\n[WithAll<Position>]\npublic readonly", "[System]\npublic readonly")]
   [InlineData("[WithAll<Position>]\n[System]\npublic readonly", "[System]\npublic readonly")]
