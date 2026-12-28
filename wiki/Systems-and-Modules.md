@@ -99,7 +99,9 @@ public readonly partial struct RegenerationSystem : ISystem
 
 - A system is a non-generic `readonly partial struct` marked with `[System]` that implements `ISystem`. Types
   that contain it must be partial and non-generic. Its fields are immutable configuration, not per-run state.
-  A `readonly partial record struct` works the same way.
+  A `readonly partial record struct` works the same way. Neither the system nor a type that contains it can be a
+  `file` type, and its attributes cannot name one ([ROXY0128](diagnostics/ROXY0128.md)), because the generated code is
+  in another file.
 - It declares exactly one `Execute`: an instance, synchronous, non-generic method returning `void`.
 - Parameters, in any order:
   - `ref T`: a component column, read and write;
@@ -396,9 +398,9 @@ public readonly partial struct HarvestSystem : ISystem
 ## Modules
 
 - An assembly declares at most one module: a non-generic, top-level `partial struct`, or
-  `partial record struct`, marked with `[Module]`. The generator makes it implement `IModule` and register
-  every non-generic `[Component]` and `[Tag]` declared in that assembly, in a deterministic order, using the
-  qualified type name as the display name.
+  `partial record struct`, marked with `[Module]`. It cannot be a `file` type. The generator makes it
+  implement `IModule` and register every non-generic `[Component]` and `[Tag]` declared in that assembly, in a
+  deterministic order, using the qualified type name as the display name.
 - Closed generic components are never registered automatically; list each one with `[Registers<T>]` on the
   module, for example `[Registers<Value<int>>]`. A system that uses an unlisted closed type fails in `Prepare`
   like any unregistered component.

@@ -56,6 +56,7 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0125](diagnostics/ROXY0125.md) | Warning    | `[Parallel]` on a type that is not a system                                                         |
 | [ROXY0126](diagnostics/ROXY0126.md) | Error      | A lookup shares its component with another use in the system, and one of them writes it             |
 | [ROXY0127](diagnostics/ROXY0127.md) | Error      | A `[Parallel]` system takes a `WriteLookup<T>`                                                      |
+| [ROXY0128](diagnostics/ROXY0128.md) | Error      | An attribute of a system names a `file` type, which its runner cannot name                          |
 
 ROXY0123 is retired and its number is not reused. It rejected a `CommandBuffer` in a `[Parallel]` system, which
 is now [supported](Parallel-Systems.md).
@@ -68,7 +69,7 @@ that has no errors.
 
 | ID                                  | Severity | Meaning                                                                                                             |
 | ----------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- |
-| [ROXY0201](diagnostics/ROXY0201.md) | Error    | A module is not a non-generic, top-level partial struct                                                             |
+| [ROXY0201](diagnostics/ROXY0201.md) | Error    | A module is not a non-generic, top-level partial struct, or is a `file` type                                        |
 | [ROXY0202](diagnostics/ROXY0202.md) | Error    | An assembly declares more than one module                                                                           |
 | [ROXY0203](diagnostics/ROXY0203.md) | Error    | `[Registers<T>]`, `[RegistersResource<T>]`, `[DropsComponent]`, or `[DropsResource]` on a type that is not a module |
 
