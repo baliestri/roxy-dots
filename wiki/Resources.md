@@ -133,12 +133,12 @@ public readonly partial struct FallSystem : ISystem
 
 Both give a system a value that is not a column, and they differ in who owns it:
 
-| | `[Resource]` | `[Input]` |
-| --- | --- | --- |
-| Owner | The World | The caller of `Run` |
-| How it reaches `Execute` | A reference into the World's memory | A copy made once per run |
-| Can be written by the system | Yes, with `ref` | No |
-| Appears in `Run` | No | Yes, as an argument |
+|                              | `[Resource]`                        | `[Input]`                |
+| ---------------------------- | ----------------------------------- | ------------------------ |
+| Owner                        | The World                           | The caller of `Run`      |
+| How it reaches `Execute`     | A reference into the World's memory | A copy made once per run |
+| Can be written by the system | Yes, with `ref`                     | No                       |
+| Appears in `Run`             | No                                  | Yes, as an argument      |
 
 A resource is never copied, so its size is no concern. The price is that every row reads it through a
 reference, and each run looks it up by type once. Both costs are small and are

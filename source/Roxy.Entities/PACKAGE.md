@@ -25,12 +25,12 @@ runtime together with its Roslyn source generator, compile-time analyzers (`ROXY
 
 ## Supported platforms
 
-| Platform | Runtime Identifiers | Execution Modes |
-| --- | --- | --- |
-| Windows | `win-x64`, `win-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
-| Linux | `linux-x64`, `linux-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
-| macOS | `osx-arm64` | JIT, NativeAOT (`IsAotCompatible`) |
-| WebAssembly | `browser-wasm` | Interpreter, Emscripten AOT (automatic single-threaded `WorkerPool` fallback) |
+| Platform    | Runtime Identifiers        | Execution Modes                                                               |
+| ----------- | -------------------------- | ----------------------------------------------------------------------------- |
+| Windows     | `win-x64`, `win-arm64`     | JIT, NativeAOT (`IsAotCompatible`)                                            |
+| Linux       | `linux-x64`, `linux-arm64` | JIT, NativeAOT (`IsAotCompatible`)                                            |
+| macOS       | `osx-arm64`                | JIT, NativeAOT (`IsAotCompatible`)                                            |
+| WebAssembly | `browser-wasm`             | Interpreter, Emscripten AOT (automatic single-threaded `WorkerPool` fallback) |
 
 The table describes `net10.0`. The `net8.0` target supports the same platforms except WebAssembly, is
 [temporary](https://github.com/baliestri/roxy-dots/blob/main/wiki/Getting-Started.md#target-frameworks), and still needs

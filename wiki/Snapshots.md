@@ -142,11 +142,11 @@ public struct Score
 When a component or a resource is renamed, changes its fields, or is removed, snapshots written before stop matching
 it. Declare what happened, and they are restored again. Nothing changes in the snapshot or in how it is written.
 
-| What changed | With a module | With `RuntimeBuilder` |
-| --- | --- | --- |
-| The name | `[FormerName("...")]` on the type | `RenameComponent<T>(formerName)` |
-| The fields | `[FormerName("...")]` on a copy of the old struct that implements `IMigratesTo<T>` | `MigrateComponent<TOld, T>(formerName, layoutHash)` |
-| It no longer exists | `[DropsComponent("...")]` on the module | `DropComponent(formerName)` |
+| What changed        | With a module                                                                      | With `RuntimeBuilder`                               |
+| ------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------- |
+| The name            | `[FormerName("...")]` on the type                                                  | `RenameComponent<T>(formerName)`                    |
+| The fields          | `[FormerName("...")]` on a copy of the old struct that implements `IMigratesTo<T>` | `MigrateComponent<TOld, T>(formerName, layoutHash)` |
+| It no longer exists | `[DropsComponent("...")]` on the module                                            | `DropComponent(formerName)`                         |
 
 A rename and a drop also apply to tags. For resources there are `[DropsResource]`, `RenameResource`, `MigrateResource`,
 and `DropResource`, and `[FormerName]` is the same.
@@ -385,6 +385,7 @@ target.
   ```
 
   It may come before or after the registration. Several functions for one type all run.
+
 - A handle to an entity destroyed before the snapshot keeps its old generation, so it still names nothing.
   `default` and handles of a third World are left alone.
 - `SnapshotOptions.MapEntityReferences = false` leaves every handle as it was saved.

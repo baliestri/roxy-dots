@@ -173,12 +173,12 @@ A component or tag that implements [`IEnableableComponent`](Components-and-Stora
 can be disabled per entity without leaving the entity. For a query, a disabled component is an absent one,
 decided row by row:
 
-| Term | Row in which `T` is disabled |
-| --- | --- |
-| `Read<T>`, `Write<T>`, `All<T>`, `Changed<T>` | not selected |
-| `None<T>` | selected |
-| `Any<T>` | does not count as present |
-| `OptionalRead<T>`, `OptionalWrite<T>` | the component is treated as missing in that row |
+| Term                                          | Row in which `T` is disabled                    |
+| --------------------------------------------- | ----------------------------------------------- |
+| `Read<T>`, `Write<T>`, `All<T>`, `Changed<T>` | not selected                                    |
+| `None<T>`                                     | selected                                        |
+| `Any<T>`                                      | does not count as present                       |
+| `OptionalRead<T>`, `OptionalWrite<T>`         | the component is treated as missing in that row |
 
 - Archetypes are still selected by presence. As a consequence, `None<T>` of a type that can be disabled no
   longer excludes the archetypes that have `T`: it delivers their rows in which `T` is disabled. `None<T>` of
