@@ -52,7 +52,7 @@ internal sealed unsafe class BufferMemory {
       ThrowOutOfMemory("A buffer cannot hold that many elements.");
     }
 
-    var current = header->Address != 0 ? header->OutsideCapacity : inlineCapacity;
+    var current = CapacityOf(header, inlineCapacity);
     var capacity = Math.Max(Math.Max((int)required, 4), (int)Math.Min(2L * current, int.MaxValue));
     Move(header, elementSize, capacity, appended);
   }
@@ -84,6 +84,70 @@ internal sealed unsafe class BufferMemory {
     header->Length = length;
   }
 
+  /// <summary>
+  ///   Replaces the elements of a buffer with a copy of others that are not part of it. The room it has is used when
+  ///   they fit there. A failure changes nothing.
+  /// </summary>
+  internal void Replace(BufferHeader* header, int elementSize, int inlineCapacity, ReadOnlySpan<byte> elements) {
+    var length = elements.Length / elementSize;
+    if (length <= CapacityOf(header, inlineCapacity)) {
+      elements.CopyTo(new Span<byte>(ElementsOf(header), elements.Length));
+    }
+    else {
+      var next = Reserve(elements);
+      Release(header, elementSize);
+      header->Address = next;
+      header->OutsideCapacity = length;
+    }
+
+    header->Length = length;
+  }
+
+  /// <summary>
+  ///   Adds a copy of elements that are not part of the buffer to its end, moving it to memory with more room when they
+  ///   do not fit. A failure changes nothing.
+  /// </summary>
+  internal void Append(BufferHeader* header, int elementSize, int inlineCapacity, ReadOnlySpan<byte> elements) {
+    var length = header->Length + (long)(elements.Length / elementSize);
+    if (length > CapacityOf(header, inlineCapacity)) {
+      Grow(header, elementSize, inlineCapacity, length, elements);
+    }
+    else {
+      elements.CopyTo(new Span<byte>(ElementsOf(header) + (long)header->Length * elementSize, elements.Length));
+    }
+
+    header->Length = (int)length;
+  }
+
+  /// <summary>
+  ///   Gives an empty buffer room for a number of elements, with none to spare when they do not fit in the row, and
+  ///   returns it. The length stays zero until the elements are there.
+  /// </summary>
+  internal Span<byte> Prepare(BufferHeader* header, int elementSize, int inlineCapacity, int length) {
+    var bytes = (long)length * elementSize;
+    if (bytes > int.MaxValue) {
+      ThrowOutOfMemory("A buffer cannot hold that many elements.");
+    }
+
+    if (length > inlineCapacity) {
+      header->Address = Allocate(bytes);
+      header->OutsideCapacity = length;
+    }
+
+    return new Span<byte>(ElementsOf(header), (int)bytes);
+  }
+
+  /// <summary>Allocates a block with a copy of <paramref name="elements" /> that no header owns yet.</summary>
+  internal nint Reserve(ReadOnlySpan<byte> elements) {
+    var address = Allocate(elements.Length);
+    elements.CopyTo(new Span<byte>((void*)address, elements.Length));
+    return address;
+  }
+
+  /// <summary>Frees a block that no header came to own.</summary>
+  internal void Cancel(long address, int bytes)
+    => Free(address, bytes);
+
   /// <summary>Frees what a buffer has outside its chunk and leaves it empty.</summary>
   internal void Release(BufferHeader* header, int elementSize) {
     var address = header->Address;
@@ -94,6 +158,9 @@ internal sealed unsafe class BufferMemory {
       Free(address, bytes);
     }
   }
+
+  private static int CapacityOf(BufferHeader* header, int inlineCapacity)
+    => header->Address != 0 ? header->OutsideCapacity : inlineCapacity;
 
   internal static long BytesOf(BufferHeader* header, int elementSize)
     => (long)header->OutsideCapacity * elementSize;

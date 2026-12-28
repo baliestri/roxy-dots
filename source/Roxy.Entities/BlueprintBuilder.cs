@@ -41,6 +41,14 @@ public sealed class BlueprintBuilder {
     => AddValue(in value, false);
 
   /// <summary>
+  ///   Adds a buffer that starts with a copy of <paramref name="elements" />. Fails when the blueprint already has it.
+  ///   <see cref="Add{T}()" /> adds an empty one.
+  /// </summary>
+  public BlueprintBuilder AddBuffer<T>(ReadOnlySpan<T> elements) where T : unmanaged, IBufferElement
+    => AddCore(_owner.ResolveQueryComponent<T>(),
+      elements.IsEmpty ? null : MemoryMarshal.AsBytes(elements).ToArray(), true);
+
+  /// <summary>
   ///   Creates a blueprint with what was added so far. Later changes to this builder do not affect it. Fails while any
   ///   access is active, and when one entity with these components does not fit in a chunk.
   /// </summary>

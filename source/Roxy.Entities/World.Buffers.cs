@@ -41,19 +41,42 @@ public sealed partial class World {
     return chunk.AddressOf(column, row);
   }
 
-  /// <summary>Moves a buffer to memory with more room, for a holder of write access.</summary>
+  /// <summary>Moves a buffer to memory with more room, for a holder of write or exclusive access.</summary>
   internal unsafe void GrowBuffer(AccessToken token, BufferHeader* header, int elementSize, int inlineCapacity,
     long required, ReadOnlySpan<byte> appended) {
     EnsureAlive();
-    _access.EnsureActive(token, AccessKind.Write);
+    _access.EnsureCanWrite(token);
     _chunks.Buffers.Grow(header, elementSize, inlineCapacity, required, appended);
   }
 
-  /// <summary>Gives back the spare room of a buffer that is outside its chunk, for a holder of write access.</summary>
+  /// <summary>
+  ///   Gives back the spare room of a buffer that is outside its chunk, for a holder of write or exclusive access.
+  /// </summary>
   internal unsafe void TrimBuffer(AccessToken token, BufferHeader* header, int elementSize, int inlineCapacity) {
     EnsureAlive();
-    _access.EnsureActive(token, AccessKind.Write);
+    _access.EnsureCanWrite(token);
     _chunks.Buffers.Trim(header, elementSize, inlineCapacity);
+  }
+
+  /// <summary>
+  ///   Replaces the elements of a buffer of an entity, or adds to its end. The elements must not come from a buffer of
+  ///   this World. The entity stays where it is.
+  /// </summary>
+  private unsafe void ChangeBufferUnderAccess(AccessToken token, Entity entity, RegisteredComponent component,
+    ReadOnlySpan<byte> elements, bool append) {
+    _access.EnsureActive(token, AccessKind.Structural);
+    var location = RequireLocation(entity);
+    var chunk = _chunks.Resolve(location.ChunkId);
+    var column = chunk.Archetype.Layout.GetColumn(component.Id);
+    var header = (BufferHeader*)chunk.AddressOf(column, checked((int)location.Row));
+    if (append) {
+      _chunks.Buffers.Append(header, component.ElementSize, component.InlineCapacity, elements);
+    }
+    else {
+      _chunks.Buffers.Replace(header, component.ElementSize, component.InlineCapacity, elements);
+    }
+
+    chunk.Stamp(column, ChangeVersion);
   }
 
   private unsafe void AddBufferUnderAccess(AccessToken token, Entity entity, RegisteredComponent component,

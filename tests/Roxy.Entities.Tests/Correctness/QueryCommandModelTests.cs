@@ -212,7 +212,10 @@ public sealed class QueryCommandModelTests {
     var entity = random.Next(5) == 0 || model.Count == 0
       ? handles[random.Next(handles.Count)]
       : PickAlive(random, model);
-    var kind = (CommandKind)random.Next(5);
+    CommandKind[] kinds = [
+      CommandKind.AddDefault, CommandKind.AddValue, CommandKind.Remove, CommandKind.Set, CommandKind.Destroy
+    ];
+    var kind = kinds[random.Next(kinds.Length)];
     var component = (ModelComponent)random.Next(4);
     if (kind is CommandKind.AddValue or CommandKind.Set &&
         component == ModelComponent.Player) {

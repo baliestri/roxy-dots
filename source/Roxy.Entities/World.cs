@@ -42,6 +42,7 @@ public sealed partial class World : IDisposable {
     _transitions = new TransitionPlanner(_archetypes, faults);
     _creations = new CreationPlanner(_archetypes, faults);
     _chunks = new ChunkStore(allocator, faults);
+    _reservedBuffers = new BufferReservations(_chunks.Buffers);
     _resources = new ResourceStore(allocator);
     _emptyArchetype = _archetypes.GetOrCreate([]);
   }
