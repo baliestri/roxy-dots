@@ -108,8 +108,11 @@ public readonly partial struct RegenerationSystem : ISystem
   - `in T`: a component column, read only;
   - `OptionalRead<T>` or `OptionalWrite<T>`, by value: a component the entity may not have, read only or read
     and write;
+  - `ReadBuffer<T>` or `WriteBuffer<T>`, by value: the [buffer](Buffers.md) of the entity, read only or read and
+    write;
   - `ReadLookup<T>` or `WriteLookup<T>`, by value: access to a component of any entity, read only or read and
     write;
+  - `ReadBufferLookup<T>` or `WriteBufferLookup<T>`, by value: the same for the buffer of any entity;
   - `Entity`, by value or `in`, at most once: the entity of the current row;
   - `[Input] in T`: any unmanaged per-run value, of a type at least as accessible as the system
     ([ROXY0108](diagnostics/ROXY0108.md));
@@ -117,11 +120,12 @@ public readonly partial struct RegenerationSystem : ISystem
     write;
   - `CommandBuffer`, by value, at most once: the [command buffer](Command-Buffers.md) the run records
     structural changes into.
-- A component appears in at most one column or optional parameter. The same type may also be used as an input
+- A component appears in at most one column, optional parameter, or buffer. A buffer element is not a component of its
+  own, so it is only taken through the buffer types ([ROXY0129](diagnostics/ROXY0129.md)). The same type may also be used as an input
   or as a resource; there it is not a column and takes no part in the selection.
-- The selection is the signature's columns plus `[WithAll<T>]`, `[WithAny<T>]`, `[WithNone<T>]`, and
-  `[WithChanged<T>]`. Tags can only be used in filters and in a `ReadLookup<T>`. A system with no columns is
-  valid and runs once per selected entity. A `[WithAll<T>]` that repeats a column is harmless and reported as a
+- The selection is the signature's columns and buffers plus `[WithAll<T>]`, `[WithAny<T>]`, `[WithNone<T>]`, and
+  `[WithChanged<T>]`. Tags can only be used in filters and in a `ReadLookup<T>`. A system with neither columns nor buffers is
+  valid and runs once per selected entity. A `[WithAll<T>]` that repeats a column or a buffer is harmless and reported as a
   suggestion ([ROXY0112](diagnostics/ROXY0112.md)).
 - `[RunBefore<T>]` and `[RunAfter<T>]` declare where the system runs among the others of its group in a
   [schedule](Schedules.md#order). They take no part in the selection and mean nothing to a runner called by
@@ -326,6 +330,8 @@ public readonly partial struct HarvestSystem : ISystem
   ([ROXY0116](diagnostics/ROXY0116.md)).
 - A [parallel system](Parallel-Systems.md) can take a `ReadLookup<T>` but not a `WriteLookup<T>`
   ([ROXY0127](diagnostics/ROXY0127.md)).
+- The [buffers](Buffers.md) of other entities have `ReadBufferLookup<T>` and `WriteBufferLookup<T>`, with the same
+  rules. They have `TryFind(entity, out buffer)` instead of `Find`.
 - A column is read in order from memory; a lookup locates the entity and lands anywhere. It costs tens of times more
   per row ([measured](Benchmarks.md)), so keep what a system needs for every row in columns.
 
@@ -366,11 +372,11 @@ public readonly partial struct HarvestSystem : ISystem
 - `Run(in system, in inputs...)`, or `Run(in system, commands, in inputs...)` when `Execute` declares a
   `CommandBuffer`:
   1. copies the system and every input once;
-  2. acquires `Write` access if any column or resource is `ref` or any parameter is an `OptionalWrite<T>`
-     or a `WriteLookup<T>`, and `Read` access otherwise;
+  2. acquires `Write` access if any column or resource is `ref` or any parameter is an `OptionalWrite<T>`,
+     a `WriteBuffer<T>`, a `WriteLookup<T>`, or a `WriteBufferLookup<T>`, and `Read` access otherwise;
   3. looks every resource up once, and fails before the first row when one is missing;
   4. calls `Execute` directly for every row, with no delegate or boxing, and no per-entity lookup except those
-     that `Execute` makes through a `ReadLookup<T>` or a `WriteLookup<T>`;
+     that `Execute` makes through a lookup;
   5. releases access when it finishes, including when `Execute` throws.
 - Resources are not arguments of `Run`; only inputs are. A resource reaches `Execute` as a reference into the
   World, without a copy.

@@ -5,7 +5,59 @@ turret. Each entity has its own, of any length, and it grows and is freed with t
 
 ## Example
 
-This complete `Program.cs` gives entities a path, extends it, and walks it:
+This complete `Program.cs` has a system that puts what each entity loots in its inventory, and then reads one:
+
+```csharp
+using System;
+using Roxy.Entities;
+
+var runtime = new RuntimeBuilder().AddModule<GameModule>().Build();
+using var world = runtime.CreateWorld();
+
+var hero = world.Create();
+world.AddBuffer<InventoryItem>(hero, [new InventoryItem { Id = 1, Count = 5 }]);
+world.Add(hero, new Looting { ItemId = 7 });
+var thief = world.Create();
+world.Add<InventoryItem>(thief); // starts empty
+world.Add(thief, new Looting { ItemId = 9 });
+
+LootSystem.Prepare(world).Run(default);
+
+using (var read = world.Read())
+{
+  foreach (var item in read.GetBuffer<InventoryItem>(hero).AsReadOnlySpan())
+  {
+    Console.WriteLine($"{item.Id} x{item.Count}"); // 1 x5, then 7 x1
+  }
+
+  Console.WriteLine(read.GetBuffer<InventoryItem>(thief).Length); // 1
+}
+
+[Module]
+public partial struct GameModule;
+
+[BufferElement(InlineCapacity = 8)]
+public struct InventoryItem : IBufferElement
+{
+  public int Id;
+  public int Count;
+}
+
+[Component]
+public struct Looting : IComponent
+{
+  public int ItemId;
+}
+
+[System]
+public readonly partial struct LootSystem : ISystem
+{
+  public void Execute(WriteBuffer<InventoryItem> items, in Looting loot)
+    => items.Add(new InventoryItem { Id = loot.ItemId, Count = 1 });
+}
+```
+
+Without a system, a prepared query does the same. This one gives entities a path, extends it, and walks it:
 
 ```csharp
 using System;
@@ -73,10 +125,14 @@ public struct Waypoint : IBufferElement
 | -------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------- |
 | [A scope](Components-and-Storage.md#access-scopes) | `GetBuffer<T>(entity)`                           | `GetBuffer<T>(entity)`                            |
 | [A chunk](Queries.md)                              | `chunk.ReadBuffers<T>()[row]`                    | `chunk.WriteBuffers<T>()[row]`                    |
+| [A system](Systems-and-Modules.md)                 | a `ReadBuffer<T>` parameter                      | a `WriteBuffer<T>` parameter                      |
 | [A lookup](Queries.md#lookups)                     | `chunk.ReadBufferLookup<T>().TryFind(entity, …)` | `chunk.WriteBufferLookup<T>().TryFind(entity, …)` |
 
 - The query declares access as for any component: `Read<T>()`, `Write<T>()`, `ReadLookup<T>()`, or `WriteLookup<T>()`.
   `PreparedQuery.Buffers<T>()` and `BufferLookup<T>()` resolve a handle once, like `Column<T>()` and `Lookup<T>()`.
+- A system takes its buffers and lookups by value, as `ReadBuffer<T>`, `WriteBuffer<T>`, `ReadBufferLookup<T>`, or
+  `WriteBufferLookup<T>`. A buffer parameter selects only entities that have the buffer. A
+  [parallel system](Parallel-Systems.md) can take all of them except `WriteBufferLookup<T>`.
 - `ReadBuffer<T>` has `Length`, an indexer, and `AsReadOnlySpan()`.
 - `WriteBuffer<T>` also has `Add`, `AddRange`, `RemoveAt`, which keeps the order, `RemoveAtSwapBack`, which does not,
   `Resize`, `Clear`, `EnsureCapacity`, `TrimExcess`, and `AsSpan()`.
@@ -169,5 +225,5 @@ element, and the handles inside it. A buffer does not become a component of the 
 
 ## Limits
 
-- `Execute` of a [generated system](Systems-and-Modules.md) cannot take a buffer yet. Use a prepared query.
 - An element can have up to 16 KiB.
+- A system has no optional buffer. To also reach entities without one, take the `Entity` and ask a lookup.
