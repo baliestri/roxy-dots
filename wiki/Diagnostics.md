@@ -37,7 +37,7 @@ automatic fixes an IDE offers. The identifiers are stable: a rule keeps its numb
 | [ROXY0105](diagnostics/ROXY0105.md) | Error      | The same component is used by more than one column or optional parameter, or by two equal lookups   |
 | [ROXY0106](diagnostics/ROXY0106.md) | Error      | A tag is used as a data parameter, or in a `WriteLookup<T>`                                         |
 | [ROXY0107](diagnostics/ROXY0107.md) | Error      | The component of a column or optional parameter is also excluded with `[WithNone]`                  |
-| [ROXY0108](diagnostics/ROXY0108.md) | Error      | An `[Input]` is not passed by `in` or is not unmanaged                                              |
+| [ROXY0108](diagnostics/ROXY0108.md) | Error      | An `[Input]` is not passed by `in`, is not unmanaged, or is less accessible than the system         |
 | [ROXY0109](diagnostics/ROXY0109.md) | Error      | A parameter is not supported, such as `World`, `ref Entity`, or a second `Entity`                   |
 | [ROXY0110](diagnostics/ROXY0110.md) | Warning    | `Execute` changes entities or resources of a World directly                                         |
 | [ROXY0111](diagnostics/ROXY0111.md) | Warning    | An `[Input]` is larger than 1,024 bytes                                                             |

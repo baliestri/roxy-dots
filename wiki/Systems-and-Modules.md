@@ -111,7 +111,8 @@ public readonly partial struct RegenerationSystem : ISystem
   - `ReadLookup<T>` or `WriteLookup<T>`, by value: access to a component of any entity, read only or read and
     write;
   - `Entity`, by value or `in`, at most once: the entity of the current row;
-  - `[Input] in T`: any unmanaged per-run value;
+  - `[Input] in T`: any unmanaged per-run value, of a type at least as accessible as the system
+    ([ROXY0108](diagnostics/ROXY0108.md));
   - `[Resource] in T` or `[Resource] ref T`: a [resource](Resources.md) of the World, read only or read and
     write;
   - `CommandBuffer`, by value, at most once: the [command buffer](Command-Buffers.md) the run records
