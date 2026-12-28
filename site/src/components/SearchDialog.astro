@@ -1,0 +1,149 @@
+---
+interface Props {
+  version: string;
+}
+
+const { version } = Astro.props;
+---
+
+<dialog
+  data-search={version}
+  aria-label={`Search the documentation of ${version}`}
+  class="border-line-strong bg-canvas text-ink mx-auto mt-[10dvh] w-[min(40rem,calc(100vw-2rem))] rounded-xl border p-0 shadow-2xl backdrop:bg-black/50"
+>
+  <div class="border-line flex items-center gap-3 border-b px-4">
+    <input
+      type="search"
+      data-search-input
+      autocomplete="off"
+      spellcheck="false"
+      aria-label="Search terms"
+      placeholder={`Search ${version}`}
+      class="placeholder:text-subtle h-14 min-w-0 flex-1 bg-transparent outline-none"
+    />
+    <button
+      type="button"
+      data-search-close
+      class="border-line text-muted hover:text-ink rounded border px-2 py-1 text-xs"
+    >
+      Close
+    </button>
+  </div>
+  <p data-search-status role="status" class="text-muted px-4 pt-3 text-sm"></p>
+  <ul data-search-results class="max-h-[60dvh] space-y-1 overflow-y-auto p-2"></ul>
+</dialog>
+
+<script>
+  interface SearchPage {
+    url: string;
+    excerpt: string;
+    meta: { title?: string };
+    sub_results: { title: string; url: string; excerpt: string }[];
+  }
+
+  interface Pagefind {
+    options: (options: { excerptLength: number }) => Promise<void>;
+    debouncedSearch: (
+      term: string,
+      options: { filters: { version: string } }
+    ) => Promise<{ results: { data: () => Promise<SearchPage> }[] } | null>;
+  }
+
+  const MAX_RESULTS = 8;
+  const dialog = document.querySelector<HTMLDialogElement>("dialog[data-search]");
+  const open = document.querySelector<HTMLButtonElement>("[data-search-open]");
+  const input = dialog?.querySelector<HTMLInputElement>("[data-search-input]");
+  const status = dialog?.querySelector<HTMLElement>("[data-search-status]");
+  const list = dialog?.querySelector<HTMLElement>("[data-search-results]");
+
+  const result = (url: string, title: string, page: string, excerpt: string): HTMLLIElement => {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+    link.href = url.replace(/\.html(?=#|$)/, "");
+    link.className = "block rounded-md px-3 py-2 hover:bg-surface focus-visible:bg-surface";
+    const heading = document.createElement("span");
+    heading.className = "block text-sm font-semibold";
+    heading.textContent = title === page ? page : `${page}: ${title}`;
+    const text = document.createElement("span");
+    text.className = "block text-sm text-muted [&_mark]:bg-gold-soft [&_mark]:text-gold";
+    text.innerHTML = excerpt; // Pagefind escapes the text of the page and adds only <mark>.
+    link.append(heading, text);
+    item.append(link);
+    return item;
+  };
+
+  if (dialog && open && input && status && list) {
+    let index: Promise<Pagefind> | undefined;
+    // Pagefind writes this file after Astro, so the bundler cannot resolve it.
+    const load = (): Promise<Pagefind> => {
+      const address = "/pagefind/pagefind.js";
+      index ??= (import(/* @vite-ignore */ address) as Promise<Pagefind>).then(async (pagefind) => {
+        await pagefind.options({ excerptLength: 20 });
+        return pagefind;
+      });
+      return index;
+    };
+
+    const show = (): void => {
+      dialog.showModal();
+      input.select();
+      load().catch(() => {
+        index = undefined;
+        status.textContent = "The search could not be loaded. Use the navigation instead.";
+      });
+    };
+
+    const search = async (): Promise<void> => {
+      const term = input.value.trim();
+      if (!term) {
+        list.replaceChildren();
+        status.textContent = "";
+        return;
+      }
+
+      const pagefind = await load();
+      const found = await pagefind.debouncedSearch(term, { filters: { version: dialog.dataset["search"] ?? "" } });
+      if (!found) return; // A newer search took its place.
+
+      const pages = await Promise.all(found.results.slice(0, MAX_RESULTS).map((match) => match.data()));
+      if (term !== input.value.trim()) return;
+
+      list.replaceChildren(
+        ...pages.map((page) => {
+          const best = page.sub_results[0] ?? { title: "", url: page.url, excerpt: page.excerpt };
+          const title = page.meta.title ?? "";
+          return result(best.url, best.title || title, title, best.excerpt);
+        })
+      );
+      const { length } = found.results;
+      status.textContent =
+        length === 0
+          ? `Nothing in ${dialog.dataset["search"]} matches “${term}”.`
+          : `${length} ${length === 1 ? "page" : "pages"} in ${dialog.dataset["search"]}${length > MAX_RESULTS ? `, showing the first ${MAX_RESULTS}` : ""}`;
+    };
+
+    open.hidden = false;
+    open.addEventListener("click", show);
+    input.addEventListener("input", () => void search());
+    dialog.querySelector("[data-search-close]")?.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog || (event.target as Element).closest("a")) dialog.close();
+    });
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      const stops = [input, ...list.querySelectorAll("a")];
+      const current = stops.indexOf(document.activeElement as HTMLInputElement);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      stops[(current + step + stops.length) % stops.length]?.focus();
+      event.preventDefault();
+    });
+    document.addEventListener("keydown", (event) => {
+      const typing = (event.target as Element).closest("input, textarea, select, [contenteditable]");
+      const shortcut = (event.key === "k" && (event.ctrlKey || event.metaKey)) || (event.key === "/" && !typing);
+      if (shortcut && !dialog.open) {
+        event.preventDefault();
+        show();
+      }
+    });
+  }
+</script>

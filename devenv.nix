@@ -69,6 +69,13 @@ let
     '';
   };
 
+  # The site has its own packages, which pnpm installs from its lock file.
+  inSite = command: ''
+    cd site
+    pnpm install --frozen-lockfile
+    ${command}
+  '';
+
   # Executables linked in this environment do not look for libraries in the system.
   withLibraries = libraries: ''export LD_LIBRARY_PATH="${lib.makeLibraryPath libraries}"'';
 
@@ -90,6 +97,7 @@ in
     pkgs.nixfmt
     pkgs.nodejs
     pkgs.oxfmt
+    pkgs.pnpm
     pkgs.ruff
     pkgs.shellcheck
     pkgs.shfmt
@@ -130,6 +138,22 @@ in
       dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages
       dotnet pack source/Roxy.Entities.Godot/Roxy.Entities.Godot.csproj -c Release -o artifacts/packages
     '';
+    "site:dev" = task "Serve the site with the wiki on disk, and reload it when the site changes" (
+      inSite "pnpm run dev"
+    );
+    "site:validate" =
+      task "Check, test, and build the site, with the wiki on disk and with the releases only" (inSite ''
+        pnpm run lint
+        pnpm run test
+        pnpm run build:working-tree
+        pnpm run typecheck
+        pnpm run build
+      '');
+    "site:preview" =
+      task "Build the site with the wiki on disk and serve the result, with the search" (inSite ''
+        pnpm run build:working-tree
+        pnpm run preview
+      '');
     "aot:smoke" = task "Run the smoke under the JIT on every target framework" ''
       for framework in net8.0 net10.0; do
         dotnet run --project ${aotSmoke} -c Release -f "$framework"

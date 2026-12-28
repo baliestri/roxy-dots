@@ -1,0 +1,184 @@
+---
+import DocsNavigation from "../components/DocsNavigation.astro";
+import VersionSelector from "../components/VersionSelector.astro";
+import { type DocPage, type DocVersion, matchingPath, newest, pagePath } from "../lib/docs.ts";
+import { neighbors } from "../lib/navigation.ts";
+import { sourceUrl } from "../lib/routes.ts";
+import { SITE } from "../lib/site.ts";
+import Base from "./Base.astro";
+
+interface Props {
+  versions: readonly DocVersion[];
+  version: DocVersion;
+  title: string;
+  description: string;
+  canonical: string;
+  /** Nothing in the index of the version. */
+  page?: DocPage;
+}
+
+const { versions, version, title, description, canonical, page } = Astro.props;
+const slug = page?.slug ?? "";
+const latest = versions.find((candidate) => candidate.name === newest.name);
+const headings = page?.headings.filter((heading) => heading.depth === 2 || heading.depth === 3) ?? [];
+const { previous, next } = neighbors(version.navigation, slug);
+const suffix = version.name === newest.name ? "" : ` (${version.name})`;
+---
+
+<Base
+  title={`${title}${suffix} — ${SITE.name}`}
+  description={description}
+  canonical={canonical}
+  version={version.name}
+  noIndex={!version.released}
+>
+  <div class="mx-auto max-w-7xl gap-10 px-4 sm:px-6 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:px-8 xl:grid-cols-[15rem_minmax(0,1fr)_13rem]">
+    <div class="hidden lg:block">
+      <div data-sidebar class="sticky top-16 max-h-[calc(100dvh-4rem)] space-y-6 overflow-y-auto py-8 pr-1">
+        <VersionSelector versions={versions} current={version} slug={slug} />
+        <nav aria-label="Documentation">
+          <DocsNavigation version={version} slug={slug} />
+        </nav>
+      </div>
+    </div>
+
+    <div class="space-y-3 pt-6 lg:hidden">
+      <VersionSelector versions={versions} current={version} slug={slug} />
+      <details class="border-line rounded-md border">
+        <summary class="px-3 py-2 text-sm font-medium">Pages</summary>
+        <nav aria-label="Documentation" class="border-line border-t p-2 pt-4">
+          <DocsNavigation version={version} slug={slug} />
+        </nav>
+      </details>
+    </div>
+
+    <main id="content" class="min-w-0 py-8">
+      {version.name !== newest.name && latest && (
+        <p class="bg-gold-soft text-gold mb-6 rounded-md px-4 py-3 text-sm" data-version-notice>
+          {version.released
+            ? `This page describes ${version.name}, which is not the latest version. `
+            : "This page describes changes that were not released yet. "}
+          <a href={matchingPath(slug, latest)} class="font-semibold underline underline-offset-2">
+            {latest.pages.has(slug) ? `Read it in ${latest.name}` : `Go to ${latest.name}`}
+          </a>
+        </p>
+      )}
+      <slot />
+      {page && (
+        <footer class="border-line mt-12 space-y-6 border-t pt-6 text-sm">
+          <a href={sourceUrl(page.file, version.name)} class="text-muted hover:text-ink hover:underline">
+            See this page on GitHub
+          </a>
+          {(previous || next) && (
+            <nav aria-label="Previous and next pages" class="grid gap-3 sm:grid-cols-2">
+              {previous && (
+                <a
+                  href={pagePath(previous.slug, version.name)}
+                  class="border-line hover:border-accent rounded-md border p-4"
+                >
+                  <span class="text-subtle block text-xs">Previous</span>
+                  <span class="font-semibold">{previous.title}</span>
+                </a>
+              )}
+              {next && (
+                <a
+                  href={pagePath(next.slug, version.name)}
+                  class="border-line hover:border-accent rounded-md border p-4 sm:col-start-2 sm:text-right"
+                >
+                  <span class="text-subtle block text-xs">Next</span>
+                  <span class="font-semibold">{next.title}</span>
+                </a>
+              )}
+            </nav>
+          )}
+        </footer>
+      )}
+    </main>
+
+    {headings.length > 0 && (
+      <div class="hidden xl:block">
+        <nav
+          aria-label="On this page"
+          class="sticky top-16 max-h-[calc(100dvh-4rem)] overflow-y-auto py-8 text-sm"
+          data-contents
+        >
+          <p class="text-subtle mb-2 text-xs font-semibold">On this page</p>
+          <ul class="border-line border-l">
+            {headings.map((heading) => (
+              <li>
+                <a
+                  href={`#${heading.slug}`}
+                  class:list={[
+                    "text-muted hover:text-ink aria-[current]:border-accent aria-[current]:text-accent -ml-px block border-l border-transparent py-1",
+                    heading.depth === 3 ? "pl-6" : "pl-3"
+                  ]}
+                >
+                  {heading.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    )}
+  </div>
+</Base>
+
+<script>
+  for (const code of document.querySelectorAll<HTMLPreElement>(".prose pre")) {
+    const frame = document.createElement("div");
+    frame.className = "copy-code";
+    code.replaceWith(frame);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Copy";
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        button.textContent = "Copied";
+      } catch {
+        button.textContent = "Could not copy";
+      }
+
+      setTimeout(() => (button.textContent = "Copy"), 1500);
+    });
+    frame.append(code, button);
+  }
+
+  for (const selector of document.querySelectorAll<HTMLDetailsElement>("[data-version-selector]")) {
+    document.addEventListener("click", (event) => {
+      if (!selector.contains(event.target as Node)) selector.open = false;
+    });
+    selector.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !selector.open) return;
+      selector.open = false;
+      selector.querySelector("summary")?.focus();
+    });
+  }
+
+  // The list of rules is long, so the current page may start out of sight.
+  const sidebar = document.querySelector<HTMLElement>("[data-sidebar]");
+  const current = sidebar?.querySelector<HTMLElement>('nav [aria-current="page"]');
+  if (sidebar && current && current.offsetTop + current.offsetHeight > sidebar.clientHeight) {
+    sidebar.scrollTop = current.offsetTop - sidebar.clientHeight / 2;
+  }
+
+  const contents = new Map(
+    [...document.querySelectorAll<HTMLAnchorElement>("[data-contents] a")].map((link) => [link.hash.slice(1), link])
+  );
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const visible = entries.find((entry) => entry.isIntersecting);
+      if (!visible) return;
+      for (const [id, link] of contents) {
+        if (id === visible.target.id) link.setAttribute("aria-current", "true");
+        else link.removeAttribute("aria-current");
+      }
+    },
+    { rootMargin: "-80px 0px -70% 0px" }
+  );
+  for (const id of contents.keys()) {
+    const heading = document.getElementById(id);
+    if (heading) observer.observe(heading);
+  }
+</script>

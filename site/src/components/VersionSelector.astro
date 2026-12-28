@@ -1,0 +1,47 @@
+---
+import { type DocVersion, matchingPath, newest } from "../lib/docs.ts";
+
+interface Props {
+  versions: readonly DocVersion[];
+  current: DocVersion;
+  slug: string;
+}
+
+const { versions, current, slug } = Astro.props;
+const note = (version: DocVersion): string =>
+  version.name === newest.name ? "Latest" : version.released ? version.date : "Not released";
+---
+
+<details class="group relative" data-version-selector>
+  <summary class="border-line-strong bg-surface hover:border-accent flex list-none items-center justify-between rounded-md border px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+    <span>
+      <span class="sr-only">Version of the documentation:</span>
+      <span class="font-mono font-semibold">{current.name}</span>
+      <span class="text-subtle ml-1.5 text-xs">{note(current)}</span>
+    </span>
+    <svg
+      class="text-subtle size-4 group-open:rotate-180"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6"></path>
+    </svg>
+  </summary>
+  <ul class="border-line-strong bg-canvas absolute inset-x-0 z-20 mt-1 max-h-80 overflow-y-auto rounded-md border p-1 shadow-lg">
+    {versions.map((version) => (
+      <li>
+        <a
+          href={matchingPath(slug, version)}
+          aria-current={version.name === current.name ? "true" : undefined}
+          class="hover:bg-surface aria-[current]:bg-accent-soft flex items-baseline justify-between rounded px-2.5 py-1.5 text-sm aria-[current]:font-semibold"
+        >
+          <span class="font-mono">{version.name}</span>
+          <span class="text-subtle text-xs font-normal">{note(version)}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</details>
