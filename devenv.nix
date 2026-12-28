@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   inherit (pkgs.stdenv) hostPlatform;
@@ -13,7 +18,9 @@ let
 
   # The band that global.json asks for.
   sdk = dotnetCorePackages.sdk_10_0;
-  band = "${lib.versions.majorMinor sdk.version}.${lib.substring 0 1 (lib.versions.patch sdk.version)}00";
+  band = "${lib.versions.majorMinor sdk.version}.${
+    lib.substring 0 1 (lib.versions.patch sdk.version)
+  }00";
   dotnet = dotnetCorePackages.combinePackages [
     sdk
     # Runs the net8.0 tests.
@@ -44,13 +51,17 @@ let
     buildRelease = "dotnet build ${solution} -c Release";
     test = "dotnet test --solution ${solution} -c Debug -- --minimum-expected-tests 1";
     testRelease = "dotnet test --solution ${solution} -c Release -- --minimum-expected-tests 1";
-    format = onChangedFiles ''dotnet jb cleanupcode --profile="Built-in: Full Cleanup" --include="$changed" ${solution}'';
+    format = ''
+      ${onChangedFiles ''dotnet jb cleanupcode --profile="Built-in: Full Cleanup" --include="$changed" ${solution}''}
+      git ls-files -z '*.md' ':(exclude)CHANGELOG.md' | xargs -0 -r oxfmt --write
+    '';
     inspect = onChangedFiles ''dotnet jb inspectcode ${solution} --include="$changed" --stdout --format=Text --no-build --properties:Configuration=Debug'';
     lint = ''
       git ls-files -z '*.sh' | xargs -0 shellcheck
       git ls-files -z '*.sh' | xargs -0 shfmt --diff --indent 2 --case-indent
       ruff check --no-cache docs/brand
       ruff format --no-cache --check --line-length 120 docs/brand
+      git ls-files -z '*.md' ':(exclude)CHANGELOG.md' | xargs -0 -r oxfmt --check
     '';
     strideRestore = ''
       dotnet restore tests/Roxy.Entities.Stride.Smoke.Restore
@@ -76,7 +87,9 @@ in
 
   packages = [
     pkgs.jq
+    pkgs.nixfmt
     pkgs.nodejs
+    pkgs.oxfmt
     pkgs.ruff
     pkgs.shellcheck
     pkgs.shfmt
@@ -96,19 +109,23 @@ in
     "roxy:format" = task "Clean up the modified and new C# files" commands.format;
     "roxy:inspect" = task "Inspect the modified and new C# files, after a Debug build" commands.inspect;
     "roxy:lint" = task "Check the shell and Python scripts" commands.lint;
-    "roxy:validate" = task "Build, inspect, format, lint, and test in Debug and Release, in this order" (
-      lib.concatStringsSep "\n" [
-        commands.build
-        commands.inspect
-        commands.format
-        commands.lint
-        commands.buildRelease
-        commands.test
-        commands.testRelease
-      ]
-    );
-    "roxy:benchmark" = task "Run the benchmarks in the quick mode" "dotnet run --project ${benchmarks} -c Release -- --quick";
-    "roxy:benchmark-full" = task "Run the benchmarks in the full mode" "dotnet run --project ${benchmarks} -c Release";
+    "roxy:validate" =
+      task "Build, inspect, format, lint, and test in Debug and Release, in this order"
+        (
+          lib.concatStringsSep "\n" [
+            commands.build
+            commands.inspect
+            commands.format
+            commands.lint
+            commands.buildRelease
+            commands.test
+            commands.testRelease
+          ]
+        );
+    "roxy:benchmark" =
+      task "Run the benchmarks in the quick mode" "dotnet run --project ${benchmarks} -c Release -- --quick";
+    "roxy:benchmark-full" =
+      task "Run the benchmarks in the full mode" "dotnet run --project ${benchmarks} -c Release";
     "roxy:pack" = task "Pack Roxy.Entities and Roxy.Entities.Godot into artifacts/packages" ''
       dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages
       dotnet pack source/Roxy.Entities.Godot/Roxy.Entities.Godot.csproj -c Release -o artifacts/packages
@@ -138,8 +155,10 @@ in
     '';
   }
   // lib.optionalAttrs (hostPlatform.system == "x86_64-linux") {
-    "godot:smoke" = task "Run the smoke in headless Godot 4.4 and 4.8" "./tests/Roxy.Entities.Godot.Smoke/run.sh";
-    "stride:restore" = task "Restore the Stride solution and what its asset compiler needs" commands.strideRestore;
+    "godot:smoke" =
+      task "Run the smoke in headless Godot 4.4 and 4.8" "./tests/Roxy.Entities.Godot.Smoke/run.sh";
+    "stride:restore" =
+      task "Restore the Stride solution and what its asset compiler needs" commands.strideRestore;
     "stride:validate" = task "Build, inspect, format, and test the Stride solution" ''
       ${commands.strideRestore}
       dotnet tool restore
@@ -170,6 +189,7 @@ in
       ]}
       ./tests/Roxy.Entities.Stride.Smoke/run.sh
     '';
-    "stride:pack" = task "Pack Roxy.Entities.Stride into artifacts/packages" "dotnet pack source/Roxy.Entities.Stride/Roxy.Entities.Stride.csproj -c Release -o artifacts/packages";
+    "stride:pack" =
+      task "Pack Roxy.Entities.Stride into artifacts/packages" "dotnet pack source/Roxy.Entities.Stride/Roxy.Entities.Stride.csproj -c Release -o artifacts/packages";
   };
 }
