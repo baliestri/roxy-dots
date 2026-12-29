@@ -145,7 +145,7 @@ public sealed class QueryDefinitionTests {
   [Theory]
   [InlineData(0)]
   [InlineData(-1)]
-  [InlineData(7)]
+  [InlineData(8)]
   [InlineData(int.MaxValue)]
   public void Every_input_rejects_invalid_or_unregistered_ids(int value) {
     var registry = CreateRuntime().Components;
@@ -186,7 +186,7 @@ public sealed class QueryDefinitionTests {
     Assert.Throws<ArgumentException>(() => QueryDefinition.Create(second, [], [], false, [],
       [new QueryAccessEntry(position, QueryAccessMode.Read)]));
     Assert.Throws<ArgumentOutOfRangeException>(() => QueryDefinition.Create(second, [], [], false, [],
-      [new QueryAccessEntry(first.Resolve<Health>().Id, QueryAccessMode.Read)]));
+      [new QueryAccessEntry(first.Resolve<Player>().Id, QueryAccessMode.Read)]));
     Assert.False(second.Contains<Health>());
     Assert.Throws<ArgumentNullException>(() => QueryDefinition.Create(null!, [], [], false, [], []));
 

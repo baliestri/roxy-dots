@@ -21,6 +21,12 @@ public readonly record struct WorldStatistics(
   long PeakPayloadBytes,
   long GrowthEvents
 ) {
+  /// <summary>
+  ///   Destroyed entities that still have cleanup components, which <see cref="EntityCount" /> leaves out. A number that
+  ///   keeps growing means that something is never released.
+  /// </summary>
+  public uint AwaitingCleanupCount { get; init; }
+
   /// <summary>Prepared queries published in this World.</summary>
   public int QueryPlanCount { get; init; }
 
@@ -44,4 +50,12 @@ public readonly record struct WorldStatistics(
   ///   counters.
   /// </summary>
   public long ResourceBytes { get; init; }
+
+  /// <summary>Buffers whose elements outgrew their chunk, each in a block of native memory of its own.</summary>
+  public int BufferBlockCount { get; init; }
+
+  /// <summary>
+  ///   Bytes of those blocks, the room not used included. They are not part of the chunk payload counters.
+  /// </summary>
+  public long BufferBytes { get; init; }
 }

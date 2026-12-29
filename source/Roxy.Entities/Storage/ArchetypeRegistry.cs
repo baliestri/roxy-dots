@@ -29,6 +29,9 @@ internal sealed class ArchetypeRegistry {
   internal IReadOnlyList<Archetype> Archetypes { get; }
   internal ReadOnlySpan<Archetype> PublishedSpan => CollectionsMarshal.AsSpan(_published);
 
+  /// <summary>The tag of the archetypes whose entities were destroyed.</summary>
+  internal ComponentTypeId AwaitingCleanup => _components.AwaitingCleanup.Id;
+
   internal RegisteredComponent Resolve(ComponentTypeId id)
     => _components.Resolve(id);
 
@@ -53,7 +56,10 @@ internal sealed class ArchetypeRegistry {
 
     var layout = ChunkLayout.Create(components);
     var id = checked((uint)_published.Count + 1);
-    var archetype = new Archetype(id, signature, layout);
+    var archetype = new Archetype(id, signature, layout) {
+      HasCleanup = Array.Exists(components, static component => component.IsCleanup),
+      IsAwaitingCleanup = signature.Ids.Contains(AwaitingCleanup)
+    };
     var capacity = checked(_published.Count + 1);
     var updates = _queries?.PrepareArchetype(archetype) ?? [];
     _bySignature.EnsureCapacity(capacity);

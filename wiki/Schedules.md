@@ -393,10 +393,10 @@ public readonly partial struct SettleSystem : ISystem
 
   | In the signature                                                  | Declared                             |
   | ----------------------------------------------------------------- | ------------------------------------ |
-  | `ref T`, `OptionalWrite<T>`                                       | a write of `T`                       |
-  | `in T`, `OptionalRead<T>`, `[WithChanged<T>]`                     | a read of `T`                        |
-  | `WriteLookup<T>`                                                  | a write of `T`                       |
-  | `ReadLookup<T>`                                                   | a read of `T`                        |
+  | `ref T`, `OptionalWrite<T>`, `WriteBuffer<T>`                     | a write of `T`                       |
+  | `in T`, `OptionalRead<T>`, `ReadBuffer<T>`, `[WithChanged<T>]`    | a read of `T`                        |
+  | `WriteLookup<T>`, `WriteBufferLookup<T>`                          | a write of `T`                       |
+  | `ReadLookup<T>`, `ReadBufferLookup<T>`                            | a read of `T`                        |
   | `[Resource] ref T` / `[Resource] in T`                            | a write / a read of the resource `T` |
   | `Entity`, `CommandBuffer`, `[WithAll]`, `[WithAny]`, `[WithNone]` | nothing                              |
 

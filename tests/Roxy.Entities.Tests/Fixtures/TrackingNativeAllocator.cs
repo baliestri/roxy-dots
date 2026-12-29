@@ -7,7 +7,7 @@ namespace Roxy.Entities.Tests.Fixtures;
 
 internal sealed class TrackingNativeAllocator : INativeAllocator {
   private readonly HashSet<nint> _addresses = [];
-  private bool _failNextAllocation;
+  private int _allocationsUntilFailure = -1;
 
   internal int ActiveBlocks => _addresses.Count;
 
@@ -17,8 +17,8 @@ internal sealed class TrackingNativeAllocator : INativeAllocator {
 
   public nint Allocate(nuint bytes, nuint alignment) {
     AllocateCalls++;
-    if (_failNextAllocation) {
-      _failNextAllocation = false;
+    if (_allocationsUntilFailure >= 0 &&
+        _allocationsUntilFailure-- == 0) {
       return 0;
     }
 
@@ -47,5 +47,9 @@ internal sealed class TrackingNativeAllocator : INativeAllocator {
   }
 
   internal void FailNextAllocation()
-    => _failNextAllocation = true;
+    => FailAllocationAfter(0);
+
+  /// <summary>Lets this many allocations succeed, and then fails one.</summary>
+  internal void FailAllocationAfter(int allocations)
+    => _allocationsUntilFailure = allocations;
 }

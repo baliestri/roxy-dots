@@ -4,9 +4,11 @@
 
 - A component is a struct marked with `[Component]` that implements `IComponent`. It must be `unmanaged` and
   relocatable by byte copy. There are no per-component construction, migration, destruction, or automatic
-  `Dispose` hooks.
+  `Dispose` hooks. To release something outside the World when an entity is destroyed, use a
+  [cleanup component](Cleanup-Components.md).
 - A tag is a struct marked with `[Tag]` that implements `IComponent` and declares no instance fields. Tags
   have presence only: use `Add`, `Remove`, and `Has`, not `Get` or `Set`.
+- A component can also hold a list per entity instead of one value: see [buffers](Buffers.md).
 - Either one can be a `record struct`, such as `public record struct Health(int Value) : IComponent;`.
 - Pointer and handle lifetimes inside a component remain the application's responsibility; `unmanaged` alone
   does not prove safe ownership.
@@ -33,6 +35,8 @@
 - `Set` replaces an existing component and never adds one.
 - Duplicate adds and missing removes or accesses fail rather than behaving as upserts.
 - `Add`, `Remove`, `Create`, and `Destroy` are structural changes: they may move the entity to another chunk.
+- `Destroy` leaves the [cleanup components](Cleanup-Components.md) of an entity until they are removed. The entity does
+  not exist for `World.Exists` anymore, and `World.IsAwaitingCleanup` tells that it still has some.
 
 ## Creating with components
 
@@ -77,7 +81,8 @@ using (var created = colonist.CreateMany(10_000))
 
 - The entities exist with their defaults when `CreateMany` returns, so filling them in is optional. It creates all of
   them or, when it fails, none.
-- A chunk shows only the new entities, through `Entities` and `Write<T>()`, whose rows match. The order of chunks and
+- A chunk shows only the new entities, through `Entities`, `Write<T>()`, and `WriteBuffers<T>()` for a
+  [buffer](Buffers.md#creating-and-changing-with-commands), whose rows match. The order of chunks and
   rows is not specified.
 - The scope holds exclusive access to the World until it is disposed. Do not use a span after that.
 

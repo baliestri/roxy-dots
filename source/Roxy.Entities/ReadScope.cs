@@ -20,6 +20,13 @@ public readonly ref struct ReadScope {
     => ref Owner.GetRead<T>(_token, entity);
 
   /// <summary>
+  ///   Borrows the buffer of an entity until this acquisition is disposed. Fails when the entity is not alive or lacks
+  ///   it.
+  /// </summary>
+  public ReadBuffer<T> GetBuffer<T>(Entity entity) where T : unmanaged, IBufferElement
+    => new(Owner.GetBuffer<T>(_token, entity, AccessKind.Read, out var _));
+
+  /// <summary>
   ///   Whether the entity has <typeparamref name="T" />, enabled or not. Fails when the entity is not alive.
   /// </summary>
   public bool Has<T>(Entity entity) where T : unmanaged, IComponent

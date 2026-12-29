@@ -11,7 +11,10 @@ public enum PlaybackError {
   /// <summary>The target is not a valid handle, such as the default value.</summary>
   InvalidEntity,
 
-  /// <summary>The target was destroyed before the command ran.</summary>
+  /// <summary>
+  ///   The target was destroyed before the command ran. While it awaits cleanup, only commands on the cleanup components
+  ///   it still has do not fail with this.
+  /// </summary>
   EntityNotAlive,
 
   /// <summary>The entity already has the component that the command adds.</summary>

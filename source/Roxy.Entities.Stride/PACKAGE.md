@@ -20,8 +20,8 @@ var crowd = new CrowdRenderer<Walker>(world, game, modelComponent, initialCapaci
 crowd.Sync();
 ```
 
-The [Stride guide](https://github.com/baliestri/roxy-dots/blob/main/wiki/Stride.md) has a complete script, and covers
-ownership, capacity, and limits.
+The [Stride guide](https://roxy.baliestri.dev/docs/stride) has a complete script, and covers ownership,
+capacity, and limits.
 
 This package is not affiliated with the Stride project.
 

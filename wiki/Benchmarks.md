@@ -53,7 +53,16 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - **Random lookup.** The same entities, in the same random order, through `Get` of a write scope and through a
   `WriteLookup<T>` with a `ReadLookup<T>`, and then only reading, through `Get` of a read scope and through a
   `ReadLookup<T>`. Compare the two of each pair with each other, and all four with sequential traversal.
+- **Buffers.** Eight integers per entity, appended one by one and then read, in a [buffer](Buffers.md) inside the chunk,
+  in a buffer outside it, in a component with an array of fixed length, and in one `NativeList<T>` per entity. The
+  buffer inside the chunk is also traversed by a generated system. Every list has its room before the interval, so none
+  pays for growth.
+- **Creating and saving buffers.** The same eight integers, inside the chunk and outside it, reported per entity:
+  creating entities with them by playing a command buffer back and with a blueprint all at once, appending half of them
+  with commands, and writing and restoring a snapshot.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
+- **Cleanup components:** destroying entities with two components, directly and with commands, when neither is a
+  [cleanup component](Cleanup-Components.md) and when one is, which includes removing it afterwards. Reported per entity.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
   changes, and recording and playing back the creation of entities with one component, to compare with the
   immediate equivalent.

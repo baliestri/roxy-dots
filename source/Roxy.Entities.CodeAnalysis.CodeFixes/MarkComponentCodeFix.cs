@@ -11,12 +11,15 @@ using Roxy.Entities.CodeAnalysis.Classification;
 namespace Roxy.Entities.CodeAnalysis.CodeFixes;
 
 /// <summary>
-///   Marks a struct that implements <c>IComponent</c>: as a component when it declares instance fields, as a
-///   tag when it declares none. Only the marker that yields a valid declaration is offered.
+///   Marks a struct that implements <c>IComponent</c>: as a buffer element when it implements
+///   <c>IBufferElement</c>, as a component when it declares instance fields, as a tag when it declares none. Only the
+///   marker that yields a valid declaration is offered.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(MarkComponentCodeFix))]
 [Shared]
 public sealed class MarkComponentCodeFix : CodeFixProvider {
+  private const string BUFFER_TITLE = "Mark as [BufferElement]";
+  private const string BUFFER_KEY = "Roxy.MarkBufferElement";
   private const string COMPONENT_TITLE = "Mark as [Component]";
   private const string COMPONENT_KEY = "Roxy.MarkComponent";
   private const string TAG_TITLE = "Mark as [Tag]";
@@ -32,21 +35,28 @@ public sealed class MarkComponentCodeFix : CodeFixProvider {
       return;
     }
 
-    var hasData = false;
-    foreach (var member in target.Symbol.GetMembers())
-      if (member is IFieldSymbol { IsStatic: false }) {
-        hasData = true;
-        break;
-      }
-
-    if (target.NameOf(hasData ? KnownTypes.COMPONENT_ATTRIBUTE : KnownTypes.TAG_ATTRIBUTE, true) is not { } name) {
+    var (attribute, title, key) = MarkerOf(target.Symbol);
+    if (target.NameOf(attribute, true) is not { } name) {
       return;
     }
 
     var document = context.Document;
-    context.RegisterCodeFix(CodeAction.Create(hasData ? COMPONENT_TITLE : TAG_TITLE,
+    context.RegisterCodeFix(CodeAction.Create(title,
       _ => Task.FromResult(document.WithSyntaxRoot(target.Root.ReplaceNode(target.Declaration,
         Declarations.AddAttribute(target.Declaration, name, Declarations.EndOfLineOf(target.Root))))),
-      hasData ? COMPONENT_KEY : TAG_KEY), context.Diagnostics);
+      key), context.Diagnostics);
+  }
+
+  private static (string Attribute, string Title, string Key) MarkerOf(INamedTypeSymbol type) {
+    if (KnownTypes.Implements(type, KnownTypes.BUFFER_ELEMENT_INTERFACE)) {
+      return (KnownTypes.BUFFER_ELEMENT_ATTRIBUTE, BUFFER_TITLE, BUFFER_KEY);
+    }
+
+    foreach (var member in type.GetMembers())
+      if (member is IFieldSymbol { IsStatic: false }) {
+        return (KnownTypes.COMPONENT_ATTRIBUTE, COMPONENT_TITLE, COMPONENT_KEY);
+      }
+
+    return (KnownTypes.TAG_ATTRIBUTE, TAG_TITLE, TAG_KEY);
   }
 }

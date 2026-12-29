@@ -4,6 +4,7 @@
 using Roxy.Entities.Access;
 using Roxy.Entities.Dispatch;
 using Roxy.Entities.Queries;
+using Roxy.Entities.Registration;
 
 namespace Roxy.Entities;
 
@@ -26,18 +27,25 @@ public sealed class PreparedQuery {
 
   /// <summary>Resolves a declared data column once. Fails when <typeparamref name="T" /> has no declared access.</summary>
   public QueryColumn<T> Column<T>() where T : unmanaged, IComponent {
-    var component = _owner.ResolveQueryComponent<T>();
-    var entries = _plan.Definition.Access.Entries;
-    for (var slot = 0; slot < entries.Length; slot++)
-      if (entries[slot].Id == component.Id) {
-        return new QueryColumn<T>(_plan, slot, entries[slot].Mode);
-      }
+    var slot = FindSlot(_owner.ResolveUnbuffered<T>().Id);
+    return new QueryColumn<T>(_plan, slot, _plan.Definition.Access.Entries[slot].Mode);
+  }
 
-    throw new InvalidOperationException("Query does not declare access to the requested component.");
+  /// <summary>Resolves the declared buffers once. Fails when <typeparamref name="T" /> has no declared access.</summary>
+  public QueryBuffers<T> Buffers<T>() where T : unmanaged, IBufferElement {
+    var component = _owner.ResolveQueryComponent<T>();
+    var slot = FindSlot(component.Id);
+    return new QueryBuffers<T>(_plan, slot, _plan.Definition.Access.Entries[slot].Mode, component.InlineCapacity);
   }
 
   /// <summary>Resolves a declared lookup once. Fails when <typeparamref name="T" /> has no declared lookup.</summary>
   public QueryLookup<T> Lookup<T>() where T : unmanaged, IComponent
+    => new(_plan, _plan.Definition.Lookups.Require(_owner.ResolveUnbuffered<T>().Id, QueryAccessMode.Read));
+
+  /// <summary>
+  ///   Resolves a declared lookup of a buffer once. Fails when <typeparamref name="T" /> has no declared lookup.
+  /// </summary>
+  public QueryBufferLookup<T> BufferLookup<T>() where T : unmanaged, IBufferElement
     => new(_plan, _plan.Definition.Lookups.Require(_owner.ResolveQueryComponent<T>().Id, QueryAccessMode.Read));
 
   /// <summary>
@@ -56,6 +64,16 @@ public sealed class PreparedQuery {
   public QueryWriteScope Write() {
     var token = _owner.AcquireQuery(_plan, AccessKind.Write);
     return new QueryWriteScope(_owner, _plan, token, Remember(token), _dispatch);
+  }
+
+  private int FindSlot(ComponentTypeId id) {
+    var entries = _plan.Definition.Access.Entries;
+    for (var slot = 0; slot < entries.Length; slot++)
+      if (entries[slot].Id == id) {
+        return slot;
+      }
+
+    throw new InvalidOperationException("Query does not declare access to the requested component.");
   }
 
   // Called once access is held. The traversal that begins now filters against the previous one, and from here on

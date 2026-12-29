@@ -30,6 +30,8 @@ const DECLARED: readonly { label: string; pages: Readonly<Record<string, string>
     label: "Core",
     pages: {
       "components-and-storage": "Components, tags, entities, Worlds, access scopes, and ownership.",
+      buffers: "A list of elements per entity, inside the chunk or outside it.",
+      "cleanup-components": "Releasing what is outside the World when an entity is destroyed.",
       queries: "Prepared queries, permissions, and chunk traversal.",
       "command-buffers": "Recording structural changes and playing them back.",
       resources: "One value per type owned by a World, outside its entities."

@@ -29,6 +29,8 @@ A complete program that combines a query with a command buffer is on the
   and write is rejected.
 - [Optional components](#optional-components), [change filters](#change-filters), and
   [components that can be disabled](#components-that-can-be-disabled) refine the selection further.
+- An entity that was destroyed and still has [cleanup components](Cleanup-Components.md#finding-what-to-release) is
+  selected by the queries that require one of them. A query that requires nothing selects only living entities.
 - [Lookups](#lookups) authorize access to a component of any entity, not only of the selected ones.
 - A chunk only hands out spans for declared components: `Write<T>` on a read-only declaration is rejected,
   and `PreparedQuery.Read()` is rejected for a plan that declares writes. Access is never elevated.
@@ -68,6 +70,13 @@ using (var scope = movement.Write())
   with a handle of a read-only column, is rejected.
 - A handle does not extend any borrow lifetime; the spans follow the traversal rules above.
 - The typed overloads remain available. Generated [system runners](Systems-and-Modules.md) use handles.
+
+## Buffers
+
+A [buffer](Buffers.md) is declared with the same terms as a component, and read through members of its own:
+`chunk.ReadBuffers<T>()`, `chunk.WriteBuffers<T>()`, `chunk.ReadBufferLookup<T>()`, and `chunk.WriteBufferLookup<T>()`,
+by type or with the handles of `PreparedQuery.Buffers<T>()` and `PreparedQuery.BufferLookup<T>()`. It cannot be
+optional.
 
 ## Optional components
 
@@ -151,7 +160,8 @@ var moved = world.Query().Read<Position>().Changed<Position>().Prepare();
   - a write span of a chunk (`Write<T>`, `TryWrite<T>`, by type or by handle), which includes every `ref`
     column and every present `OptionalWrite<T>` of a [system](Systems-and-Modules.md), in each chunk it visits;
   - `Find` of a `WriteLookup<T>`, when it finds the component, in the chunk of the entity it was given;
-  - `Get<T>` and `Set<T>` through `World.Write()`;
+  - `WriteBuffers<T>` of a chunk, and `TryFind` of a `WriteBufferLookup<T>`, when it finds the [buffer](Buffers.md);
+  - `Get<T>`, `Set<T>`, and `GetBuffer<T>` through `World.Write()`;
   - `Set` of a [command buffer](Command-Buffers.md), at playback;
   - enabling or disabling the component (see below).
 - An entity that arrives in a chunk, by being created or moved there by `Add` or `Remove`, counts as a change

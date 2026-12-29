@@ -120,6 +120,10 @@ public readonly struct Player : IComponent
 - Values are copied as a shallow snapshot of the struct bytes when recorded; later changes to the source do
   not affect the command, and pointers inside a component keep no ownership. `Add<T>` without a value
   zero-initializes data at playback without running a constructor. `Set` never adds or migrates.
+- `Destroy` leaves the [cleanup components](Cleanup-Components.md) of the entity. The commands that follow can still set
+  and remove them; any other command on it fails with `EntityNotAlive`.
+- `AddBuffer`, `SetBuffer`, and `AppendToBuffer` do the same for the elements of a
+  [buffer](Buffers.md#creating-and-changing-with-commands).
 
 ## Enabling and disabling
 
@@ -175,7 +179,7 @@ public readonly struct Player : IComponent
 
 ### Creating with components in one step
 
-Playback applies a creation and the `Add` commands recorded right after it for the same entity in one step. The
+Playback applies a creation and the `Add` and `AddBuffer` commands recorded right after it for the same entity in one step. The
 entity goes directly to the archetype with all those components, instead of migrating once per component. There is
 nothing to ask for: record the components right after `Create()`.
 
@@ -187,9 +191,11 @@ commands.Add<Shield>(enemy);               // created here with the three compon
 commands.SetEnabled<Shield>(enemy, false); // any other command ends the group
 ```
 
-- The first command that is not an `Add` of the same entity ends the group. A component added later migrates the
-  entity, as it does for any other entity, so record commands on other entities before or after the whole set.
-- `Set`, `Remove`, `SetEnabled`, and `Destroy` also end it, and are applied to the created entity as usual.
+- The first command that is not an `Add` or `AddBuffer` of the same entity ends the group. A component added later
+  migrates the entity, as it does for any other entity, so record commands on other entities before or after the whole
+  set.
+- `Set`, `SetBuffer`, `AppendToBuffer`, `Remove`, `SetEnabled`, and `Destroy` also end it, and are applied to the created
+  entity as usual.
 - Results do not change. Each command of a group counts in `AppliedCount` and in the statistics, and a failure is
   reported at the command that caused it. When a group cannot be applied, for example because memory ran out, its
   commands are applied one by one.
@@ -201,7 +207,8 @@ commands.SetEnabled<Shield>(enemy, false); // any other command ends the group
 ## Capacity
 
 - Capacities passed to `CreateCommandBuffer` and `EnsureCapacity` are absolute totals with a minimum of eight
-  elements per array; they never shrink. A creation is one command and needs no payload.
+  elements per array; they never shrink. A creation is one command and needs no payload. The payload of a command on a
+  buffer is the size of its elements.
 - `Reset` keeps capacity and clears the recorded commands and `LastResult`.
 
 ## Playback

@@ -22,8 +22,10 @@ public sealed class BlueprintBuilder {
   ///   Adds <typeparamref name="T" /> with its data set to zero bytes, or adds a tag. One that can be disabled starts
   ///   enabled. Fails when the blueprint already has it.
   /// </summary>
-  public BlueprintBuilder Add<T>() where T : unmanaged, IComponent
-    => AddCore(_owner.ResolveQueryComponent<T>(), null, true);
+  public BlueprintBuilder Add<T>() where T : unmanaged, IComponent {
+    RegisteredComponent.ThrowIfReserved<T>();
+    return AddCore(_owner.ResolveQueryComponent<T>(), null, true);
+  }
 
   /// <summary>
   ///   Adds <typeparamref name="T" /> with a value that entities start with unless they are given another one. One that
@@ -41,6 +43,14 @@ public sealed class BlueprintBuilder {
     => AddValue(in value, false);
 
   /// <summary>
+  ///   Adds a buffer that starts with a copy of <paramref name="elements" />. Fails when the blueprint already has it.
+  ///   <see cref="Add{T}()" /> adds an empty one.
+  /// </summary>
+  public BlueprintBuilder AddBuffer<T>(ReadOnlySpan<T> elements) where T : unmanaged, IBufferElement
+    => AddCore(_owner.ResolveQueryComponent<T>(),
+      elements.IsEmpty ? null : MemoryMarshal.AsBytes(elements).ToArray(), true);
+
+  /// <summary>
   ///   Creates a blueprint with what was added so far. Later changes to this builder do not affect it. Fails while any
   ///   access is active, and when one entity with these components does not fit in a chunk.
   /// </summary>
@@ -48,7 +58,7 @@ public sealed class BlueprintBuilder {
     => _owner.PrepareBlueprint(CollectionsMarshal.AsSpan(_components));
 
   private BlueprintBuilder AddValue<T>(in T value, bool enabled) where T : unmanaged, IComponent {
-    var component = _owner.ResolveQueryComponent<T>();
+    var component = _owner.ResolveUnbuffered<T>();
     if (component.IsTag) {
       throw new InvalidOperationException("Tags have no data storage.");
     }

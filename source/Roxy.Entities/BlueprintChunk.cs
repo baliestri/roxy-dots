@@ -54,6 +54,18 @@ public readonly ref struct BlueprintChunk {
     return new Span<T>((void*)_rows.Chunk.AddressOf(column, _rows.First), _rows.Count);
   }
 
+  /// <summary>
+  ///   Borrows the buffers of <typeparamref name="T" />, which start with the elements of the blueprint. Fails for a
+  ///   component outside the blueprint. They must not be used after the scope ends.
+  /// </summary>
+  public WriteBuffers<T> WriteBuffers<T>() where T : unmanaged, IBufferElement {
+    var owner = Validate();
+    var component = owner.ResolveQueryComponent<T>();
+    var column = _template!.RequireBufferColumn(component);
+    return new WriteBuffers<T>(owner, _token, _rows.Chunk.AddressOf(column, _rows.First), column.ElementSize,
+      component.InlineCapacity, _rows.Count);
+  }
+
   private World Validate() {
     var owner = _owner ?? throw new InvalidOperationException("Chunk has no owning World.");
     owner.ValidateCreation(_token);

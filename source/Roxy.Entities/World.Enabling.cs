@@ -39,5 +39,7 @@ public sealed partial class World {
   private static EnableColumnLayout RequireEnableColumn(ChunkDescriptor chunk, RegisteredComponent component)
     => chunk.Archetype.Layout.TryGetEnableColumn(component.Id, out var column)
       ? column
-      : throw new InvalidOperationException("Component is absent or cannot be disabled.");
+      : throw (chunk.Archetype.IsAwaitingCleanup
+        ? NotAlive()
+        : new InvalidOperationException("Component is absent or cannot be disabled."));
 }

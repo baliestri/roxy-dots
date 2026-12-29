@@ -39,5 +39,17 @@ internal enum ParameterKind {
   ReadLookup,
 
   /// <summary>A component of any entity, borrowed for writing (<c>WriteLookup&lt;T&gt;</c>).</summary>
-  WriteLookup
+  WriteLookup,
+
+  /// <summary>The buffer of the current row, borrowed for reading (<c>ReadBuffer&lt;T&gt;</c>).</summary>
+  ReadBuffer,
+
+  /// <summary>The buffer of the current row, borrowed for writing (<c>WriteBuffer&lt;T&gt;</c>).</summary>
+  WriteBuffer,
+
+  /// <summary>The buffers of any entity, borrowed for reading (<c>ReadBufferLookup&lt;T&gt;</c>).</summary>
+  ReadBufferLookup,
+
+  /// <summary>The buffers of any entity, borrowed for writing (<c>WriteBufferLookup&lt;T&gt;</c>).</summary>
+  WriteBufferLookup
 }

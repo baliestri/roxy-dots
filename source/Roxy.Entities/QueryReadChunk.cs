@@ -63,7 +63,7 @@ public readonly ref struct QueryReadChunk {
   public unsafe ReadOnlySpan<T> Read<T>() where T : unmanaged, IComponent {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
-    var component = owner.ResolveQueryComponent<T>();
+    var component = owner.ResolveUnbuffered<T>();
     var column = _binding!.GetColumn(component.Id, QueryAccessMode.Read);
     return new ReadOnlySpan<T>((byte*)_chunk!.Payload.Address + column.Offset, _chunk.Count);
   }
@@ -89,7 +89,7 @@ public readonly ref struct QueryReadChunk {
   public unsafe bool TryRead<T>(out ReadOnlySpan<T> values) where T : unmanaged, IComponent {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
-    var component = owner.ResolveQueryComponent<T>();
+    var component = owner.ResolveUnbuffered<T>();
     if (!_binding!.TryGetColumn(component.Id, QueryAccessMode.Read, out var column)) {
       values = default;
       return false;
@@ -119,7 +119,7 @@ public readonly ref struct QueryReadChunk {
   public ReadLookup<T> ReadLookup<T>() where T : unmanaged, IComponent {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
-    var component = owner.ResolveQueryComponent<T>();
+    var component = owner.ResolveUnbuffered<T>();
     return new ReadLookup<T>(owner, _token, _plan!.Definition.Lookups.Require(component.Id, QueryAccessMode.Read));
   }
 
@@ -128,6 +128,40 @@ public readonly ref struct QueryReadChunk {
     var owner = Owner;
     owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
     return new ReadLookup<T>(owner, _token, lookup.Require(_plan!, QueryAccessMode.Read));
+  }
+
+  /// <summary>
+  ///   Borrows the declared buffers of <typeparamref name="T" />, one per row. They must not be used after the
+  ///   acquisition ends.
+  /// </summary>
+  public ReadBuffers<T> ReadBuffers<T>() where T : unmanaged, IBufferElement {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    return BorrowRead<T>(_binding!.GetColumn(owner.ResolveQueryComponent<T>().Id, QueryAccessMode.Read));
+  }
+
+  /// <summary>Like <see cref="ReadBuffers{T}()" />, through a handle of this query.</summary>
+  public ReadBuffers<T> ReadBuffers<T>(QueryBuffers<T> buffers) where T : unmanaged, IBufferElement {
+    Owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    return BorrowRead<T>(_binding!.GetColumn(_plan!, buffers.Plan, buffers.Slot, buffers.Mode, QueryAccessMode.Read));
+  }
+
+  /// <summary>
+  ///   Hands out a declared lookup that reads the buffer of any entity. It is valid until the acquisition ends.
+  /// </summary>
+  public ReadBufferLookup<T> ReadBufferLookup<T>() where T : unmanaged, IBufferElement {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    var component = owner.ResolveQueryComponent<T>();
+    return new ReadBufferLookup<T>(owner, _token,
+      _plan!.Definition.Lookups.Require(component.Id, QueryAccessMode.Read));
+  }
+
+  /// <summary>Like <see cref="ReadBufferLookup{T}()" />, through a handle of this query.</summary>
+  public ReadBufferLookup<T> ReadBufferLookup<T>(QueryBufferLookup<T> lookup) where T : unmanaged, IBufferElement {
+    var owner = Owner;
+    owner.ValidateQueryAccess(_plan!, _token, AccessKind.Read);
+    return new ReadBufferLookup<T>(owner, _token, lookup.Require(_plan!, QueryAccessMode.Read));
   }
 
   /// <summary>
@@ -175,6 +209,9 @@ public readonly ref struct QueryReadChunk {
       ? QueryRows.Bits(_chunk.Count, (byte*)_chunk.Payload.Address + column.Offset)
       : QueryRows.None(_chunk.Count);
   }
+
+  private ReadBuffers<T> BorrowRead<T>(ColumnLayout column) where T : unmanaged, IBufferElement
+    => new(_chunk!.Payload.Address + column.Offset, column.ElementSize, _chunk.Count);
 
   private World Owner => field ?? throw new InvalidOperationException("Chunk has no owning World.");
 }

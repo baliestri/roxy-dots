@@ -12,6 +12,8 @@
   chunks of the archetypes that have it: one bit per entity, after the data columns. That lowers how many
   entities fit in those chunks. For example, an archetype with only such a tag holds 1,016 entities per chunk
   instead of 1,024. Archetypes without such a type keep their layout and capacity.
+- A [buffer](Buffers.md) takes a header of 16 bytes and the room of its inline elements in the chunk of each entity.
+  What does not fit is in a block of its own, outside the payload.
 - Metadata such as archetypes, query plans, and command records is managed memory.
 - Each chunk keeps one change version per data column, and one per tag that can be disabled: 8 bytes each, in
   managed memory. [Change filters](Queries.md#change-filters) compare them. Borrowing a write span stores one
@@ -61,6 +63,8 @@ Tests measure zero managed allocation, after warm-up, for:
 - parallel traversal of a query and parallel system runners, with and without workers, including the ones that
   record commands into a buffer with capacity, measured on the calling thread; what the worker threads
   allocate is not measured;
+- reading, changing, and growing [buffers](Buffers.md), through scopes and in parallel traversals, measured on the calling
+  thread;
 - reading and writing a resource through a scope;
 - reading and setting whether a component is enabled through a scope;
 - recording into reserved command buffer capacity, including creations, commands on deferred entities, and
@@ -69,6 +73,10 @@ Tests measure zero managed allocation, after warm-up, for:
 - playback that creates entities [with their components in one step](Command-Buffers.md#creating-with-components-in-one-step),
   into chunks with room;
 - creating entities from a [blueprint](Components-and-Storage.md#creating-with-components), one by one or many at once,
+  into chunks with room, and many at once with buffers;
+- recording and playing back [commands that add, replace, or extend buffers](Buffers.md#creating-and-changing-with-commands),
+  into chunks with room;
+- destroying entities with [cleanup components](Cleanup-Components.md) and removing these, directly and with commands,
   into chunks with room;
 - scheduling and completing [jobs](Jobs.md) of every kind, with dependencies, measured on the calling thread;
 - creating, filling, and disposing [native collections](Native-Collections.md) allocated from an arena, including
@@ -85,12 +93,16 @@ allocate.
 `World.GetStatistics()` returns a snapshot by value, built from maintained counters:
 
 - live entities, allocated slots and pages;
+- `AwaitingCleanupCount`: destroyed entities that still have [cleanup components](Cleanup-Components.md), which are not
+  in the count of live ones;
 - archetypes and chunks;
 - active, retained, and peak native payload bytes, and payload growth events;
 - `QueryPlanCount`, `QueryBindingCount`, and `QueryGrowthEvents`;
 - `CommandsRecorded` and `CommandsExecuted`, cumulative across every buffer of the World;
 - `ResourceCount` and `ResourceBytes`: the resources the World holds and the bytes of their values, counted
-  apart from the payload bytes above.
+  apart from the payload bytes above;
+- `BufferBlockCount` and `BufferBytes`: the [buffers](Buffers.md) with their elements outside the chunk and the bytes
+  allocated for them, also apart from the payload bytes.
 
 `CommandBuffer.GetStatistics()` reports recorded count, capacities, payload bytes, buffer growth, and
 cumulative recorded and applied totals. Buffer arrays are managed memory and never count as native payload.

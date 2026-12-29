@@ -136,12 +136,14 @@ public sealed class Total : IReadChunkWork
 - `Run` returns when every chunk finished. The calling thread holds the access to the World for the whole run,
   so nothing else can touch the World in the meantime, exactly as in a sequential run.
 - Filters, optional components, change filters, and components that can be disabled behave as in a sequential
-  run. A system whose `Execute` only writes the columns of its own row leaves the same result either way.
+  run. A system whose `Execute` only writes the columns and buffers of its own row leaves the same result either way.
 - The system value and every input are copied once per run, as always. A `[Resource] in T` is copied once per
   run too, into what the threads share; since nothing can write a resource during the run, the value is the one
   the World holds.
 - A `ReadLookup<T>` reads a [component of any entity](Systems-and-Modules.md#components-of-other-entities) from every
-  thread. Nothing writes `T` during the run: the system cannot, and the run holds the access.
+  thread, and a `ReadBufferLookup<T>` a [buffer](Buffers.md) of any entity. Nothing writes `T` during the run: the
+  system cannot, and the run holds the access.
+- A `WriteBuffer<T>` can change and grow the buffer of its row.
 - A warmed-up run allocates no managed memory on the calling thread.
 - `Run` of a parallel runner cannot be called again from inside its own `Execute`.
 
@@ -286,7 +288,7 @@ public sealed class Halve : IReadChunkWork
 
 - **Write a resource.** A `[Resource] ref T` is one value for the World, and every thread would write it. It
   does not compile ([ROXY0122](diagnostics/ROXY0122.md)).
-- **Write through a lookup.** A `WriteLookup<T>` reaches any entity, so two threads could write the same one. It
+- **Write through a lookup.** A `WriteLookup<T>` or a `WriteBufferLookup<T>` reaches any entity, so two threads could write the same one. It
   does not compile ([ROXY0127](diagnostics/ROXY0127.md)). Read through a `ReadLookup<T>` and record the change in a
   `CommandBuffer`, or leave the writing to a system that is not parallel.
 - **Share an object without protecting it.** A field of the system that holds a reference points at the same

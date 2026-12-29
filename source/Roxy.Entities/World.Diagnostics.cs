@@ -10,15 +10,20 @@ public sealed partial class World {
   public WorldStatistics GetStatistics() {
     EnsureAlive();
     // Every value comes from a maintained counter; nothing is enumerated or formatted here.
-    return new WorldStatistics(_entities.AliveCount, _entities.AllocatedSlotCount, _entities.PageCount,
+    var buffers = _chunks.Buffers.Usage;
+    return new WorldStatistics(_entities.AliveCount - _awaitingCleanupCount, _entities.AllocatedSlotCount,
+      _entities.PageCount,
       _archetypes.Count, _chunks.Count, _chunks.ActivePayloadBytes, 0, _chunks.PeakPayloadBytes, _chunks.GrowthEvents) {
+      AwaitingCleanupCount = _awaitingCleanupCount,
       QueryPlanCount = _queries.Count,
       QueryBindingCount = _queries.BindingCount,
       QueryGrowthEvents = _queries.GrowthEvents,
       CommandsRecorded = RecordedCommandCount,
       CommandsExecuted = ExecutedCommandCount,
       ResourceCount = _resources.Count,
-      ResourceBytes = _resources.Bytes
+      ResourceBytes = _resources.Bytes,
+      BufferBlockCount = buffers.Count,
+      BufferBytes = buffers.Bytes
     };
   }
 
@@ -48,6 +53,8 @@ public sealed partial class World {
       rows += chunk.Count;
     }
 
+    ValidateCleanup(active);
+    ValidateBuffers(active);
     ValidateArchetypeChunks();
     _queries.ValidateBindings(_archetypes.Archetypes);
     if (aliveSlots != _entities.AliveCount ||
@@ -55,6 +62,54 @@ public sealed partial class World {
         active.Count != _chunks.Count ||
         _chunks.ActivePayloadBytes != (long)active.Count * ChunkLayout.PAYLOAD_BYTES) {
       throw new InvalidOperationException("Storage counts or payload ownership are inconsistent.");
+    }
+  }
+
+  // An entity that awaits cleanup has something to clean up, and nothing else.
+  private void ValidateCleanup(IReadOnlyList<ChunkDescriptor> chunks) {
+    long awaiting = 0;
+    foreach (var chunk in chunks) {
+      if (!chunk.Archetype.IsAwaitingCleanup) {
+        continue;
+      }
+
+      awaiting += chunk.Count;
+      var ids = chunk.Archetype.Signature.Ids;
+      var others = 0;
+      foreach (var id in ids) others += _components.Resolve(id).IsCleanup ? 0 : 1;
+      if (ids.Length < 2 ||
+          others != 1) {
+        throw new InvalidOperationException("A destroyed entity has other components than the ones to clean up.");
+      }
+    }
+
+    if (awaiting != _awaitingCleanupCount) {
+      throw new InvalidOperationException("The count of entities that await cleanup is wrong.");
+    }
+  }
+
+  // The headers own every block outside the chunks, so what they add up to is what is in use.
+  private unsafe void ValidateBuffers(IReadOnlyList<ChunkDescriptor> chunks) {
+    var count = 0;
+    long bytes = 0;
+    foreach (var chunk in chunks) {
+      foreach (var column in chunk.Archetype.Layout.BufferColumns)
+        for (var row = 0; row < chunk.Count; row++) {
+          var header = chunk.BufferAt(in column, row);
+          var isOutside = header->Address != 0;
+          if (header->Length < 0 ||
+              header->Length > (isOutside ? header->OutsideCapacity : column.InlineCapacity) ||
+              !isOutside && header->OutsideCapacity != 0) {
+            throw new InvalidOperationException("Buffer header is inconsistent.");
+          }
+
+          count += isOutside ? 1 : 0;
+          bytes += BufferMemory.BytesOf(header, column.ElementSize);
+        }
+    }
+
+    if (_chunks.Buffers.Usage != (count, bytes)) {
+      throw new InvalidOperationException("Buffer memory is not what the headers own.");
     }
   }
 

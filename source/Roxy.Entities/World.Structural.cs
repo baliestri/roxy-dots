@@ -43,13 +43,16 @@ public sealed partial class World {
   }
 
   /// <summary>
-  ///   Destroys an entity and its components. Fails when it is not alive or while any access is active.
+  ///   Destroys an entity and its components. The ones that implement <see cref="ICleanupComponent" /> stay until they are
+  ///   removed; see <see cref="IsAwaitingCleanup" />. Fails when the entity is not alive or while any access is active.
   /// </summary>
   public void Destroy(Entity entity) {
     EnsureAlive();
     var token = _access.Acquire(AccessKind.Structural);
     try {
-      DestroyUnderAccess(token, entity);
+      if (!TryDestroyUnderAccess(token, entity)) {
+        throw NotAlive();
+      }
     }
     finally {
       _access.Release(token);
@@ -72,9 +75,11 @@ public sealed partial class World {
 
   /// <summary>
   ///   Removes <typeparamref name="T" /> and its data. Fails when the entity lacks it or while any access is active.
+  ///   Removing the last cleanup component of an entity that was destroyed frees the entity.
   /// </summary>
   public void Remove<T>(Entity entity) where T : unmanaged, IComponent {
     EnsureAlive();
+    RegisteredComponent.ThrowIfReserved<T>();
     var token = _access.Acquire(AccessKind.Structural);
     try {
       // Identity is validated before component registration, preserving the public error precedence.
@@ -88,12 +93,17 @@ public sealed partial class World {
 
   private void AddCore<T>(Entity entity, in T value, bool supplied) where T : unmanaged, IComponent {
     EnsureAlive();
+    RegisteredComponent.ThrowIfReserved<T>();
     var token = _access.Acquire(AccessKind.Structural);
     try {
       // The value may alias a World column; copy it before any storage changes.
       var snapshot = value;
       RequireLocation(entity);
       var component = _components.Resolve<T>();
+      if (supplied && component.IsBuffer) {
+        throw RegisteredComponent.BufferUsedAsValue();
+      }
+
       var bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref snapshot, 1));
       AddUnderAccess(token, entity, component, supplied ? bytes : [], supplied);
     }
@@ -102,11 +112,38 @@ public sealed partial class World {
     }
   }
 
-  private void DestroyUnderAccess(AccessToken token, Entity entity) {
+  /// <summary>Returns false, changing nothing, for an entity that was destroyed before and awaits cleanup.</summary>
+  private bool TryDestroyUnderAccess(AccessToken token, Entity entity) {
     _access.EnsureActive(token, AccessKind.Structural);
     var location = RequireLocation(entity);
     var chunk = _chunks.Resolve(location.ChunkId);
+    if (!chunk.Archetype.HasCleanup) {
+      Free(entity, location, chunk);
+      return true;
+    }
+
+    if (chunk.Archetype.IsAwaitingCleanup) {
+      return false;
+    }
+
+    KeepForCleanup(entity, location, chunk);
+    return true;
+  }
+
+  // Moves an entity to the archetype of its cleanup components, instead of freeing it.
+  private void KeepForCleanup(Entity entity, EntityLocation location, ChunkDescriptor source) {
+    var plan = _transitions.Destroy(source.Archetype);
+    using var append = _chunks.PrepareAppend(plan.Destination);
+    _chunks.PrepareRemoval(source);
+    CopyShared(plan, source, checked((int)location.Row), append);
+    _chunks.ReleaseBuffersLeftBy(source, checked((int)location.Row), plan.Destination);
+    PublishMigration(entity, location, source, append);
+    _awaitingCleanupCount++;
+  }
+
+  private void Free(Entity entity, EntityLocation location, ChunkDescriptor chunk) {
     _chunks.PrepareRemoval(chunk);
+    _chunks.ReleaseBuffers(chunk, checked((int)location.Row));
     var moved = chunk.RemoveAt(checked((int)location.Row));
     if (moved.WorldId != 0) {
       _entities.Move(moved.Index, moved.Generation, location with { ChunkId = chunk.Id });
@@ -120,10 +157,25 @@ public sealed partial class World {
     _access.EnsureActive(token, AccessKind.Structural);
     var location = RequireLocation(entity);
     var source = _chunks.Resolve(location.ChunkId);
+    if (source.Archetype.IsAwaitingCleanup) {
+      if (!source.Archetype.Contains(component.Id)) {
+        throw NotAlive();
+      }
+
+      // The tag and the component that leaves are all it has.
+      if (source.Archetype.Signature.Ids.Length == 2) {
+        Free(entity, location, source);
+        _awaitingCleanupCount--;
+        return;
+      }
+    }
+
     var plan = _transitions.Remove(source.Archetype, component);
     using var append = _chunks.PrepareAppend(plan.Destination);
     _chunks.PrepareRemoval(source);
     CopyShared(plan, source, checked((int)location.Row), append);
+    // The other buffers have moved with the copy; the row they leave is never read again.
+    _chunks.ReleaseBuffer(source, checked((int)location.Row), in component);
     PublishMigration(entity, location, source, append);
   }
 
@@ -131,6 +183,11 @@ public sealed partial class World {
     ReadOnlySpan<byte> value, bool supplied) {
     _access.EnsureActive(token, AccessKind.Structural);
     var location = RequireLocation(entity);
+    var source = _chunks.Resolve(location.ChunkId);
+    if (source.Archetype.IsAwaitingCleanup) {
+      throw NotAlive();
+    }
+
     if (supplied && component.IsTag) {
       throw new InvalidOperationException("Tags have no data storage.");
     }
@@ -139,7 +196,6 @@ public sealed partial class World {
       throw new ArgumentException("Component value does not match its storage size.", nameof(value));
     }
 
-    var source = _chunks.Resolve(location.ChunkId);
     var plan = _transitions.Add(source.Archetype, component);
     using var append = _chunks.PrepareAppend(plan.Destination);
     _chunks.PrepareRemoval(source);

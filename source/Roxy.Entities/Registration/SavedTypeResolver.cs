@@ -51,7 +51,8 @@ internal sealed class SavedTypeResolver<T> where T : struct, IRegisteredType {
       if (migration.WithoutHash &&
           byName.TryGetValue(name, out var registered) &&
           registered is { IsTag: false, LayoutHash: 0 } &&
-          registered.StorageSize == conversion.SourceSize) {
+          registered.IsBuffer == current.IsBuffer &&
+          registered.SavedSize == conversion.SourceSize) {
         throw new InvalidOperationException(
           $"'{conversion.SourceType}' claims the snapshots of {_formerNames.Kind} '{name}' without a layout hash, but '{registered.Type}' is registered under that name without one. Give it a layout hash.");
       }
@@ -89,7 +90,8 @@ internal sealed class SavedTypeResolver<T> where T : struct, IRegisteredType {
       if (_byType.TryGetValue(type.Current, out var target)) {
         if (type.Conversion is null
               ? saved.Matches(in target)
-              : !saved.IsTag && saved.Size == type.Conversion.SourceSize && saved.AgreesWith(type.LayoutHash)) {
+              : !saved.IsTag && saved.IsBuffer == target.IsBuffer && saved.Size == type.Conversion.SourceSize &&
+                saved.AgreesWith(type.LayoutHash)) {
           candidates.Add(type.Conversion is null
             ? new Candidate(target, null, 1, target.LayoutHash, false)
             : new Candidate(target, type.Conversion, 2, type.LayoutHash, type.WithoutHash));
@@ -129,8 +131,12 @@ internal sealed class SavedTypeResolver<T> where T : struct, IRegisteredType {
 
   private InvalidOperationException Mismatch(in SavedSchema saved, T? registered, List<FormerType>? former) {
     var reason = "is not registered in the target runtime";
-    if (registered is not null) {
-      reason = "has a different size, field layout or kind in the target runtime";
+    if (registered is { } current) {
+      reason = current.IsBuffer == saved.IsBuffer
+        ? "has a different size, field layout or kind in the target runtime"
+        : current.IsBuffer
+          ? "is a buffer in the target runtime"
+          : "is not a buffer in the target runtime";
     }
     else if (former is { Count: > 0 }) {
       var missing = former.Find(type => !_byType.ContainsKey(type.Current)).Current;

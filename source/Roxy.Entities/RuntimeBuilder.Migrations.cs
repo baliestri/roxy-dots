@@ -15,7 +15,7 @@ public sealed partial class RuntimeBuilder {
   ///   <typeparamref name="T" />, whose fields did not change. It may come before or after the registration of the type.
   /// </summary>
   public RuntimeBuilder RenameComponent<T>(string formerName) where T : unmanaged, IComponent
-    => AddFormerType(_formerComponents, formerName, new FormerType(typeof(T), null, 0, false));
+    => AddFormerComponent<T>(formerName, new FormerType(typeof(T), null, 0, false));
 
   /// <summary>Does what <see cref="RenameComponent{T}" /> does, for a resource.</summary>
   public RuntimeBuilder RenameResource<T>(string formerName) where T : unmanaged
@@ -35,7 +35,7 @@ public sealed partial class RuntimeBuilder {
   /// </param>
   public RuntimeBuilder MigrateComponent<TOld, TCurrent>(string formerName, ulong layoutHash, bool withoutHash = false)
     where TOld : unmanaged, IMigratesTo<TCurrent> where TCurrent : unmanaged, IComponent
-    => AddFormerType(_formerComponents, formerName,
+    => AddFormerComponent<TCurrent>(formerName,
       new FormerType(typeof(TCurrent), new TypedValueConversion<TOld, TCurrent>(), layoutHash, withoutHash));
 
   /// <summary>Does what <see cref="MigrateComponent{TOld,TCurrent}" /> does, for a resource.</summary>
@@ -57,6 +57,8 @@ public sealed partial class RuntimeBuilder {
   /// </summary>
   public RuntimeBuilder DropComponent(string formerName) {
     ThrowIfBuilt();
+    // Without the tag, the entities it marks would be restored alive.
+    ThrowIfReserved<int>(formerName);
     _formerComponents.Drop(formerName);
     return this;
   }
@@ -66,6 +68,11 @@ public sealed partial class RuntimeBuilder {
     ThrowIfBuilt();
     _formerResources.Drop(formerName);
     return this;
+  }
+
+  private RuntimeBuilder AddFormerComponent<T>(string formerName, in FormerType type) where T : unmanaged, IComponent {
+    ThrowIfReserved<T>(formerName);
+    return AddFormerType(_formerComponents, formerName, in type);
   }
 
   private RuntimeBuilder AddFormerType(FormerNames names, string formerName, in FormerType type) {

@@ -5,6 +5,7 @@ using Roxy.Entities.Access;
 using Roxy.Entities.Commands;
 using Roxy.Entities.Dispatch;
 using Roxy.Entities.Registration;
+using Roxy.Entities.Storage;
 
 namespace Roxy.Entities;
 
@@ -118,16 +119,10 @@ public sealed partial class World {
       return PlaybackError.EntityNotAlive;
     }
 
-    if (record.Kind != CommandKind.Destroy) {
-      var present = _chunks.Resolve(location.ChunkId).Archetype.Contains(component.Id);
-      if (record.Kind is CommandKind.AddDefault or CommandKind.AddValue) {
-        if (present) {
-          return PlaybackError.ComponentAlreadyPresent;
-        }
-      }
-      else if (!present) {
-        return PlaybackError.ComponentAbsent;
-      }
+    if (record.Kind != CommandKind.Destroy &&
+        FindPresenceError(_chunks.Resolve(location.ChunkId).Archetype, record.Kind, component.Id) is var error &&
+        error != PlaybackError.None) {
+      return error;
     }
 
     switch (record.Kind) {
@@ -144,16 +139,36 @@ public sealed partial class World {
         SetUnderAccess(token, entity, component, payload);
         break;
       case CommandKind.Destroy:
-        DestroyUnderAccess(token, entity);
-        break;
+        return TryDestroyUnderAccess(token, entity) ? PlaybackError.None : PlaybackError.EntityNotAlive;
       case CommandKind.Enable or CommandKind.Disable:
         SetEnabledUnderAccess(token, entity, component, record.Kind == CommandKind.Enable);
+        break;
+      case CommandKind.AddBuffer:
+        AddBufferUnderAccess(token, entity, component, payload);
+        break;
+      case CommandKind.SetBuffer or CommandKind.AppendToBuffer:
+        ChangeBufferUnderAccess(token, entity, component, payload, record.Kind == CommandKind.AppendToBuffer);
         break;
       default:
         throw new ArgumentOutOfRangeException(nameof(record), record.Kind, "Unknown command kind.");
     }
 
     return PlaybackError.None;
+  }
+
+  // Adding needs a component to be absent, and everything else needs it to be present.
+  private static PlaybackError FindPresenceError(Archetype archetype, CommandKind kind, ComponentTypeId component) {
+    var adds = kind is CommandKind.AddDefault or CommandKind.AddValue or CommandKind.AddBuffer;
+    var present = archetype.Contains(component);
+    // An entity that awaits cleanup is dead for everything but the components it still has.
+    if (archetype.IsAwaitingCleanup &&
+        (adds || !present)) {
+      return PlaybackError.EntityNotAlive;
+    }
+
+    return adds != present ? PlaybackError.None
+      : adds ? PlaybackError.ComponentAlreadyPresent
+      : PlaybackError.ComponentAbsent;
   }
 
   private RegisteredComponent ResolveAppliedComponent(in CommandRecord record, ReadOnlySpan<byte> payload) {
@@ -182,9 +197,19 @@ public sealed partial class World {
       case CommandKind.AddValue or CommandKind.Set:
       {
         var component = _components.Resolve(record.Component);
-        if (component.IsTag ||
+        if (!component.IsValue ||
             payload.Length != component.StorageSize) {
           throw new ArgumentException("Recorded value does not match the component storage.", nameof(payload));
+        }
+
+        return component;
+      }
+      case CommandKind.AddBuffer or CommandKind.SetBuffer or CommandKind.AppendToBuffer:
+      {
+        var component = _components.Resolve(record.Component);
+        if (!component.IsBuffer ||
+            payload.Length % component.ElementSize != 0) {
+          throw new ArgumentException("Recorded elements do not match the buffer.", nameof(payload));
         }
 
         return component;

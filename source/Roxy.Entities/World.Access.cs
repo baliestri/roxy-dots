@@ -1,6 +1,7 @@
 // Copyright (c) Bruno Sales <me@baliestri.dev>. Licensed under the zlib/libpng License.
 // See the LICENSE file in the repository root for full license text.
 
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Roxy.Entities.Access;
 using Roxy.Entities.Registration;
@@ -49,8 +50,8 @@ public sealed partial class World {
     where T : unmanaged, IComponent {
     var chunk = ResolveComponent<T>(token, entity, requiredKind, out var component, out var row);
     if (!chunk.Archetype.Contains(component.Id) ||
-        component.IsTag) {
-      throw new InvalidOperationException("Component is absent or has no data storage.");
+        !component.IsValue) {
+      ThrowNoValue(chunk.Archetype, in component);
     }
 
     var column = chunk.Archetype.Layout.GetColumn(component.Id);
@@ -60,6 +61,19 @@ public sealed partial class World {
     }
 
     return chunk.AddressOf(column, row);
+  }
+
+  // Apart from its only caller, which is on the path of every value a scope hands out.
+  [DoesNotReturn]
+  private static void ThrowNoValue(Archetype archetype, in RegisteredComponent component) {
+    if (archetype.IsAwaitingCleanup &&
+        !archetype.Contains(component.Id)) {
+      throw NotAlive();
+    }
+
+    throw component.IsBuffer
+      ? RegisteredComponent.BufferUsedAsValue()
+      : new InvalidOperationException("Component is absent or has no data storage.");
   }
 
   private ChunkDescriptor ResolveComponent<T>(AccessToken token, Entity entity, AccessKind requiredKind,

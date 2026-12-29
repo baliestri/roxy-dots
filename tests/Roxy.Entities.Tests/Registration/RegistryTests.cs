@@ -92,7 +92,7 @@ public sealed class RegistryTests {
     Assert.False(registry.Contains<Position>());
     Assert.Throws<InvalidOperationException>(() => registry.Resolve<Position>());
     Assert.Throws<ArgumentOutOfRangeException>(() => registry.Resolve(default));
-    Assert.Throws<ArgumentOutOfRangeException>(() => registry.Resolve(new ComponentTypeId(1)));
+    Assert.Throws<ArgumentOutOfRangeException>(() => registry.Resolve(new ComponentTypeId(2)));
   }
 
   [Fact]
@@ -188,7 +188,7 @@ public sealed class RegistryTests {
   [InlineData(0)]
   [InlineData(-1)]
   [InlineData(int.MinValue)]
-  [InlineData(7)]
+  [InlineData(8)]
   [InlineData(int.MaxValue)]
   public void Zero_negative_and_out_of_range_ids_are_rejected(int value) {
     var registry = CreateRuntime().Components;

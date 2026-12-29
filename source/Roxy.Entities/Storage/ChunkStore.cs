@@ -2,8 +2,10 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 using Roxy.Entities.Diagnostics;
 using Roxy.Entities.Memory;
+using Roxy.Entities.Registration;
 
 namespace Roxy.Entities.Storage;
 
@@ -21,8 +23,12 @@ internal sealed partial class ChunkStore : IDisposable {
     ArgumentNullException.ThrowIfNull(allocator);
     ArgumentNullException.ThrowIfNull(faults);
     _allocator = allocator;
+    Buffers = new BufferMemory(allocator);
     _faults = faults;
   }
+
+  /// <summary>The memory of the buffers that outgrew the chunks of this store.</summary>
+  internal BufferMemory Buffers { get; }
 
   internal int Count { get; private set; }
   internal long ActivePayloadBytes { get; private set; }
@@ -52,6 +58,10 @@ internal sealed partial class ChunkStore : IDisposable {
     for (var index = 1; index < _chunks.Count; index++) {
       if (_chunks[index] is not { } chunk) {
         continue;
+      }
+
+      if (chunk.Archetype.Layout.BufferColumns.Length != 0) {
+        for (var row = 0; row < chunk.Count; row++) ReleaseBuffers(chunk, row, default);
       }
 
       chunk.Archetype.RemoveChunk(chunk);
@@ -183,6 +193,44 @@ internal sealed partial class ChunkStore : IDisposable {
     }
   }
 
+  /// <summary>
+  ///   Frees what the buffers of a row have outside the chunk and leaves them empty. The row is about to go, and nothing
+  ///   else knows of that memory.
+  /// </summary>
+  internal void ReleaseBuffers(ChunkDescriptor chunk, int row) {
+    // Most archetypes have no buffers, and every entity that is destroyed asks.
+    if (chunk.Archetype.Layout.BufferColumns.Length != 0) {
+      ReleaseBuffers(chunk, row, default);
+    }
+  }
+
+  /// <summary>
+  ///   Does what <see cref="ReleaseBuffers(ChunkDescriptor, int)" /> does, for the buffers that did not move with the row
+  ///   to an entity of <paramref name="destination" />.
+  /// </summary>
+  internal unsafe void ReleaseBuffersLeftBy(ChunkDescriptor chunk, int row, Archetype destination) {
+    foreach (ref readonly var column in chunk.Archetype.Layout.BufferColumns)
+      if (!destination.Contains(column.Id)) {
+        Buffers.Release(chunk.BufferAt(in column, row), column.ElementSize);
+      }
+  }
+
+  /// <summary>Does what <see cref="ReleaseBuffers(ChunkDescriptor, int)" /> does, for one component, if it is a buffer.</summary>
+  internal void ReleaseBuffer(ChunkDescriptor chunk, int row, in RegisteredComponent component) {
+    if (component.IsBuffer) {
+      ReleaseBuffers(chunk, row, component.Id);
+    }
+  }
+
+  // The default identifier belongs to no component and stands for all of them.
+  private unsafe void ReleaseBuffers(ChunkDescriptor chunk, int row, ComponentTypeId only) {
+    foreach (ref readonly var column in chunk.Archetype.Layout.BufferColumns)
+      if (only == default ||
+          column.Id == only) {
+        Buffers.Release(chunk.BufferAt(in column, row), column.ElementSize);
+      }
+  }
+
   internal ChunkDescriptor Resolve(uint id) {
     ObjectDisposedException.ThrowIf(_disposed, this);
     if (id == 0 ||
@@ -192,6 +240,11 @@ internal sealed partial class ChunkStore : IDisposable {
     }
 
     return chunk;
+  }
+
+  private static unsafe void ClearBuffers(ChunkDescriptor chunk, int count) {
+    foreach (ref readonly var column in chunk.Archetype.Layout.BufferColumns)
+      NativeMemory.Clear((byte*)chunk.Payload.Address + column.Offset, checked((nuint)count * (nuint)column.RowSize));
   }
 
   internal ChunkDescriptor AllocateRestoredChunk(Archetype archetype, int count) {
@@ -215,6 +268,9 @@ internal sealed partial class ChunkStore : IDisposable {
     }
 
     archetype.AddChunk(chunk);
+    // The rows count from now on, and the payload has what its memory had. Buffers must be empty before anything can
+    // fail, because the rows own what their headers point to.
+    ClearBuffers(chunk, count);
     chunk.Count = count;
     if (count == archetype.Layout.Capacity) {
       archetype.RemoveNonFull(chunk);

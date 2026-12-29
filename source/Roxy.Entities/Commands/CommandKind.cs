@@ -4,12 +4,16 @@
 namespace Roxy.Entities.Commands;
 
 internal enum CommandKind {
+  // Those that add a component come first, because playback asks for them together.
   AddDefault,
   AddValue,
+  AddBuffer,
   Remove,
   Set,
   Destroy,
   Create,
   Enable,
-  Disable
+  Disable,
+  SetBuffer,
+  AppendToBuffer
 }

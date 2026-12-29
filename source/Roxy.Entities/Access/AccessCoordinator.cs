@@ -148,6 +148,21 @@ internal sealed class AccessCoordinator {
     }
   }
 
+  /// <summary>
+  ///   Requires an active token of write access, or of the exclusive access of a blueprint scope, which writes the
+  ///   buffers it has just created.
+  /// </summary>
+  internal void EnsureCanWrite(AccessToken token) {
+    ObjectDisposedException.ThrowIf(IsDisposed, this);
+    if (!IsActive(token)) {
+      throw new InvalidOperationException("Access token is not active.");
+    }
+
+    if (_leases[token.Slot].Kind == AccessKind.Read) {
+      throw new InvalidOperationException("Access token does not authorize the required access.");
+    }
+  }
+
   internal void Release(AccessToken token) {
     if (InBatch) {
       lock (_gate) {

@@ -22,12 +22,14 @@ internal static class Program {
       ConcurrentSmoke.Run();
       LookupSmoke.Run();
       BlueprintSmoke.Run();
+      BufferSmoke.Run();
+      CleanupSmoke.Run();
       JobSmoke.Run();
       CollectionsSmoke.Run();
       SerializationSmoke.Run();
       MigrationSmoke.Run();
       Console.WriteLine(
-        "Native storage, query, command, generated consumer, deferred creation, resource, schedule, expressive query, parallel system, concurrent group, component lookup, entity blueprint and snapshot migration workflows passed.");
+        "Native storage, query, command, generated consumer, deferred creation, resource, schedule, expressive query, parallel system, concurrent group, component lookup, entity blueprint, buffer, cleanup component and snapshot migration workflows passed.");
       return 0;
     }
     catch (Exception exception) {
