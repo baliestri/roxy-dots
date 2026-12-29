@@ -1,5 +1,44 @@
 # Roxy DOTS Changelog
 
+## [1.5.0](https://github.com/baliestri/roxy-dots/compare/v1.4.0..v1.5.0) - 2026-12-29
+
+### ⛰️  Features
+
+- *(codeanalysis)* Report cleanup components that can be disabled - ([262939c](https://github.com/baliestri/roxy-dots/commit/262939cb8b186ae75933a5c5f6fac566e76e4214))
+- *(codeanalysis)* Take buffers in generated systems - ([dfe0baf](https://github.com/baliestri/roxy-dots/commit/dfe0baf905de2d715e8c894039617094f8e43b42))
+- *(codeanalysis)* Register and check buffer elements - ([3f5de3e](https://github.com/baliestri/roxy-dots/commit/3f5de3e49fc2de8fbf09b1012f72cc3a12b91df2))
+- *(entities)* Keep cleanup components when an entity is destroyed - ([7e2ea1c](https://github.com/baliestri/roxy-dots/commit/7e2ea1c77f3d896d858015dc1e9ba2ff50470c78))
+- *(entities)* Save buffers in snapshots - ([eaabb26](https://github.com/baliestri/roxy-dots/commit/eaabb2685d72aa3811b2e9bbb94fd9a64f7a1ad5))
+- *(entities)* Fill buffers from commands and blueprints - ([5f9352c](https://github.com/baliestri/roxy-dots/commit/5f9352c6e7b6ff98c1abde2ce898e7a201df3e8e))
+- *(entities)* Store buffers of elements per entity - ([531657b](https://github.com/baliestri/roxy-dots/commit/531657bc926f7f50a529d8998d7c9e89146a2c3d))
+
+### 📚 Documentation
+
+- Describe cleanup components - ([e6b4abe](https://github.com/baliestri/roxy-dots/commit/e6b4abe8913bb6ff845aa07d4b1b8df53f125e95))
+- Describe buffers in generated systems - ([1d2a04a](https://github.com/baliestri/roxy-dots/commit/1d2a04aa49668ab4bcc5c43f2de3cd7c2cb04fa5))
+- Describe buffers in commands, blueprints, and snapshots - ([926dfab](https://github.com/baliestri/roxy-dots/commit/926dfab312ae1ff3374013a8f0add5ea603ec3b2))
+- Describe buffers - ([40329bd](https://github.com/baliestri/roxy-dots/commit/40329bd3a15ca1a820ec3fece9c57f140f5e1570))
+- Set the project URL of the packages to the documentation site - ([af638ae](https://github.com/baliestri/roxy-dots/commit/af638ae62f5e8592dfef0635dc7d09576195e0d1))
+- Link the package pages to the documentation site - ([30b2858](https://github.com/baliestri/roxy-dots/commit/30b2858940ee4d93965b2fe8ef9ca3bce82ba06c))
+
+### ⚡ Performance
+
+- *(benchmarks)* Measure destroying and cleaning up - ([c94eef2](https://github.com/baliestri/roxy-dots/commit/c94eef256e6868192f919049d02ac039a053909d))
+- *(benchmarks)* Compare a system with buffers with the loop by hand - ([2b4f92f](https://github.com/baliestri/roxy-dots/commit/2b4f92ff984a2cb4674f342a641bde3f0af8af7b))
+- *(benchmarks)* Measure creating and saving buffers - ([21903f9](https://github.com/baliestri/roxy-dots/commit/21903f92295be0f7e776dc6900632b37367cd8b4))
+- *(benchmarks)* Measure buffers against fixed arrays and native lists - ([2bd5eb3](https://github.com/baliestri/roxy-dots/commit/2bd5eb3ef233d0e413f3546f6a0b4d7dad9f5d67))
+
+### 🧪 Testing
+
+- *(smoke)* Clean up entities under NativeAOT and WebAssembly - ([b562a76](https://github.com/baliestri/roxy-dots/commit/b562a76d128050b5e99abb1853eb110166e9c7fa))
+- *(smoke)* Run systems with buffers under NativeAOT and WebAssembly - ([0d32c84](https://github.com/baliestri/roxy-dots/commit/0d32c848b1ff148f2a6eda892bbfe706285cfbab))
+- *(smoke)* Fill and save buffers under NativeAOT and WebAssembly - ([6cc58ce](https://github.com/baliestri/roxy-dots/commit/6cc58cea473ba142d1f5fef4ec7940d5ad7e52ab))
+- *(smoke)* Use buffers under NativeAOT and WebAssembly - ([666f6fa](https://github.com/baliestri/roxy-dots/commit/666f6fac605746c0c7e63ee2c2addd23db772d36))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Back-merge v1.4.0 into develop - ([111516c](https://github.com/baliestri/roxy-dots/commit/111516cbfbb70e347fab12a054db1e0958d2ea30))
+
 ## [1.4.0](https://github.com/baliestri/roxy-dots/compare/v1.3.0..v1.4.0) - 2026-12-28
 
 ### ⛰️  Features
@@ -59,6 +98,7 @@
 ### ⚙️ Miscellaneous Tasks
 
 - *(benchmarks)* Justify component fields that are only written - ([08cbf02](https://github.com/baliestri/roxy-dots/commit/08cbf02f73711d398fc8d1f87e9fd067bec956a0))
+- *(release)* Merge branch 'release/v1.4.0' into main - ([528bc1a](https://github.com/baliestri/roxy-dots/commit/528bc1a3488500b897be37b43b7063a6d5d84ffc))
 - *(release)* Back-merge v1.3.0 into develop - ([8c1ea27](https://github.com/baliestri/roxy-dots/commit/8c1ea278d861c07df6ee486fc8ecdffd6fa4740a))
 - *(site)* Check and publish the site - ([e4421ec](https://github.com/baliestri/roxy-dots/commit/e4421ec418aad6848d1ca9890907642543a4b020))
 - Add CODEOWNERS - ([fc9dd59](https://github.com/baliestri/roxy-dots/commit/fc9dd59e980d4e2d3856339e991a9eca9caf72f0))
