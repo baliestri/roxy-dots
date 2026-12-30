@@ -16,12 +16,21 @@ internal sealed class QueryDefinition {
     Access = access;
     Lookups = lookups;
     _changed = changed;
+    Question = access.Entries.Length + lookups.Entries.Length == 0
+      ? this
+      : new QueryDefinition(components, selector, QueryAccess.Nothing, QueryLookups.Nothing, changed);
   }
 
   internal ComponentRegistry Components { get; }
   internal QuerySelector Selector { get; }
   internal QueryAccess Access { get; }
   internal QueryLookups Lookups { get; }
+
+  /// <summary>
+  ///   What a question about the query touches while systems run together: the versions of the filtered components, and
+  ///   no data. Which rows exist and which are enabled only changes through an access to the whole World.
+  /// </summary>
+  internal QueryDefinition Question { get; }
 
   /// <summary>Whether a traversal needs write access, for a column or for a lookup.</summary>
   internal bool HasWrites => Access.HasWrites || Lookups.HasWrites;

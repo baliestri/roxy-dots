@@ -11,6 +11,9 @@ internal sealed class QueryAccess {
     HasWrites = hasWrites;
   }
 
+  /// <summary>Access to no column.</summary>
+  internal static QueryAccess Nothing { get; } = new([], false);
+
   internal ReadOnlySpan<QueryAccessEntry> Entries => _entries;
   internal bool HasWrites { get; }
 
