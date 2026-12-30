@@ -165,6 +165,8 @@ commands.SetBuffer<Waypoint>(guard, []); // the guard stays where it is
 | `AppendToBuffer` | adds one or several elements to the end | does not have it, with `ComponentAbsent`       |
 
 - The elements are copied when the command is recorded, into the payload of the command buffer.
+- An element can hold a [reference to an entity](Command-Buffers.md#referring-to-a-deferred-entity) that the same command
+  buffer creates.
 - `AddBuffer` is a structural change. The other two never move the entity, and count as a change of the buffer.
 - An `AddBuffer` recorded right after a creation
   [joins it](Command-Buffers.md#creating-with-components-in-one-step), like an `Add`.

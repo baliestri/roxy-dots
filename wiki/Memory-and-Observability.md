@@ -74,8 +74,8 @@ Tests measure zero managed allocation, after warm-up, for:
   thread;
 - reading and writing a resource through a scope;
 - reading and setting whether a component is enabled through a scope;
-- recording into reserved command buffer capacity, including creations, commands on deferred entities, and
-  enabling or disabling;
+- recording into reserved command buffer capacity, including creations, commands on deferred entities,
+  [references to them](Command-Buffers.md#referring-to-a-deferred-entity), and enabling or disabling;
 - `Set` playback and enabling or disabling playback on existing entities;
 - playback that creates entities [with their components in one step](Command-Buffers.md#creating-with-components-in-one-step),
   into chunks with room;

@@ -50,7 +50,8 @@ later patch to build.
   without a loop, and `World.Destroy`, `Add`, `AddBuffer`, and `Remove` change every selected entity, or none when one
   of them refuses.
 - **Command buffers.** Deferred structural changes (`Create`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
-  recorded as data during traversal and played back deterministically in order.
+  recorded as data during traversal and played back deterministically in order. A recorded component can refer to an
+  entity that the same buffer creates (`Reference`).
 - **Resources.** One value per type owned by a `World` outside its entities, injectable into systems via
   `[Resource]`.
 - **Generated systems and modules.** `[System]` compiles a typed chunk runner with zero reflection or boxing, and

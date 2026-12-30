@@ -35,7 +35,7 @@ An ECS foundation, usable end to end:
   chunks that changed, and skip components that are disabled without being removed. A query also counts its entities,
   finds the only one, and lets the World destroy or change all of them at once.
 - **Command buffers.** Structural changes recorded as data during a traversal and applied later, in order,
-  including the creation of entities.
+  including the creation of entities, which the components recorded with them can refer to.
 - **Resources.** One value per type owned by a World, outside its entities: what a singleton is elsewhere.
 - **Generated systems.** A source generator turns a declared system into a typed runner, and registers an
   assembly's components through a module. It is optional; everything also works by hand.
