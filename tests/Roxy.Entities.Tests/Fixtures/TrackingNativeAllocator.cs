@@ -5,8 +5,8 @@ using Roxy.Entities.Memory;
 
 namespace Roxy.Entities.Tests.Fixtures;
 
-internal sealed class TrackingNativeAllocator : INativeAllocator {
-  private readonly HashSet<nint> _addresses = [];
+internal sealed unsafe class TrackingNativeAllocator : INativeAllocator {
+  private readonly Dictionary<nint, nuint> _addresses = [];
   private int _allocationsUntilFailure = -1;
 
   internal int ActiveBlocks => _addresses.Count;
@@ -25,10 +25,10 @@ internal sealed class TrackingNativeAllocator : INativeAllocator {
     var address = AlignedNativeAllocator.Shared.Allocate(bytes, alignment);
     if (address != 0) {
       try {
-        _addresses.Add(address);
+        _addresses.Add(address, bytes);
       }
       catch {
-        // Tracking metadata must not leak a native allocation if HashSet growth fails.
+        // Tracking metadata must not leak a native allocation if its growth fails.
         AlignedNativeAllocator.Shared.Free(address);
         throw;
       }
@@ -38,10 +38,12 @@ internal sealed class TrackingNativeAllocator : INativeAllocator {
   }
 
   public void Free(nint address) {
-    if (!_addresses.Remove(address)) {
+    if (!_addresses.Remove(address, out var bytes)) {
       throw new InvalidOperationException("Address is not an active allocation of this allocator.");
     }
 
+    // Whatever still reads the block gets bytes no test writes.
+    new Span<byte>((void*)address, checked((int)bytes)).Fill(0xDD);
     AlignedNativeAllocator.Shared.Free(address);
     FreeCalls++;
   }

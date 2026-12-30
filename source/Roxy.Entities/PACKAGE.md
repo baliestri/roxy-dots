@@ -46,7 +46,9 @@ later patch to build.
 - **Queries.** Prepared once and traversed over `Span<T>` / `ReadOnlySpan<T>` with explicit read and write
   permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`),
   lookups of components of other entities (`ReadLookup<T>` / `WriteLookup<T>`), changed-chunk filters
-  (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`).
+  (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`). `Count`, `IsEmpty`, and `Single` answer
+  without a loop, and `World.Destroy`, `Add`, `AddBuffer`, and `Remove` change every selected entity, or none when one
+  of them refuses.
 - **Command buffers.** Deferred structural changes (`Create`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
   recorded as data during traversal and played back deterministically in order.
 - **Resources.** One value per type owned by a `World` outside its entities, injectable into systems via

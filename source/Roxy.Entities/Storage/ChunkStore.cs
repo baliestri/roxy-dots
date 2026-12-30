@@ -179,6 +179,17 @@ internal sealed partial class ChunkStore : IDisposable {
     _freeIds.EnsureCapacity(checked(_freeIds.Count + 1));
   }
 
+  /// <summary>
+  ///   Does what <see cref="PrepareRemoval" /> does, for rows of <paramref name="chunks" /> chunks of an archetype, among
+  ///   <paramref name="total" /> chunks of any archetype that lose rows before anything else is prepared.
+  /// </summary>
+  internal void PrepareRemovals(Archetype archetype, int chunks, int total) {
+    ObjectDisposedException.ThrowIf(_disposed, this);
+    _faults.Before(PreparationStage.SourceRemoval);
+    archetype.NonFullChunks.EnsureCapacity(checked(archetype.NonFullChunks.Count + chunks));
+    _freeIds.EnsureCapacity(checked(_freeIds.Count + total));
+  }
+
   internal void PublishRemoval(ChunkDescriptor chunk) {
     Validate(chunk);
     if (chunk.Count == 0) {

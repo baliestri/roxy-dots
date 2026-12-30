@@ -141,6 +141,9 @@ outlive the component that asked for it.
 - A query that already read a cleanup component now also gets destroyed entities. Add `WithNone<AwaitingCleanup>` where
   only the living matter, such as when moving bodies.
 - A query that requires nothing, because it has no `All`, `Any`, `Read`, or `Write`, selects only living entities.
+- [Destroying every entity](Queries.md#changing-every-entity) of a query that requires a cleanup component needs
+  `None<AwaitingCleanup>()`. Without it, one entity that already awaits cleanup refuses the whole change. Removing a
+  cleanup component through a query works on living and destroyed entities.
 - Moving to `AwaitingCleanup` counts as a change for a [change filter](Queries.md#change-filters) on what is left.
 
 ## Releasing exactly once
@@ -184,20 +187,8 @@ components are only bytes. In another process they name nothing, or something el
 components before the first run:
 
 ```csharp
-using var commands = world.CreateCommandBuffer();
-var bodies = world.Query().Read<Body>().Prepare();
-using (var scope = bodies.Read())
-{
-  foreach (var chunk in scope)
-  {
-    foreach (var entity in chunk.Entities)
-    {
-      commands.Remove<Body>(entity);
-    }
-  }
-}
-
-commands.Playback();
+var bodies = world.Query().All<Body>().Prepare(); // living and destroyed
+world.Remove<Body>(bodies);
 ```
 
 The destroyed entities are freed, and `CreateBodies` gives new bodies to the living ones.

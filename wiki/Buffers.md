@@ -137,7 +137,7 @@ public struct Waypoint : IBufferElement
 - `WriteBuffer<T>` also has `Add`, `AddRange`, `RemoveAt`, which keeps the order, `RemoveAtSwapBack`, which does not,
   `Resize`, `Clear`, `EnsureCapacity`, `TrimExcess`, and `AsSpan()`.
 - None of them is a structural change, so entities do not move when a buffer grows. `World.AddBuffer` is one, like
-  `World.Add`.
+  `World.Add`. With a [query](Queries.md#changing-every-entity), it gives each entity its own copy of the elements.
 - For a [change filter](Queries.md#change-filters), borrowing a buffer for writing is the change, as for any component:
   `GetBuffer` of a write scope, `WriteBuffers`, and a `TryFind` of a `WriteBufferLookup<T>` that finds the entity.
 - In a [parallel traversal](Parallel-Systems.md), the work can change and grow the buffers of the rows of its chunk.

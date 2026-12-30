@@ -9,52 +9,58 @@ using Roxy.Entities.Registration;
 namespace Roxy.Entities;
 
 /// <summary>A prepared selection and its permissions, owned by its World.</summary>
-public sealed class PreparedQuery {
+public sealed partial class PreparedQuery {
   // What a parallel traversal of this prepared query reuses from one run to the next. It holds nothing until
   // the first one.
   private readonly ChunkDispatch _dispatch = new();
   private readonly World _owner;
-  private readonly QueryPlan _plan;
-
-  // The World version at the last traversal of this prepared query. It belongs to the prepared query, not to the
-  // plan, so every runner and every query a caller prepares has a memory of its own.
-  private ulong _lastTraversal;
 
   internal PreparedQuery(World owner, QueryPlan plan) {
     _owner = owner;
-    _plan = plan;
+    Plan = plan;
   }
+
+  internal QueryPlan Plan { get; }
+
+  /// <summary>
+  ///   The World version at the last traversal of this prepared query, which a change filter compares with. It belongs to
+  ///   the prepared query, not to the plan, so every runner and every query a caller prepares has a memory of its own.
+  /// </summary>
+  internal ulong LastTraversal { get; private set; }
+
+  internal bool BelongsTo(World world)
+    => ReferenceEquals(_owner, world);
 
   /// <summary>Resolves a declared data column once. Fails when <typeparamref name="T" /> has no declared access.</summary>
   public QueryColumn<T> Column<T>() where T : unmanaged, IComponent {
     var slot = FindSlot(_owner.ResolveUnbuffered<T>().Id);
-    return new QueryColumn<T>(_plan, slot, _plan.Definition.Access.Entries[slot].Mode);
+    return new QueryColumn<T>(Plan, slot, Plan.Definition.Access.Entries[slot].Mode);
   }
 
   /// <summary>Resolves the declared buffers once. Fails when <typeparamref name="T" /> has no declared access.</summary>
   public QueryBuffers<T> Buffers<T>() where T : unmanaged, IBufferElement {
     var component = _owner.ResolveQueryComponent<T>();
     var slot = FindSlot(component.Id);
-    return new QueryBuffers<T>(_plan, slot, _plan.Definition.Access.Entries[slot].Mode, component.InlineCapacity);
+    return new QueryBuffers<T>(Plan, slot, Plan.Definition.Access.Entries[slot].Mode, component.InlineCapacity);
   }
 
   /// <summary>Resolves a declared lookup once. Fails when <typeparamref name="T" /> has no declared lookup.</summary>
   public QueryLookup<T> Lookup<T>() where T : unmanaged, IComponent
-    => new(_plan, _plan.Definition.Lookups.Require(_owner.ResolveUnbuffered<T>().Id, QueryAccessMode.Read));
+    => new(Plan, Plan.Definition.Lookups.Require(_owner.ResolveUnbuffered<T>().Id, QueryAccessMode.Read));
 
   /// <summary>
   ///   Resolves a declared lookup of a buffer once. Fails when <typeparamref name="T" /> has no declared lookup.
   /// </summary>
   public QueryBufferLookup<T> BufferLookup<T>() where T : unmanaged, IBufferElement
-    => new(_plan, _plan.Definition.Lookups.Require(_owner.ResolveQueryComponent<T>().Id, QueryAccessMode.Read));
+    => new(Plan, Plan.Definition.Lookups.Require(_owner.ResolveQueryComponent<T>().Id, QueryAccessMode.Read));
 
   /// <summary>
   ///   Acquires read access and starts a traversal. Fails when the query declares writes or the access conflicts with
   ///   an active one. Dispose the scope to end the access.
   /// </summary>
   public QueryReadScope Read() {
-    var token = _owner.AcquireQuery(_plan, AccessKind.Read);
-    return new QueryReadScope(_owner, _plan, token, Remember(token), _dispatch);
+    var token = _owner.AcquireQuery(Plan, AccessKind.Read);
+    return new QueryReadScope(_owner, Plan, token, Remember(token), _dispatch);
   }
 
   /// <summary>
@@ -62,12 +68,12 @@ public sealed class PreparedQuery {
   ///   scope to end the access.
   /// </summary>
   public QueryWriteScope Write() {
-    var token = _owner.AcquireQuery(_plan, AccessKind.Write);
-    return new QueryWriteScope(_owner, _plan, token, Remember(token), _dispatch);
+    var token = _owner.AcquireQuery(Plan, AccessKind.Write);
+    return new QueryWriteScope(_owner, Plan, token, Remember(token), _dispatch);
   }
 
   private int FindSlot(ComponentTypeId id) {
-    var entries = _plan.Definition.Access.Entries;
+    var entries = Plan.Definition.Access.Entries;
     for (var slot = 0; slot < entries.Length; slot++)
       if (entries[slot].Id == id) {
         return slot;
@@ -76,12 +82,13 @@ public sealed class PreparedQuery {
     throw new InvalidOperationException("Query does not declare access to the requested component.");
   }
 
-  // Called once access is held. The traversal that begins now filters against the previous one, and from here on
+  // Called once access is held, or once a structural change of what the query selects cannot fail anymore, which counts
+  // as a traversal. The traversal that begins now filters against the previous one, and from here on
   // this one is the previous: what it writes itself carries the version it remembers, which is the version of its
   // own acquisition, so it will not see it again, and a traversal cut short by an exception still counts.
-  private ulong Remember(AccessToken token) {
-    var since = _lastTraversal;
-    _lastTraversal = _owner.VersionOf(token);
+  internal ulong Remember(AccessToken token) {
+    var since = LastTraversal;
+    LastTraversal = _owner.VersionOf(token);
     return since;
   }
 }

@@ -32,7 +32,8 @@ An ECS foundation, usable end to end:
   entity is destroyed, until a system releases what it holds.
 - **Queries.** Prepared once, they traverse chunks through spans, with read and write permissions declared up
   front and checked. They can take optional components, look up components of other entities, deliver only the
-  chunks that changed, and skip components that are disabled without being removed.
+  chunks that changed, and skip components that are disabled without being removed. A query also counts its entities,
+  finds the only one, and lets the World destroy or change all of them at once.
 - **Command buffers.** Structural changes recorded as data during a traversal and applied later, in order,
   including the creation of entities.
 - **Resources.** One value per type owned by a World, outside its entities: what a singleton is elsewhere.

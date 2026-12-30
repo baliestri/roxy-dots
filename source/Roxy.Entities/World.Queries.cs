@@ -38,6 +38,15 @@ public sealed partial class World {
   }
 
   /// <summary>
+  ///   Acquires read access for a question about a query, which may declare writes: no component is handed out.
+  /// </summary>
+  internal AccessToken AcquireQuestion(QueryPlan plan) {
+    EnsureAlive();
+    _queries.Validate(plan);
+    return _access.Acquire(AccessKind.Read, plan.Definition.Question);
+  }
+
+  /// <summary>
   ///   Opens a batch: until it is disposed, acquisitions that do not conflict may be held at the same time and
   ///   from several threads, and structural changes are refused. Requires no active access.
   /// </summary>
