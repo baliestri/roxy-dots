@@ -87,6 +87,10 @@ public sealed class QueryCommandModelTests {
     else if (roll < 62) {
       WriteHealth(random, world, model);
     }
+    else if (roll < 67) {
+      ChangeSelected(random, world, model);
+      return true;
+    }
     else {
       outcomes[(int)RunBatch(random, commands, model, handles, context)]++;
       return true;
@@ -150,6 +154,57 @@ public sealed class QueryCommandModelTests {
         world.Remove<Player>(entity);
         model[entity] = state with { Player = false };
         break;
+    }
+  }
+
+  // The whole selection at once, by queries that select only what the change accepts.
+  private static void ChangeSelected(Random random, World world, Dictionary<Entity, ModelState> model) {
+    var vector = RandomVector(random);
+    switch (random.Next(6)) {
+      case 0:
+        Expect(static state => state is { Position: not null, Velocity: null },
+          state => state with { Velocity = vector });
+        world.Add(world.Query().All<Position>().None<Velocity>().Prepare(), new Velocity(vector));
+        break;
+      case 1:
+        Expect(static state => state is { Player: false, Health: not null },
+          static state => state with { Player = true });
+        world.Add<Player>(world.Query().All<Health>().None<Player>().Prepare());
+        break;
+      case 2:
+        Expect(static state => state.Velocity.HasValue, static state => state with { Velocity = null });
+        world.Remove<Velocity>(world.Query().Read<Velocity>().Prepare());
+        break;
+      case 3:
+        Expect(static state => state is { Player: true, Position: null },
+          static state => state with { Player = false });
+        world.Remove<Player>(world.Query().All<Player>().None<Position>().Prepare());
+        break;
+      case 4:
+        Expect(static state => state.Health is null && (state.Position.HasValue || state.Player),
+          static state => state with { Health = 0 });
+        world.Add<Health>(world.Query().Any<Position>().Any<Player>().None<Health>().Prepare());
+        break;
+      default:
+        Expect(static state => state is { Position: not null, Velocity: not null, Health: not null, Player: true },
+          null);
+        world.Destroy(world.Query().All<Position>().All<Velocity>().All<Health>().All<Player>().Prepare());
+        break;
+    }
+
+    void Expect(Predicate<ModelState> selects, Func<ModelState, ModelState>? change) {
+      foreach (var (entity, state) in model.ToArray()) {
+        if (!selects(state)) {
+          continue;
+        }
+
+        if (change is null) {
+          model.Remove(entity);
+        }
+        else {
+          model[entity] = change(state);
+        }
+      }
     }
   }
 

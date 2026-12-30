@@ -76,6 +76,36 @@ internal sealed class ChunkDescriptor {
     *address = enabled ? (byte)(*address | bit) : (byte)(*address & ~bit);
   }
 
+  /// <summary>Enables a component in consecutive rows, which may be ones that are about to be written.</summary>
+  internal unsafe void Enable(EnableColumnLayout column, int first, int count) {
+    var end = first + count;
+    for (; first < end && (first & 7) != 0; first++) SetEnabled(column, first, true);
+    var bytes = end - first >> 3;
+    if (bytes > 0) {
+      new Span<byte>(EnableByte(column, first), bytes).Fill(byte.MaxValue);
+      first += bytes << 3;
+    }
+
+    for (; first < end; first++) SetEnabled(column, first, true);
+  }
+
+  /// <summary>Copies the state of consecutive rows from another chunk.</summary>
+  internal unsafe void CopyEnabled(EnableColumnLayout column, int row, ChunkDescriptor source,
+    EnableColumnLayout sourceColumn, int sourceRow, int count) {
+    // Bit by bit up to a whole byte of this chunk, then a byte at a time from wherever its bits start in the other.
+    for (; count > 0 && (row & 7) != 0; count--) SetEnabled(column, row++, source.IsEnabled(sourceColumn, sourceRow++));
+    if (count >= 8) {
+      var to = EnableByte(column, row);
+      var from = source.EnableByte(sourceColumn, sourceRow);
+      var shift = sourceRow & 7;
+      for (; count >= 8; count -= 8, row += 8, sourceRow += 8, to++, from++)
+        // The second byte holds rows of the run too, so it is only read when there is one.
+        *to = (byte)(shift == 0 ? *from : *from >> shift | from[1] << 8 - shift);
+    }
+
+    for (; count > 0; count--) SetEnabled(column, row++, source.IsEnabled(sourceColumn, sourceRow++));
+  }
+
   internal unsafe Entity ReadEntity(int row) {
     ArgumentOutOfRangeException.ThrowIfNegative(row);
     ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(row, Count);

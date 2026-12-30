@@ -14,6 +14,28 @@ internal sealed partial class ChunkStore {
   ///   their entities included, before anything else reads the store.
   /// </summary>
   internal void AppendRows(Archetype archetype, int count, List<ChunkRows> rows) {
+    ArgumentNullException.ThrowIfNull(rows);
+    rows.Clear();
+    var published = false;
+    try {
+      ReserveRows(archetype, count, rows);
+      PublishRows(rows);
+      published = true;
+    }
+    finally {
+      if (!published) {
+        CancelRows();
+      }
+    }
+  }
+
+  /// <summary>
+  ///   Finds room for <paramref name="count" /> rows of an archetype, first in the chunks that have some and then in new
+  ///   ones, and adds the rows to <paramref name="rows" />. They are not occupied until <see cref="PublishRows" />. Until
+  ///   then other archetypes can be asked for, but not the same one again. After a failure, or to give up,
+  ///   <see cref="CancelRows" /> frees the new chunks of all of them.
+  /// </summary>
+  internal void ReserveRows(Archetype archetype, int count, List<ChunkRows> rows) {
     ObjectDisposedException.ThrowIf(_disposed, this);
     ArgumentNullException.ThrowIfNull(archetype);
     ArgumentNullException.ThrowIfNull(rows);
@@ -23,7 +45,6 @@ internal sealed partial class ChunkStore {
     }
 
     archetype.BindChunks(this);
-    rows.Clear();
     if (count == 0) {
       return;
     }
@@ -33,15 +54,26 @@ internal sealed partial class ChunkStore {
     if (remaining != 0) {
       ReserveChunks(archetype, remaining, rows);
     }
+  }
 
-    // Nothing from here on allocates or fails.
+  /// <summary>
+  ///   Occupies every row reserved since the last time, which <paramref name="rows" /> lists. It allocates nothing and
+  ///   does not fail.
+  /// </summary>
+  internal void PublishRows(List<ChunkRows> rows) {
     PublishReservations();
     foreach (var (chunk, _, added) in rows) {
       chunk.Count += added;
-      if (chunk.Count == archetype.Layout.Capacity) {
-        archetype.RemoveNonFull(chunk);
+      if (chunk.Count == chunk.Archetype.Layout.Capacity) {
+        chunk.Archetype.RemoveNonFull(chunk);
       }
     }
+  }
+
+  /// <summary>Frees the chunks reserved and not published.</summary>
+  internal void CancelRows() {
+    foreach (var reservation in _reservations) reservation.Dispose();
+    _reservations.Clear();
   }
 
   private static int ListRowsWithRoom(Archetype archetype, int count, List<ChunkRows> rows) {
@@ -59,28 +91,24 @@ internal sealed partial class ChunkStore {
   private void ReserveChunks(Archetype archetype, int count, List<ChunkRows> rows) {
     var capacity = archetype.Layout.Capacity;
     var chunks = (count - 1) / capacity + 1;
-    try {
-      _faults.Before(PreparationStage.ChunkMetadata);
-      _chunks.EnsureCapacity(checked(_chunks.Count + chunks));
-      archetype.Chunks.EnsureCapacity(checked(archetype.Chunks.Count + chunks));
-      archetype.NonFullChunks.EnsureCapacity(checked(archetype.NonFullChunks.Count + chunks));
-      _reservations.EnsureCapacity(chunks);
-      rows.EnsureCapacity(checked(rows.Count + chunks));
-      for (var index = 0; index < chunks; index++) {
-        _faults.Before(PreparationStage.NativePayload);
-        // Freed IDs are taken from the end, as publishing does, and then the ones after the last.
-        var id = index < _freeIds.Count
-          ? _freeIds[_freeIds.Count - 1 - index]
-          : checked((uint)(_chunks.Count + index - _freeIds.Count));
-        var reservation = PrepareChunk(archetype, id);
-        _reservations.Add(reservation);
-        rows.Add(new ChunkRows(reservation.Chunk, 0, Math.Min(count - index * capacity, capacity)));
-      }
-    }
-    catch {
-      foreach (var reservation in _reservations) reservation.Dispose();
-      _reservations.Clear();
-      throw;
+    // Chunks of other archetypes may be reserved already.
+    var reserved = _reservations.Count;
+    _faults.Before(PreparationStage.ChunkMetadata);
+    _chunks.EnsureCapacity(checked(_chunks.Count + reserved + chunks));
+    archetype.Chunks.EnsureCapacity(checked(archetype.Chunks.Count + chunks));
+    archetype.NonFullChunks.EnsureCapacity(checked(archetype.NonFullChunks.Count + chunks));
+    _reservations.EnsureCapacity(checked(reserved + chunks));
+    rows.EnsureCapacity(checked(rows.Count + chunks));
+    for (var index = 0; index < chunks; index++) {
+      _faults.Before(PreparationStage.NativePayload);
+      // Freed IDs are taken from the end, as publishing does, and then the ones after the last.
+      var position = reserved + index;
+      var id = position < _freeIds.Count
+        ? _freeIds[_freeIds.Count - 1 - position]
+        : checked((uint)(_chunks.Count + position - _freeIds.Count));
+      var reservation = PrepareChunk(archetype, id);
+      _reservations.Add(reservation);
+      rows.Add(new ChunkRows(reservation.Chunk, 0, Math.Min(count - index * capacity, capacity)));
     }
   }
 

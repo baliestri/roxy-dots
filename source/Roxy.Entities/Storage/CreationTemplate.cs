@@ -132,8 +132,11 @@ internal sealed class CreationTemplate {
     return row;
   }
 
-  // Each step copies everything written so far, so the number of copies grows with the logarithm of the rows.
-  private static void Repeat(ReadOnlySpan<byte> value, Span<byte> destination) {
+  /// <summary>
+  ///   Fills the rows of a column with copies of one. Each step copies everything written so far, so the number of
+  ///   copies grows with the logarithm of the rows.
+  /// </summary>
+  internal static void Repeat(ReadOnlySpan<byte> value, Span<byte> destination) {
     value.CopyTo(destination);
     for (var written = value.Length; written < destination.Length; written *= 2) {
       var length = Math.Min(written, destination.Length - written);
