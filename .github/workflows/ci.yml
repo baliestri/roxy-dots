@@ -118,9 +118,6 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Install WebAssembly workload
-        run: dotnet workload install wasm-tools
-
       - name: Restore local .NET tools
         run: dotnet tool restore
 
@@ -194,9 +191,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang zlib1g-dev
-
-      - name: Install WebAssembly workload
-        run: dotnet workload install wasm-tools
 
       - name: Restore solution packages
         run: dotnet restore Roxy.slnx --locked-mode
@@ -388,9 +382,6 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-
-      - name: Install WebAssembly workload
-        run: dotnet workload install wasm-tools
 
       - name: Restore solution packages
         run: dotnet restore Roxy.slnx --locked-mode
