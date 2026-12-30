@@ -70,9 +70,11 @@ internal static class ParallelSmoke {
 
     schedule.Run("Sprout");
     Check(world.EntityCount == 2 * ENTITIES, "A parallel system did not create one entity for each row.");
-    // A creation and an addition for each row, counted once although they were recorded on several threads.
-    Check(world.GetStatistics().CommandsRecorded == recorded + 2L * ENTITIES,
+    // A creation and two additions for each row, counted once although they were recorded on several threads.
+    Check(world.GetStatistics().CommandsRecorded == recorded + 3L * ENTITIES,
       "Commands recorded by a parallel system were not counted once.");
+    Check(CountLinkedToThemselves(world) == ENTITIES,
+      "References recorded by a parallel system did not reach the entities it created.");
 
     schedule.Run("Wilt");
     Check(world.EntityCount == ENTITIES, "A parallel system did not destroy the entities the previous group created.");
@@ -80,6 +82,20 @@ internal static class ParallelSmoke {
     // Both groups in one run leave the World as it was: what the first records exists for the second.
     schedule.Run();
     Check(world.EntityCount == ENTITIES, "A schedule of parallel systems that record did not come full circle.");
+  }
+
+  private static int CountLinkedToThemselves(World world) {
+    var linked = 0;
+    using var scope = world.Query().Read<Link>().Prepare().Read();
+    foreach (var chunk in scope) {
+      var links = chunk.Read<Link>();
+      for (var row = 0; row < links.Length; row++)
+        if (links[row].Target == chunk.Entities[row]) {
+          linked++;
+        }
+    }
+
+    return linked;
   }
 
   private static void Populate(World world) {
