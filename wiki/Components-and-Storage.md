@@ -35,6 +35,8 @@
 - `Set` replaces an existing component and never adds one.
 - Duplicate adds and missing removes or accesses fail rather than behaving as upserts.
 - `Add`, `Remove`, `Create`, and `Destroy` are structural changes: they may move the entity to another chunk.
+- `Destroy`, `Add`, `AddBuffer`, and `Remove` also take a prepared query, and change
+  [every entity it selects](Queries.md#changing-every-entity) at once.
 - `Destroy` leaves the [cleanup components](Cleanup-Components.md) of an entity until they are removed. The entity does
   not exist for `World.Exists` anymore, and `World.IsAwaitingCleanup` tells that it still has some.
 

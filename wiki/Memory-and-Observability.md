@@ -40,6 +40,13 @@
   for each held acquisition, the query it is for and the resources it used, in arrays reused from one batch to
   the next.
 
+## Changes through a query
+
+- [Changing every entity](Queries.md#changing-every-entity) of a query allocates the chunks they move to before it frees
+  the ones they leave. At its peak, the entities that move take twice their memory.
+- A World keeps the lists such a change uses: the chunks it found and the rows it reserved. They are managed arrays,
+  empty until the first change, emptied after each one, and as long as the largest change so far needed.
+
 ## Resources
 
 - Each [resource](Resources.md) is one native allocation of its own, aligned to 64 bytes and owned by the
@@ -76,6 +83,9 @@ Tests measure zero managed allocation, after warm-up, for:
   into chunks with room, and many at once with buffers;
 - recording and playing back [commands that add, replace, or extend buffers](Buffers.md#creating-and-changing-with-commands),
   into chunks with room;
+- counting the entities of a query and finding the only one;
+- adding and removing a component or a [buffer](Buffers.md) through a [query](Queries.md#changing-every-entity), into
+  chunks with room;
 - destroying entities with [cleanup components](Cleanup-Components.md) and removing these, directly and with commands,
   into chunks with room;
 - scheduling and completing [jobs](Jobs.md) of every kind, with dependencies, measured on the calling thread;

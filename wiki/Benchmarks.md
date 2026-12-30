@@ -63,6 +63,12 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
 - **Cleanup components:** destroying entities with two components, directly and with commands, when neither is a
   [cleanup component](Cleanup-Components.md) and when one is, which includes removing it afterwards. Reported per entity.
+- **Changes through a query:** destroying, adding a tag, adding a value, and removing a value of
+  [every entity of a query](Queries.md#changing-every-entity), and adding a value to every other entity of each chunk.
+  Each is done through the query and by traversing it, recording a command for each entity, and playing the commands back.
+  The playback is also timed without the recording. Reported per changed entity.
+- **Questions about a query:** `Count` with and without a component that can be disabled, next to a traversal that counts,
+  and `IsEmpty`. Reported per question, not per entity.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
   changes, and recording and playing back the creation of entities with one component, to compare with the
   immediate equivalent.
@@ -76,9 +82,9 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   must agree before any of them is timed.
 - Only the body is timed; setup, reset, checksums, and statistics snapshots stay outside the interval.
 - Managed bytes are counted on the calling thread only, so they do not include what worker threads allocate.
-- Quick mode uses 1,025 entities or elements and two samples, 100,000 for the parallel runners and parallel
-  jobs, and 1,000 single jobs. The full mode includes chunk-capacity boundaries and one million entities, with
-  seven samples after three warm-ups.
+- Quick mode uses 1,025 entities or elements and two samples, 10,000 for the changes through a query, 100,000 for
+  the parallel runners and parallel jobs, and 1,000 single jobs. The full mode includes chunk-capacity boundaries
+  and one million entities, with seven samples after three warm-ups.
 - The project disables tiered compilation so the fixed warm-ups time optimized code. Dynamic PGO is therefore
   not reflected.
 

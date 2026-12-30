@@ -4,6 +4,10 @@ A command buffer records structural changes as data and applies them later, in o
 while a scope is active; playback is not. That is how a traversal, or a system, schedules changes it cannot
 make itself, including the creation of entities.
 
+Outside a traversal, a change that is the same for every entity of a query needs no buffer: hand the
+[query](Queries.md#changing-every-entity) to `World.Destroy`, `Add`, `AddBuffer`, or `Remove`. It is faster than a command
+for each entity, and applies to all of them or to none. A buffer cannot record such a change.
+
 ## Example
 
 This complete `Program.cs` prepares a query, updates chunks through spans, records structural changes during
