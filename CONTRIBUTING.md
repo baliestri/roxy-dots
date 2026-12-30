@@ -107,8 +107,6 @@ Depending on what you touched, also run:
 | `site/`, `wiki/`, or the changelog template     | `site:validate`                                                                              |
 | Project files or packaging                      | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride`                                    |
 
-`aot:publish` changes lock files for the target runtime; run `roxy:restore` afterwards to restore them.
-
 Without devenv, the commands of each task are in [`devenv.nix`](devenv.nix), and the packages that the smokes need on
 Ubuntu are in [`ci.yml`](.github/workflows/ci.yml). On Windows, publish the smoke with NativeAOT and run it like this,
 for `net8.0` and `net10.0`:
@@ -173,6 +171,9 @@ checks, with `release.yml` handling automated Git Flow versioning and NuGet.org 
 CI runs on pull requests, not again after the merge. A pull request run tests the merge with the target branch as
 it was when the run started, so if `develop` has advanced since then, merge it into your branch and wait for the
 new run before merging. The release workflow validates all of `develop` again before it publishes.
+
+After a merge, `inspection-cache.yml` inspects `develop` and saves the ReSharper caches, which make the inspection of
+the next pull requests faster. The release workflow does not use them.
 
 A change that can behave differently per platform should be run on both before it is merged. Cross-publishing
 from Windows is not a substitute for running on Linux; WSL2 is. Clone the repository inside the Linux file
