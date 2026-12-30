@@ -107,8 +107,6 @@ Depending on what you touched, also run:
 | `site/`, `wiki/`, or the changelog template     | `site:validate`                                                                              |
 | Project files or packaging                      | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride`                                    |
 
-`aot:publish` changes lock files for the target runtime; run `roxy:restore` afterwards to restore them.
-
 Without devenv, the commands of each task are in [`devenv.nix`](devenv.nix), and the packages that the smokes need on
 Ubuntu are in [`ci.yml`](.github/workflows/ci.yml). On Windows, publish the smoke with NativeAOT and run it like this,
 for `net8.0` and `net10.0`:
