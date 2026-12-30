@@ -23,4 +23,19 @@ internal readonly record struct CommandRecord(
   ///   same recording: the one a Create record fills, or the one another record targets.
   /// </summary>
   internal int Deferred { get; init; }
+
+  /// <summary>
+  ///   What to add to the position in the references of the payload to find the creation they stand for. They are written
+  ///   once, by the buffer that recorded them, and only this changes when the record is appended to another one.
+  /// </summary>
+  internal int ReferenceShift { get; init; }
+
+  /// <summary>What the command does.</summary>
+  // Declared here to be stored next to HoldsReferences, so the record has no empty bytes in the middle and stays small.
+  internal CommandKind Kind { get; } = Kind;
+
+  /// <summary>
+  ///   Whether the payload holds handles that <see cref="CommandBuffer.Reference" /> gave out, which playback replaces.
+  /// </summary>
+  internal bool HoldsReferences { get; init; }
 }

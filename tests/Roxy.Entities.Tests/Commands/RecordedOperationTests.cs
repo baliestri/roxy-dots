@@ -240,7 +240,7 @@ public sealed class RecordedOperationTests {
       Assert.Throws<ArgumentOutOfRangeException>(() => world.ApplyRecorded(token,
         Record(CommandKind.AddDefault, entity, default), []));
       Assert.Throws<ArgumentOutOfRangeException>(() => world.ApplyRecorded(token,
-        Record((CommandKind)int.MaxValue, entity, Id<Velocity>(runtime)), []));
+        Record((CommandKind)byte.MaxValue, entity, Id<Velocity>(runtime)), []));
     }
     finally {
       world.Release(token);

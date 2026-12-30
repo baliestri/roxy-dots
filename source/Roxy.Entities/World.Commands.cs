@@ -5,6 +5,7 @@ using Roxy.Entities.Access;
 using Roxy.Entities.Commands;
 using Roxy.Entities.Dispatch;
 using Roxy.Entities.Registration;
+using Roxy.Entities.Serialization;
 using Roxy.Entities.Storage;
 
 namespace Roxy.Entities;
@@ -154,6 +155,23 @@ public sealed partial class World {
     }
 
     return PlaybackError.None;
+  }
+
+  /// <summary>
+  ///   Runs the mapper of a component on what a command that was just applied stored: the value, or the elements it
+  ///   added to a buffer. The column was stamped by the command.
+  /// </summary>
+  internal unsafe void MapReferences(AccessToken token, Entity entity, in CommandRecord record,
+    EntityReferenceMap map) {
+    _access.EnsureActive(token, AccessKind.Structural);
+    var component = _components.Resolve(record.Component);
+    var location = RequireLocation(entity);
+    var chunk = _chunks.Resolve(location.ChunkId);
+    var address = chunk.AddressOf(chunk.Archetype.Layout.GetColumn(component.Id), checked((int)location.Row));
+    var values = component.IsBuffer
+      ? BufferMemory.LastElements((BufferHeader*)address, component.ElementSize, record.PayloadLength)
+      : new Span<byte>((void*)address, record.PayloadLength);
+    component.References?.MapColumn(values, map);
   }
 
   // Adding needs a component to be absent, and everything else needs it to be present.

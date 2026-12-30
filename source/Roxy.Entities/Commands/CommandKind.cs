@@ -3,7 +3,7 @@
 
 namespace Roxy.Entities.Commands;
 
-internal enum CommandKind {
+internal enum CommandKind : byte {
   // Those that add a component come first, because playback asks for them together.
   AddDefault,
   AddValue,

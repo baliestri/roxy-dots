@@ -137,6 +137,10 @@ internal sealed unsafe class BufferMemory {
     return new Span<byte>(ElementsOf(header), (int)bytes);
   }
 
+  /// <summary>The last <paramref name="bytes" /> of the elements of a buffer.</summary>
+  internal static Span<byte> LastElements(BufferHeader* header, int elementSize, int bytes)
+    => new(ElementsOf(header) + ((long)header->Length * elementSize - bytes), bytes);
+
   /// <summary>Allocates a block with a copy of <paramref name="elements" /> that no header owns yet.</summary>
   internal nint Reserve(ReadOnlySpan<byte> elements) {
     var address = Allocate(elements.Length);
