@@ -10,6 +10,12 @@
       },
       "roxy.entities": {
         "type": "Project"
+      },
+      "roxy.entities.transforms": {
+        "type": "Project",
+        "dependencies": {
+          "Roxy.Entities": "[1.0.0, )"
+        }
       }
     }
   }
