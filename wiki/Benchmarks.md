@@ -71,7 +71,8 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   and `IsEmpty`. Reported per question, not per entity.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
   changes, and recording and playing back the creation of entities with one component, to compare with the
-  immediate equivalent.
+  immediate equivalent. The same with a component that holds a handle, which names an entity that exists or
+  [one that the buffer creates](Command-Buffers.md#referring-to-a-deferred-entity).
 - **Creation by number of components:** entities with one, three, and six components, created with `Create` and
   `Add` on the World, by playing a command buffer back, and with a blueprint one by one and all at once, reported
   per entity. The payload growth of each sample counts the chunks allocated on the way.

@@ -4,6 +4,7 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Roxy.Entities.Serialization;
 using static Roxy.Entities.Benchmarks.BenchmarkComponents;
 
 namespace Roxy.Entities.Benchmarks;
@@ -21,6 +22,8 @@ internal static class CommandBenchmarks {
       RunSetPlayback(size, samples);
       RunStructuralPlayback(size, samples);
       RunCreation(size, samples);
+      RunLinks(size, samples, false);
+      RunLinks(size, samples, true);
     }
   }
 
@@ -57,6 +60,57 @@ internal static class CommandBenchmarks {
     if (SumHealth(health) != (long)size * value.Value ||
         world.EntityCount != size) {
       throw new InvalidOperationException("Creation playback did not leave one entity per recorded creation.");
+    }
+  }
+
+  /// <summary>
+  ///   The creation of entities whose component holds a handle, which is looked at when it is recorded. The handle
+  ///   names an entity that exists, or is a reference to the creation before, which playback replaces.
+  /// </summary>
+  [SuppressMessage("ReSharper", "AccessToDisposedClosure",
+    Justification =
+      "BenchmarkMeasurement.Run invokes the delegates synchronously and returns before the buffer is disposed.")]
+  private static void RunLinks(int size, int samples, bool references) {
+    using var world = CreateLinkRuntime().CreateWorld();
+    using var commands = world.CreateCommandBuffer(size * 2, size * Unsafe.SizeOf<Link>());
+    var deferred = new DeferredEntity[size];
+    var existing = world.Create();
+    var name = references ? "reference" : "handle";
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"commands/record-create-link {name} n={size}"), size * 2,
+      samples, commands.Reset, () => RecordLinks(commands, deferred, existing, references),
+      () => commands.GetStatistics().Count, size * 2L, static () => { });
+
+    var observer = new BenchmarkMeasurement.WorldObserver(world, samples);
+    BenchmarkMeasurement.Run(
+      FormattableString.Invariant($"commands/playback-create-link {name} n={size} (may grow payload)"), size * 2,
+      samples, () =>
+      {
+        DestroySpawned(world, commands, deferred);
+        commands.Reset();
+        RecordLinks(commands, deferred, existing, references);
+        observer.Before();
+      }, () => commands.Playback(), () => Applied(commands), size * 2L, observer.After);
+    observer.Report();
+    using var read = world.Read();
+    for (var index = 0; index < size; index++) {
+      var expected = references ? commands.Resolve(deferred[Math.Max(0, index - 1)]) : existing;
+      if (read.Get<Link>(commands.Resolve(deferred[index])).Target != expected) {
+        throw new InvalidOperationException("Playback left a link to another entity.");
+      }
+    }
+  }
+
+  private static Runtime CreateLinkRuntime()
+    => new RuntimeBuilder().RegisterComponent<Link>(nameof(Link))
+      .MapEntityReferences(static (ref Link link, EntityReferenceMap map) => link.Target = map.Map(link.Target))
+      .Build();
+
+  private static void RecordLinks(CommandBuffer commands, DeferredEntity[] deferred, Entity existing,
+    bool references) {
+    for (var index = 0; index < deferred.Length; index++) {
+      deferred[index] = commands.Create();
+      var target = references ? commands.Reference(deferred[Math.Max(0, index - 1)]) : existing;
+      commands.Add(deferred[index], new Link(target));
     }
   }
 

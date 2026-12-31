@@ -389,7 +389,9 @@ target.
       selection.Current = map.Map(selection.Current));
   ```
 
-  It may come before or after the registration. Several functions for one type all run.
+  It may come before or after the registration. Several functions for one type all run. The function must only replace
+  handles with the result of `Map`: [command buffers](Command-Buffers.md#referring-to-a-deferred-entity) run it too, on
+  values that hold references to deferred entities, and from several threads at once in parallel systems.
 
 - A handle to an entity destroyed before the snapshot keeps its old generation, so it still names nothing.
   `default` and handles of a third World are left alone.

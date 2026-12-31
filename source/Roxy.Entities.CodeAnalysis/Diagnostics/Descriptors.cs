@@ -87,8 +87,8 @@ internal static class Descriptors {
       compilationEnd: true);
     Add(builder, DiagnosticIds.OVERSIZED_COMPONENT, "Component does not fit in a chunk",
       "Component '{0}' is larger than 16,368 bytes, or is a buffer whose header and inline elements are larger than 16,320 bytes, so not even one entity with it fits in a chunk");
-    Add(builder, DiagnosticIds.UNMAPPED_REFERENCE, "Entity reference is not mapped by snapshots",
-      "'{0}' holds an Entity that generated code cannot reach, so it still names the source World after a snapshot is restored; map it with RuntimeBuilder.MapEntityReferences",
+    Add(builder, DiagnosticIds.UNMAPPED_REFERENCE, "Entity reference is not mapped",
+      "'{0}' holds an Entity that generated code cannot reach, so it still names the source World after a snapshot is restored, and cannot hold a CommandBuffer.Reference; map it with RuntimeBuilder.MapEntityReferences",
       DiagnosticSeverity.Warning, true);
     Add(builder, DiagnosticIds.INVALID_BUFFER_ELEMENT, "Buffer element is not valid",
       "Buffer element '{0}' must be marked with [BufferElement], must not implement IEnableableComponent, and must not have a negative InlineCapacity");

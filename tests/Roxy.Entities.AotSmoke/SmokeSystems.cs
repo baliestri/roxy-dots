@@ -174,13 +174,14 @@ internal static partial class SmokeSystems {
       => audit.Add(position.Value.X);
   }
 
-  /// <summary>Records, on several threads, the creation of one entity for each position, with a health of its own.</summary>
+  /// <summary>Records, on several threads, the creation of one entity for each position, linked to itself.</summary>
   [System]
   [Parallel]
   internal readonly partial struct SproutSystem : ISystem {
     public void Execute(in Position position, CommandBuffer commands) {
       var sprout = commands.Create();
       commands.Add(sprout, new Health((int)position.Value.X));
+      commands.Add(sprout, new Link(commands.Reference(sprout)));
     }
   }
 

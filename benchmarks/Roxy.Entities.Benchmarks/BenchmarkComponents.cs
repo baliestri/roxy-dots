@@ -63,4 +63,10 @@ internal static class BenchmarkComponents {
   internal struct Health(int value) : IComponent {
     public readonly int Value = value;
   }
+
+  /// <summary>Holds a handle, so recording it looks for a reference.</summary>
+  [Component]
+  internal struct Link(Entity target) : IComponent {
+    public Entity Target = target;
+  }
 }

@@ -274,6 +274,8 @@ public sealed class Halve : IReadChunkWork
 - An entity created with `commands.Create()` is a target only for the `Execute` call that created it. Kept for
   a later call, or passed to `Resolve` after playback, it is refused: the name it had belonged to a buffer of
   one thread, and the run does not keep it. A sequential system has no such limit.
+- `commands.Reference(...)` follows the same rule: the values recorded in that `Execute` call can
+  [refer to the entity](Command-Buffers.md#referring-to-a-deferred-entity), and in any other one recording them throws.
 - If `Execute` throws, nothing the run recorded is added to the buffer; what it held before is untouched. A
   sequential system leaves in the buffer what it recorded up to the row that failed, which has no stable
   meaning across threads.

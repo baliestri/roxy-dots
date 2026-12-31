@@ -37,6 +37,7 @@ internal static class SpawnSmoke {
     Check(world.EntityCount == ENTITIES + players, "Playback created the wrong number of entities.");
     VerifySpawned(world, players);
     VerifyResolution(world);
+    VerifyReferences(world);
     Check(world.RemoveResource<SpawnSettings>() && world.RemoveResource<SpawnStatistics>() &&
           world.GetStatistics() is { ResourceCount: 0, ResourceBytes: 0 }, "Resources were not released.");
   }
@@ -97,6 +98,29 @@ internal static class SpawnSmoke {
     Check(commands.Playback().Succeeded && commands.TryResolve(deferred, out var entity) &&
           !world.Exists(entity) && world.EntityCount == before,
       "A deferred entity destroyed in the same playback must resolve to a dead handle.");
+  }
+
+  // The mappers of the module replace what stands for the leader, wherever generated code reaches it.
+  private static void VerifyReferences(World world) {
+    using var commands = world.CreateCommandBuffer();
+    commands.Create();
+    var leader = commands.Create();
+    var follower = commands.Create();
+    var reference = commands.Reference(leader);
+    commands.Add(follower, new Squad(reference));
+    commands.Add(follower, new Value<Entity>(commands.Reference(follower)));
+    commands.AddBuffer(follower, [new Contact(reference), new Contact(reference)]);
+    commands.AppendToBuffer(follower, new Contact(commands.Reference(follower)));
+    Check(!world.Exists(reference) && commands.Playback().Succeeded, "Playback of recorded references failed.");
+
+    var created = commands.Resolve(leader);
+    var self = commands.Resolve(follower);
+    using var read = world.Read();
+    var contacts = read.GetBuffer<Contact>(self);
+    Check(world.Exists(created) && read.Get<Squad>(self).AllAre(created) &&
+          read.Get<Value<Entity>>(self).Data == self &&
+          contacts.Length == 3 && contacts[1].Target == created && contacts[2].Target == self,
+      "Playback did not replace the references with the entities it created.");
   }
 
   private static void Check(bool condition, string message) {
