@@ -65,4 +65,4 @@ jobs:
         with:
           path: artifacts/resharper
           # The restore step in ci.yml uses the same path and key.
-          key: resharper-${{ runner.os }}-${{ hashFiles('dotnet-tools.json', 'global.json', 'Directory.Packages.props') }}-${{ github.sha }}
+          key: resharper-${{ runner.os }}-${{ hashFiles('dotnet-tools.json', 'global.json', 'Directory.Packages.props', 'Roxy.slnx', '**/*.csproj') }}-${{ github.sha }}
