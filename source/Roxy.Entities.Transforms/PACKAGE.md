@@ -14,6 +14,7 @@ is needed to build. The package brings `Roxy.Entities` with it, including the so
 - `LocalTransform` is relative to the parent, and `WorldTransform` is computed from it, at any depth, only where something
   moved.
 - `Child` lists the children of an entity, and `SurvivesParent` keeps a child whose parent is destroyed.
+- `World.Clone` of an entity copies everything below it.
 - `TransformSystem` brings all of it up to date, once per run, in a schedule or by hand.
 - `TransformModule` registers the components.
 
@@ -33,7 +34,7 @@ schedule.Run(); // the turret has moved with its tank
 ```
 
 The [guide to hierarchies](https://roxy.baliestri.dev/docs/hierarchies) has a complete program, and covers destroying,
-cycles, snapshots, and drawing with an engine.
+cloning, cycles, snapshots, and drawing with an engine.
 
 ## License
 

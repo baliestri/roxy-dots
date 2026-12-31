@@ -124,6 +124,11 @@ has:
 - When memory runs out, `Destroy` throws `OutOfMemoryException`, or its command fails with `ResourceExhausted`, and the
   entity stays alive as it was. Removing the last cleanup component of a destroyed entity needs no memory.
 
+## When the entity is cloned
+
+A [clone](Cloning.md) does not get the cleanup components, because the source still has to release what they hold. The copy
+of a crate is an entity with `Position` and without `Body`, and `CreateBodies` gives it a body of its own.
+
 ## Finding what to release
 
 A [query](Queries.md) that requires a cleanup component selects living and destroyed entities. A filter tells them

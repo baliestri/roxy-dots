@@ -42,14 +42,14 @@ later patch to build.
   markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype. `EntityBlueprint` creates
   entities, one by one or many at once, with all their components from the start. A `[BufferElement]` gives each entity
   a list that grows on its own. An `ICleanupComponent` stays when its entity is destroyed, until a system releases what
-  it holds and removes it.
+  it holds and removes it. `World.Clone` copies an entity, and the ones its `ILinkComponent`s name.
 - **Queries.** Prepared once and traversed over `Span<T>` / `ReadOnlySpan<T>` with explicit read and write
   permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`),
   lookups of components of other entities (`ReadLookup<T>` / `WriteLookup<T>`), changed-chunk filters
   (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`). `Count`, `IsEmpty`, and `Single` answer
   without a loop, and `World.Destroy`, `Add`, `AddBuffer`, and `Remove` change every selected entity, or none when one
   of them refuses.
-- **Command buffers.** Deferred structural changes (`Create`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
+- **Command buffers.** Deferred structural changes (`Create`, `Clone`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
   recorded as data during traversal and played back deterministically in order. A recorded component can refer to an
   entity that the same buffer creates (`Reference`).
 - **Resources.** One value per type owned by a `World` outside its entities, injectable into systems via
