@@ -167,7 +167,7 @@ internal sealed class SelectedRows(ChunkStore store, EntityTable entities) {
 
     // The payload is not cleared between uses, so every bit of the new rows is written: kept or enabled.
     foreach (var (from, to) in plan.EnableCopies) destination.CopyEnabled(to, row, source, from, first, count);
-    foreach (var column in plan.EnableDefaults) destination.Enable(column, row, count);
+    foreach (var column in plan.EnableDefaults) destination.SetEnabled(column, row, count, true);
 
     for (var index = 0; index < count; index++) {
       var entity = source.ReadEntity(first + index);

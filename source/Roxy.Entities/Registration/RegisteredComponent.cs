@@ -38,6 +38,12 @@ internal readonly record struct RegisteredComponent(
   /// </summary>
   internal bool IsCleanup { get; init; }
 
+  /// <summary>
+  ///   Whether the type implements <see cref="ILinkComponent" />, so the entities it names are cloned with the one that has
+  ///   it.
+  /// </summary>
+  internal bool IsLink { get; init; }
+
   /// <summary>Whether each row is a buffer. <see cref="StorageSize" /> is then the header with the inline elements.</summary>
   public bool IsBuffer => _elementSize != 0;
 

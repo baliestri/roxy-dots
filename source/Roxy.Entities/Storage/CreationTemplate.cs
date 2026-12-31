@@ -48,29 +48,6 @@ internal sealed class CreationTemplate {
   /// </summary>
   internal bool HasOutsideBuffers => _outside.Length != 0;
 
-  /// <summary>
-  ///   Finds where the data of a component is. Fails for a tag, for a buffer, and for a component outside the set.
-  /// </summary>
-  internal ColumnLayout RequireColumn(RegisteredComponent component) {
-    if (component.IsTag) {
-      throw new InvalidOperationException("Tags have no data storage.");
-    }
-
-    if (component.IsBuffer) {
-      throw RegisteredComponent.BufferUsedAsValue();
-    }
-
-    return Destination.Layout.TryGetColumn(component.Id, out var column)
-      ? column
-      : throw new InvalidOperationException("Component is not part of the blueprint.");
-  }
-
-  /// <summary>Finds where a buffer is. Fails for one outside the set.</summary>
-  internal ColumnLayout RequireBufferColumn(RegisteredComponent component)
-    => Destination.Layout.TryGetColumn(component.Id, out var column)
-      ? column
-      : throw new InvalidOperationException("Component is not part of the blueprint.");
-
   /// <summary>Reserves the memory outside the chunks of a number of new entities.</summary>
   internal void Reserve(BufferReservations reservations, int count) {
     foreach (var buffer in _outside)

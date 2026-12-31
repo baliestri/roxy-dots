@@ -76,17 +76,17 @@ internal sealed class ChunkDescriptor {
     *address = enabled ? (byte)(*address | bit) : (byte)(*address & ~bit);
   }
 
-  /// <summary>Enables a component in consecutive rows, which may be ones that are about to be written.</summary>
-  internal unsafe void Enable(EnableColumnLayout column, int first, int count) {
+  /// <summary>Sets the bits of consecutive rows, which may be ones that are about to be published.</summary>
+  internal unsafe void SetEnabled(EnableColumnLayout column, int first, int count, bool enabled) {
     var end = first + count;
-    for (; first < end && (first & 7) != 0; first++) SetEnabled(column, first, true);
+    for (; first < end && (first & 7) != 0; first++) SetEnabled(column, first, enabled);
     var bytes = end - first >> 3;
     if (bytes > 0) {
-      new Span<byte>(EnableByte(column, first), bytes).Fill(byte.MaxValue);
+      new Span<byte>(EnableByte(column, first), bytes).Fill(enabled ? byte.MaxValue : byte.MinValue);
       first += bytes << 3;
     }
 
-    for (; first < end; first++) SetEnabled(column, first, true);
+    for (; first < end; first++) SetEnabled(column, first, enabled);
   }
 
   /// <summary>Copies the state of consecutive rows from another chunk.</summary>
@@ -120,6 +120,14 @@ internal sealed class ChunkDescriptor {
 
   internal unsafe BufferHeader* BufferAt(in BufferColumnLayout column, int row)
     => (BufferHeader*)(Payload.Address + column.Offset + checked(row * column.RowSize));
+
+  /// <summary>The entities of consecutive rows, which may be ones that are about to be published.</summary>
+  internal unsafe Span<Entity> EntitiesAt(int first, int count) {
+    ArgumentOutOfRangeException.ThrowIfNegative(first);
+    ArgumentOutOfRangeException.ThrowIfNegative(count);
+    ArgumentOutOfRangeException.ThrowIfGreaterThan(count, Archetype.Layout.Capacity - first);
+    return new Span<Entity>((void*)EntityAddress(first), count);
+  }
 
   internal unsafe void WriteEntity(int row, Entity entity)
     => Unsafe.Write((void*)EntityAddress(row), entity);

@@ -59,6 +59,7 @@ public sealed partial class RuntimeBuilder {
       ElementSize = elementSize,
       InlineCapacity = capacity,
       IsCleanup = default(T) is ICleanupComponent,
+      IsLink = default(T) is ILinkComponent,
       LayoutHash = layoutHash
     });
     return this;

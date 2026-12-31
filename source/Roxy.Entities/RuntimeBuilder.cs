@@ -79,9 +79,9 @@ public sealed partial class RuntimeBuilder {
   }
 
   /// <summary>
-  ///   Tells snapshots how to map the <see cref="Entity" /> handles held by <typeparamref name="T" />, a component or a
-  ///   resource, when a World is restored. Modules call it for the types they register. It may come before or after
-  ///   the registration of the type, and mappers added for the same type all run, in order.
+  ///   Tells snapshots, command buffers, and <see cref="World.Clone" /> how to find the <see cref="Entity" /> handles held
+  ///   by <typeparamref name="T" />, a component or a resource. Modules call it for the types they register. It may come
+  ///   before or after the registration of the type, and mappers added for the same type all run, in order.
   /// </summary>
   public RuntimeBuilder MapEntityReferences<T>(EntityReferenceMapper<T> mapper) where T : unmanaged {
     ArgumentNullException.ThrowIfNull(mapper);
@@ -118,14 +118,26 @@ public sealed partial class RuntimeBuilder {
     return this;
   }
 
-  /// <summary>Creates the runtime and closes this builder, which accepts no further calls.</summary>
+  /// <summary>
+  ///   Creates the runtime and closes this builder, which accepts no further calls. Fails when a type that implements
+  ///   <see cref="ILinkComponent" /> has no mapper; see <see cref="MapEntityReferences{T}" />.
+  /// </summary>
   public Runtime Build() {
     ThrowIfBuilt();
     // Mappers may be added before or after their type, so they are matched only now.
     var components =
       new Dictionary<object, RegisteredComponent>(_byType.Count + 1, ReferenceEqualityComparer.Instance);
-    foreach (var (key, component) in _byType)
-      components.Add(key, component with { References = _references.GetValueOrDefault(component.Type) });
+    foreach (var (key, component) in _byType) {
+      var references = _references.GetValueOrDefault(component.Type);
+      if (component.IsLink &&
+          (references is null || component.IsTag)) {
+        throw new InvalidOperationException(
+          $"'{component.DisplayName}' implements ILinkComponent, but it has no entity reference mapper. Add one with RuntimeBuilder.MapEntityReferences.");
+      }
+
+      components.Add(key, component with { References = references });
+    }
+
     // Last, so that the identifiers of the application do not depend on it.
     components.Add(ComponentKey<AwaitingCleanup>.Value, new RegisteredComponent(typeof(AwaitingCleanup),
       new ComponentTypeId(checked(_byType.Count + 1)), 0, true, AWAITING_CLEANUP));
@@ -171,6 +183,7 @@ public sealed partial class RuntimeBuilder {
     _byType.Add(key, new RegisteredComponent(typeof(T), id, size, isTag, displayName) {
       IsEnableable = default(T) is IEnableableComponent,
       IsCleanup = default(T) is ICleanupComponent,
+      IsLink = default(T) is ILinkComponent,
       LayoutHash = layoutHash
     });
     return this;
