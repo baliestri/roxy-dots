@@ -186,6 +186,31 @@ var parents = world.Query().All<Child>().None<AwaitingCleanup>().Prepare();
 world.Destroy(parents);
 ```
 
+## Cloning
+
+`world.Clone(tank)` and `commands.Clone(tank)` [copy](Cloning.md) the tank with everything below it, because `Child` says
+that the children belong to it. The next run of the system attaches the copied turret to the copied tank. Until then, the
+copies have the `WorldTransform` of their sources.
+
+```csharp
+var copy = commands.Clone(tank);
+commands.Set(copy, LocalTransform.Identity with { Position = spawnPoint });
+```
+
+- Cloning a turret copies it with its weapon. The copy keeps its `Parent`, so it becomes another child of the same tank.
+- `SurvivesParent` is copied like any component.
+
+What is copied is the hierarchy **as the last run left it**, because `Child` is only brought up to date then. In a schedule,
+the commands of a group are applied before a later group with `TransformSystem`, so this only concerns changes of the same
+run. Do not clone a hierarchy in the run that creates it:
+
+| Since the last run, a child was      | When its parent is cloned                                   |
+| ------------------------------------ | ----------------------------------------------------------- |
+| attached, or created with its parent | it is not cloned                                            |
+| destroyed                            | it is not cloned                                            |
+| detached                             | it is cloned, without a parent                              |
+| moved to another parent              | it is cloned, and its copy is attached to that other parent |
+
 ## What is refused
 
 Both are found before the system changes anything, and stop the [schedule](Schedules.md) like any exception. Every run

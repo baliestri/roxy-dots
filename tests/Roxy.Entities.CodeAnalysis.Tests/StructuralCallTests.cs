@@ -27,6 +27,8 @@ public sealed class StructuralCallTests {
   [InlineData("services.World.AddBuffer<Item>(entity, [new Item()]);",
     "services.World.AddBuffer<Item>(entity, [new Item()])")]
   [InlineData("services.World.Remove<Health>(entity);", "services.World.Remove<Health>(entity)")]
+  [InlineData("services.World.Clone(entity);", "services.World.Clone(entity)")]
+  [InlineData("services.World.CloneMany(entity, 3).Dispose();", "services.World.CloneMany(entity, 3)")]
   [InlineData("services.World.Destroy(services.Query);", "services.World.Destroy(services.Query)")]
   [InlineData("services.World.Add<Health>(services.Query);", "services.World.Add<Health>(services.Query)")]
   [InlineData("services.World.Add(services.Query, new Health());",
@@ -65,6 +67,8 @@ public sealed class StructuralCallTests {
   // Recording a creation is the supported way to create an entity from a system.
   [InlineData("services.Commands.Create();")]
   [InlineData("services.Commands.Add(services.Commands.Create(), new Health());")]
+  [InlineData("services.Commands.Clone(entity);")]
+  [InlineData("services.Commands.Clone(services.Commands.Clone(entity));")]
   [InlineData("_ = services.World.HasResource<Health>();")]
   [InlineData("using var read = services.World.Read();")]
   [InlineData("_ = services.World.Exists(entity);")]

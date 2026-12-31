@@ -189,6 +189,9 @@ using (var created = patrol.CreateMany(1_000))
 }
 ```
 
+A [clone](Cloning.md) has its own copy of every buffer. An element that implements `ILinkComponent` names entities that
+belong to the one with the buffer, such as the wheels of a car, and these are cloned too.
+
 ## Inline capacity
 
 The first elements of each buffer live in the chunk, next to the other components of the entity. When they do not fit,
@@ -214,7 +217,7 @@ when they fit there.
 - `World.GetStatistics()` reports `BufferBlockCount` and `BufferBytes`: how many buffers are outside their chunks, and
   how many bytes they take.
 - When memory runs out, the call throws `OutOfMemoryException` and the buffer stays as it was. A command fails with
-  `ResourceExhausted`, and a blueprint creates nothing.
+  `ResourceExhausted`, and a blueprint or a clone creates nothing.
 
 ## Snapshots
 

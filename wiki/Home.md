@@ -9,6 +9,7 @@ and where it is going; these pages describe how each part behaves today.
 | [Components and storage](Components-and-Storage.md)        | Components, tags, entities, blueprints, Worlds, access scopes, ownership                                      |
 | [Buffers](Buffers.md)                                      | A list of elements per entity, inside the chunk or outside it                                                 |
 | [Cleanup components](Cleanup-Components.md)                | Releasing what is outside the World when an entity is destroyed                                               |
+| [Cloning](Cloning.md)                                      | Copies of an entity and of the ones that belong to it                                                         |
 | [Queries](Queries.md)                                      | Prepared queries, permissions, chunk traversal, column handles, lookups                                       |
 | [Command buffers](Command-Buffers.md)                      | Recording structural changes, including entity creation, and playing them back                                |
 | [Resources](Resources.md)                                  | One value per type owned by a World, outside its entities                                                     |

@@ -70,7 +70,13 @@ public sealed class QueryCommandModelTests {
       model.Add(entity, default);
       handles.Add(entity);
     }
-    else if (roll < 22) {
+    else if (roll < 18) {
+      var source = PickAlive(random, model);
+      var entity = world.Clone(source);
+      model.Add(entity, model[source]);
+      handles.Add(entity);
+    }
+    else if (roll < 25) {
       var entity = PickAlive(random, model);
       world.Destroy(entity);
       model.Remove(entity);

@@ -11,7 +11,8 @@ namespace Roxy.Entities.Benchmarks;
 ///   One run of the transform system over entities without parents, hierarchies of four, one parent of all the others,
 ///   and one deep chain, when nothing
 ///   moved, when one in a hundred did, and when all did. A loop over arrays that computes everything, parents first, is
-///   the reference. Then attaching every child, and destroying every parent. All of them are reported per entity.
+///   the reference. Then attaching every child, destroying every parent, and cloning a hierarchy of four. All of them are
+///   reported per entity.
 /// </summary>
 [SuppressMessage("ReSharper", "AccessToDisposedClosure",
   Justification =
@@ -104,6 +105,14 @@ internal static class HierarchyBenchmarks {
       system.Run();
       for (var index = 0; index < size; index += MEMBERS) world.Destroy(entities[index]);
     }, system.Run, () => world.EntityCount + world.GetStatistics().AwaitingCleanupCount, 0, static () => { });
+    // The next run of the system is not part of it.
+    BenchmarkMeasurement.Run(FormattableString.Invariant($"hierarchy/small clone n={size}"), size, samples, () =>
+      {
+        Clear();
+        entities = Populate(world, MEMBERS, reference);
+        system.Run();
+      }, () => world.CloneMany(entities[0], size / MEMBERS).Dispose(), () => world.EntityCount, size + MEMBERS,
+      static () => { });
 
     void Clear() {
       world.Destroy(everything);

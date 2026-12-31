@@ -81,6 +81,8 @@ Tests measure zero managed allocation, after warm-up, for:
   into chunks with room;
 - creating entities from a [blueprint](Components-and-Storage.md#creating-with-components), one by one or many at once,
   into chunks with room, and many at once with buffers;
+- [cloning](Cloning.md) an entity, with and without others that belong to it, one by one, many at once, and with commands,
+  into chunks with room;
 - recording and playing back [commands that add, replace, or extend buffers](Buffers.md#creating-and-changing-with-commands),
   into chunks with room;
 - counting the entities of a query and finding the only one;

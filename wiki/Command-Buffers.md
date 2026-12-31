@@ -227,6 +227,23 @@ The function runs on a copy of a value that may hold a reference as it is record
 does not run for other values. If it throws at playback, the result is `Unexpected` at that command and the exception is
 rethrown; the component stays on the entity with the handle that names nothing.
 
+### Cloning
+
+`Clone(source)` records a [copy](Cloning.md) of an entity, with the ones that belong to it. It returns a `DeferredEntity`
+like `Create`, so later commands can change the copy, `Reference` gives a handle to it, and `Resolve` finds it:
+
+```csharp
+var copy = commands.Clone(tank);
+commands.Set(copy, new Position { Value = spawnPoint });
+```
+
+- The source is an `Entity` or a `DeferredEntity`. It is read at playback, so the copy has what earlier commands did to it,
+  and nothing of what later ones do.
+- It is one command without payload, and counts as one in `AppliedCount`, however many entities it creates.
+- Playback fails with `EntityNotAlive` when the source is not alive by then, or
+  [awaits cleanup](Cleanup-Components.md#when-the-entity-is-destroyed). A clone that fails creates nothing.
+- An `Add` recorded right after it moves the copy, as for an entity that exists. It does not join it.
+
 ### Creating with components in one step
 
 Playback applies a creation and the `Add` and `AddBuffer` commands recorded right after it for the same entity in one step. The
@@ -256,8 +273,8 @@ commands.SetEnabled<Shield>(enemy, false); // any other command ends the group
 
 ## Capacity
 
-- Capacities passed to `CreateCommandBuffer` and `EnsureCapacity` are absolute totals with a minimum of eight
-  elements per array; they never shrink. A creation is one command and needs no payload. The payload of a command on a
+- Capacities passed to `CreateCommandBuffer` and `EnsureCapacity` are absolute totals with a minimum of eight elements
+  per array; they never shrink. A creation or a clone is one command and needs no payload. The payload of a command on a
   buffer is the size of its elements.
 - `Reset` keeps capacity and clears the recorded commands and `LastResult`.
 

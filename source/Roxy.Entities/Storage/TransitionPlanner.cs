@@ -50,6 +50,31 @@ internal sealed class TransitionPlanner {
     return Publish(key, source, CollectionsMarshal.AsSpan(ids));
   }
 
+  /// <summary>
+  ///   Where the copies of a living entity go: its archetype, without the cleanup components. The columns of the
+  ///   destination are the ones that are copied, in the same order.
+  /// </summary>
+  internal TransitionPlan Clone(Archetype source) {
+    _registry.Validate(source);
+    // The other key that no component has.
+    var key = (source.Id, default(ComponentTypeId).Value, true);
+    if (_cache.TryGetValue(key, out var existing)) {
+      return existing;
+    }
+
+    if (source.IsAwaitingCleanup) {
+      throw new InvalidOperationException("Archetype awaits cleanup.");
+    }
+
+    var ids = new List<ComponentTypeId>(source.Signature.Ids.Length);
+    foreach (var id in source.Signature.Ids)
+      if (!_registry.Resolve(id).IsCleanup) {
+        ids.Add(id);
+      }
+
+    return Publish(key, source, CollectionsMarshal.AsSpan(ids));
+  }
+
   private TransitionPlan GetOrCreate(Archetype source, RegisteredComponent component, bool add) {
     _registry.Validate(source);
     var local = _registry.Resolve(component.Id);

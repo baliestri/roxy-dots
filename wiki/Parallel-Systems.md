@@ -271,9 +271,9 @@ public sealed class Halve : IReadChunkWork
   sequence the same system records without `[Parallel]`. The buffer ends the same with any number of threads,
   so playing it back gives the same World.
 - What was in the buffer before the run stays before, and what is recorded afterwards comes after.
-- An entity created with `commands.Create()` is a target only for the `Execute` call that created it. Kept for
-  a later call, or passed to `Resolve` after playback, it is refused: the name it had belonged to a buffer of
-  one thread, and the run does not keep it. A sequential system has no such limit.
+- An entity created with `commands.Create()` or [`commands.Clone(...)`](Cloning.md#from-a-system) is a target only for
+  the `Execute` call that created it. Kept for a later call, or passed to `Resolve` after playback, it is refused: the
+  name it had belonged to a buffer of one thread, and the run does not keep it. A sequential system has no such limit.
 - `commands.Reference(...)` follows the same rule: the values recorded in that `Execute` call can
   [refer to the entity](Command-Buffers.md#referring-to-a-deferred-entity), and in any other one recording them throws.
 - If `Execute` throws, nothing the run recorded is added to the buffer; what it held before is untouched. A

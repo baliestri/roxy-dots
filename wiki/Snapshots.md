@@ -391,7 +391,8 @@ target.
 
   It may come before or after the registration. Several functions for one type all run. The function must only replace
   handles with the result of `Map`: [command buffers](Command-Buffers.md#referring-to-a-deferred-entity) run it too, on
-  values that hold references to deferred entities, and from several threads at once in parallel systems.
+  values that hold references to deferred entities, and from several threads at once in parallel systems. So does
+  [cloning](Cloning.md#what-belongs-to-an-entity), to find the entities that belong to one and to name their copies.
 
 - A handle to an entity destroyed before the snapshot keeps its old generation, so it still names nothing.
 - [Hierarchies](Hierarchies.md#snapshots) are handles inside components too, and are restored with them.

@@ -206,22 +206,22 @@ internal static class CreationBenchmarks {
     => size * (size - 1L) / 2;
 
   [Component]
-  private struct Scale(float value) : IComponent {
-    [SuppressMessage("ReSharper", "UnusedMember.Local",
+  internal struct Scale(float value) : IComponent {
+    [SuppressMessage("ReSharper", "UnusedMember.Global",
       Justification = "The value is only written, to give the component a column.")]
     public float Value = value;
   }
 
   [Component]
-  private struct Lifetime(float value) : IComponent {
-    [SuppressMessage("ReSharper", "UnusedMember.Local",
+  internal struct Lifetime(float value) : IComponent {
+    [SuppressMessage("ReSharper", "UnusedMember.Global",
       Justification = "The value is only written, to give the component a column.")]
     public float Value = value;
   }
 
   [Component]
-  private struct Team(int value) : IComponent {
-    [SuppressMessage("ReSharper", "UnusedMember.Local",
+  internal struct Team(int value) : IComponent {
+    [SuppressMessage("ReSharper", "UnusedMember.Global",
       Justification = "The value is only written, to give the component a column.")]
     public int Value = value;
   }
