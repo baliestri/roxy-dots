@@ -43,8 +43,8 @@ public sealed partial class CommandBuffer {
 
         PlaybackError error;
         try {
-          if (record.Kind == CommandKind.Create) {
-            error = ApplyCreate(token, in record);
+          if (record.Kind is CommandKind.Create or CommandKind.Clone) {
+            error = record.Kind == CommandKind.Create ? ApplyCreate(token, in record) : ApplyClone(token, in record);
           }
           else {
             var resolved = ResolveTarget(in record);
@@ -59,7 +59,8 @@ public sealed partial class CommandBuffer {
           return Finish(new PlaybackResult(applied, index, error), CommandBufferState.Faulted);
         }
 
-        if (record.HoldsReferences) {
+        // The reference of a clone is its source, not part of a value.
+        if (record is { HoldsReferences: true, Kind: not CommandKind.Clone }) {
           MapApplied(token, in record);
         }
 

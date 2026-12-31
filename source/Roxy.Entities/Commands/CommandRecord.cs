@@ -20,7 +20,8 @@ internal readonly record struct CommandRecord(
 ) {
   /// <summary>
   ///   Zero when the record targets <see cref="Entity" />. Otherwise the one-based position of a creation of the
-  ///   same recording: the one a Create record fills, or the one another record targets.
+  ///   same recording: the one a Create or Clone record fills, or the one another
+  ///   record targets.
   /// </summary>
   internal int Deferred { get; init; }
 
@@ -35,7 +36,8 @@ internal readonly record struct CommandRecord(
   internal CommandKind Kind { get; } = Kind;
 
   /// <summary>
-  ///   Whether the payload holds handles that <see cref="CommandBuffer.Reference" /> gave out, which playback replaces.
+  ///   Whether the payload holds handles that <see cref="CommandBuffer.Reference" /> gave out, which playback replaces. In
+  ///   a clone, <see cref="Entity" /> is one.
   /// </summary>
   internal bool HoldsReferences { get; init; }
 }

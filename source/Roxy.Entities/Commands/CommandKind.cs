@@ -15,5 +15,6 @@ internal enum CommandKind : byte {
   Enable,
   Disable,
   SetBuffer,
-  AppendToBuffer
+  AppendToBuffer,
+  Clone
 }

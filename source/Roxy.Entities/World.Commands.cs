@@ -158,6 +158,22 @@ public sealed partial class World {
   }
 
   /// <summary>
+  ///   Clones an entity for a recorded command, under an already active structural token. Fails without creating anything
+  ///   when it is not alive.
+  /// </summary>
+  internal PlaybackError CloneRecorded(AccessToken token, Entity source, out Entity copy) {
+    ValidateCreation(token);
+    copy = default;
+    // The handle was validated when it was recorded, or comes from a creation of the same buffer.
+    if (!Exists(source)) {
+      return PlaybackError.EntityNotAlive;
+    }
+
+    copy = CloneUnderAccess(source, RequireLocation(source));
+    return PlaybackError.None;
+  }
+
+  /// <summary>
   ///   Runs the mapper of a component on what a command that was just applied stored: the value, or the elements it
   ///   added to a buffer. The column was stamped by the command.
   /// </summary>
