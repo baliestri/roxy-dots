@@ -68,6 +68,12 @@ later patch to build.
 - **Compile-time diagnostics.** `ROXY` errors for contract violations, warnings for concrete safety or cost pitfalls
   (such as structural calls inside `Execute` or oversized components), and automatic declaration code fixes.
 
+## Related packages
+
+- [`Roxy.Entities.Transforms`](https://www.nuget.org/packages/Roxy.Entities.Transforms): parents, children, and world
+  transforms.
+- [`Roxy.Entities.Godot`](https://www.nuget.org/packages/Roxy.Entities.Godot): crowds in Godot C# projects.
+
 ## Quick start
 
 ```csharp
@@ -200,6 +206,7 @@ public readonly partial struct MoveSystem(float speed) : ISystem
 - [Schedules](https://roxy.baliestri.dev/docs/schedules)
 - [Parallel systems](https://roxy.baliestri.dev/docs/parallel-systems)
 - [Jobs](https://roxy.baliestri.dev/docs/jobs)
+- [Hierarchies](https://roxy.baliestri.dev/docs/hierarchies)
 - [Native collections and allocators](https://roxy.baliestri.dev/docs/native-collections)
 - [Snapshots](https://roxy.baliestri.dev/docs/snapshots)
 - [Diagnostics reference](https://roxy.baliestri.dev/docs/diagnostics)

@@ -91,6 +91,15 @@ pack Roxy.Entities \
 if grep -Eq 'GodotSharp|Stride' <<<"$nuspec"; then
   fail "'${nupkg}' must not depend on an engine."
 fi
+if grep -Fq 'Roxy.Entities.Transforms' <<<"$nuspec"; then
+  fail "'${nupkg}' must not depend on the package of hierarchies."
+fi
 
 pack Roxy.Entities.Godot
 require_runtime "$expected_version"
+
+pack Roxy.Entities.Transforms
+require_runtime "$expected_version"
+if grep -Eq 'GodotSharp|Stride' <<<"$nuspec"; then
+  fail "'${nupkg}' must not depend on an engine."
+fi

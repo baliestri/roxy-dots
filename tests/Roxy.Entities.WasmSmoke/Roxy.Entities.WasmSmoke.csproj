@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../source/Roxy.Entities/Roxy.Entities.csproj" />
+    <ProjectReference Include="../../source/Roxy.Entities.Transforms/Roxy.Entities.Transforms.csproj" />
     <ProjectReference Include="../../source/Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

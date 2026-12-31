@@ -16,6 +16,7 @@ and where it is going; these pages describe how each part behaves today.
 | [Schedules](Schedules.md)                                  | Running systems in ordered groups, with declared order, concurrent groups, and commands played back per group |
 | [Parallel systems](Parallel-Systems.md)                    | A worker pool, systems whose chunks run on several threads, and what they must not share                      |
 | [Jobs](Jobs.md)                                            | Work scheduled on the worker pool apart from any World, with handles and dependencies                         |
+| [Hierarchies](Hierarchies.md)                              | Entities that have a parent, move with it, and are destroyed with it, in a package of its own                 |
 | [Native collections and allocators](Native-Collections.md) | Arrays, lists, hash maps, and queues in native memory, and the allocators behind them                         |
 | [Snapshots](Snapshots.md)                                  | Saving a World to bytes and restoring it, including entities stored inside components                         |
 | [Godot](Godot.md)                                          | Drawing crowds of entities in Godot C# projects through `MultiMesh`                                           |

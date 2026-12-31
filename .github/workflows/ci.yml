@@ -130,13 +130,15 @@ jobs:
       - name: Restore ReSharper caches
         # inspection-cache.yml saves them from develop. Only a pull request uses them: the validation before a release
         # inspects everything again.
+        # The key has the projects too: with the caches of a solution without a new project, the inspection could not
+        # resolve what that project references, and reported hundreds of errors.
         if: github.event_name == 'pull_request'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: artifacts/resharper
-          key: resharper-${{ runner.os }}-${{ hashFiles('dotnet-tools.json', 'global.json', 'Directory.Packages.props') }}-${{ github.sha }}
+          key: resharper-${{ runner.os }}-${{ hashFiles('dotnet-tools.json', 'global.json', 'Directory.Packages.props', 'Roxy.slnx', '**/*.csproj') }}-${{ github.sha }}
           restore-keys: |
-            resharper-${{ runner.os }}-${{ hashFiles('dotnet-tools.json', 'global.json', 'Directory.Packages.props') }}-
+            resharper-${{ runner.os }}-${{ hashFiles('dotnet-tools.json', 'global.json', 'Directory.Packages.props', 'Roxy.slnx', '**/*.csproj') }}-
 
       - name: Run ReSharper InspectCode
         run: ./.github/scripts/inspect.sh

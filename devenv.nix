@@ -134,9 +134,10 @@ in
       task "Run the benchmarks in the quick mode" "dotnet run --project ${benchmarks} -c Release -- --quick";
     "roxy:benchmark-full" =
       task "Run the benchmarks in the full mode" "dotnet run --project ${benchmarks} -c Release";
-    "roxy:pack" = task "Pack Roxy.Entities and Roxy.Entities.Godot into artifacts/packages" ''
+    "roxy:pack" = task "Pack the packages of the solution into artifacts/packages" ''
       dotnet pack source/Roxy.Entities/Roxy.Entities.csproj -c Release -o artifacts/packages
       dotnet pack source/Roxy.Entities.Godot/Roxy.Entities.Godot.csproj -c Release -o artifacts/packages
+      dotnet pack source/Roxy.Entities.Transforms/Roxy.Entities.Transforms.csproj -c Release -o artifacts/packages
     '';
     "site:dev" = task "Serve the site with the wiki on disk, and reload it when the site changes" (
       inSite "pnpm run dev"

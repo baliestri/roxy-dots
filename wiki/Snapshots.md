@@ -394,6 +394,7 @@ target.
   values that hold references to deferred entities, and from several threads at once in parallel systems.
 
 - A handle to an entity destroyed before the snapshot keeps its old generation, so it still names nothing.
+- [Hierarchies](Hierarchies.md#snapshots) are handles inside components too, and are restored with them.
   `default` and handles of a third World are left alone.
 - `SnapshotOptions.MapEntityReferences = false` leaves every handle as it was saved.
 

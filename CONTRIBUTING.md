@@ -25,12 +25,14 @@ SDK of devenv is read-only, so there the workload goes to `~/.dotnet`.
 ```text
 source/
   Roxy.Entities                 runtime: storage, queries, command buffers, declaration contracts
+  Roxy.Entities.Transforms      hierarchies and world transforms, packed separately
   Roxy.Entities.Godot           Godot integration, packed separately: draws crowds through MultiMesh
   Roxy.Entities.Stride          Stride integration, packed separately: draws crowds through one instanced model
   Roxy.Entities.CodeAnalysis    source generator and analyzers (netstandard2.0)
   Roxy.Entities.CodeAnalysis.CodeFixes   automatic fixes for the diagnostics (netstandard2.0)
 tests/
   Roxy.Entities.Tests           runtime tests
+  Roxy.Entities.Transforms.Tests   tests of the package of hierarchies
   Roxy.Entities.Godot.Tests     Godot package tests that need no engine
   Roxy.Entities.Godot.Smoke     Godot project run by real engines; outside the solution
   Roxy.Entities.Stride.Tests    Stride package tests that need no engine
@@ -98,14 +100,14 @@ The task inspects and cleans up only the C# files that differ from the last comm
 
 Depending on what you touched, also run:
 
-| Change                                          | Task                                                                                         |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Runtime, generator, or the smoke itself         | `aot:smoke`, then `aot:publish`, which publishes for the system it runs on, and `wasm:smoke` |
-| A hot path, or the benchmarks                   | `roxy:benchmark` (or `roxy:benchmark-full` for the full mode)                                |
-| `Roxy.Entities.Godot`, or its smoke             | `godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once)                                  |
-| `Roxy.Entities.Stride`, its tests, or its smoke | `stride:validate`, then `stride:smoke` (Linux x64)                                           |
-| `site/`, `wiki/`, or the changelog template     | `site:validate`                                                                              |
-| Project files or packaging                      | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride`                                    |
+| Change                                                              | Task                                                                                         |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Runtime, generator, `Roxy.Entities.Transforms`, or the smoke itself | `aot:smoke`, then `aot:publish`, which publishes for the system it runs on, and `wasm:smoke` |
+| A hot path, or the benchmarks                                       | `roxy:benchmark` (or `roxy:benchmark-full` for the full mode)                                |
+| `Roxy.Entities.Godot`, or its smoke                                 | `godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once)                                  |
+| `Roxy.Entities.Stride`, its tests, or its smoke                     | `stride:validate`, then `stride:smoke` (Linux x64)                                           |
+| `site/`, `wiki/`, or the changelog template                         | `site:validate`                                                                              |
+| Project files or packaging                                          | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride`                                    |
 
 Without devenv, the commands of each task are in [`devenv.nix`](devenv.nix), and the packages that the smokes need on
 Ubuntu are in [`ci.yml`](.github/workflows/ci.yml). On Windows, publish the smoke with NativeAOT and run it like this,
