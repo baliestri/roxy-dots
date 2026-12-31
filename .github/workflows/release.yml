@@ -216,8 +216,12 @@ jobs:
           global-json-file: global.json
 
       - name: Restore package projects
-        # Roxy.Entities.Godot references every other packed project.
-        run: dotnet restore source/Roxy.Entities.Godot/Roxy.Entities.Godot.csproj --locked-mode
+        # Each of them references the runtime and what it is packed with.
+        run: |
+          set -euo pipefail
+          for project in Roxy.Entities.Godot Roxy.Entities.Transforms; do
+            dotnet restore "source/${project}/${project}.csproj" --locked-mode
+          done
 
       - name: Pack NuGet packages from Git tag metadata
         env:
@@ -267,7 +271,7 @@ jobs:
           VERSION: ${{ needs.preflight.outputs.version }}
         run: |
           set -euo pipefail
-          for package_id in Roxy.Entities Roxy.Entities.Godot; do
+          for package_id in Roxy.Entities Roxy.Entities.Godot Roxy.Entities.Transforms; do
             dotnet nuget push "artifacts/packages/${package_id}.${VERSION#v}.nupkg" \
               --api-key "$NUGET_TOKEN" \
               --source https://api.nuget.org/v3/index.json \
@@ -286,7 +290,7 @@ jobs:
             echo "::error::Secret 'NUGET_API_KEY' is empty while explicit API Key fallback mode is enabled."
             exit 1
           fi
-          for package_id in Roxy.Entities Roxy.Entities.Godot; do
+          for package_id in Roxy.Entities Roxy.Entities.Godot Roxy.Entities.Transforms; do
             dotnet nuget push "artifacts/packages/${package_id}.${VERSION#v}.nupkg" \
               --api-key "$NUGET_FALLBACK_KEY" \
               --source https://api.nuget.org/v3/index.json \
