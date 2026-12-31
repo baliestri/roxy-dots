@@ -20,7 +20,8 @@ using (var scope = movement.Write())
 ```
 
 A complete program that combines a query with a command buffer is on the
-[command buffers](Command-Buffers.md) page.
+[command buffers](Command-Buffers.md) page. A query can also [answer questions](#counting-and-finding) and
+[change all of its entities](#changing-every-entity) without a loop.
 
 ## Selection and access
 
@@ -226,3 +227,119 @@ decided row by row:
 - A chunk without any selected row is not delivered.
 - `chunk.Count`, `chunk.Entities`, and `chunk.TryRead` do not depend on the state: a disabled component is
   still stored, so its span is there.
+
+## Counting and finding
+
+A prepared query answers three questions without a loop:
+
+```csharp
+var enemies = world.Query().All<Enemy>().Prepare();
+var players = world.Query().All<Player>().Prepare();
+
+int alive = enemies.Count();
+bool cleared = enemies.IsEmpty();
+Entity player = players.Single();
+```
+
+- The answer is what a traversal that began now would select, with [change filters](#change-filters) and
+  [disabled components](#components-that-can-be-disabled).
+- `Single` throws `InvalidOperationException` when the query selects no entity, and when it selects more than one. Ask
+  `IsEmpty` first when there may be none.
+- Asking does not count as a traversal. A change filter delivers the same chunks afterwards.
+- A question works for a query that declares writes, because it hands out no component. It fails while the World is
+  written or changed.
+- A query that requires a [cleanup component](Cleanup-Components.md#finding-what-to-release) also counts the entities
+  that await cleanup, and `Single` may return one.
+- `IsEmpty` stops at the first selected entity. `Count` adds the number of entities of each chunk, and only looks at
+  single entities when the query has a term that can be disabled.
+- Inside a system, ask before the run and hand the answer over; see
+  [answers of other queries](Systems-and-Modules.md#answers-of-other-queries).
+
+## Changing every entity
+
+`World.Destroy`, `Add`, `AddBuffer`, and `Remove` also take a prepared query, and change every entity it selects. This
+complete `Program.cs` freezes the enemies that are not frozen yet, and destroys them all when the player leaves:
+
+```csharp
+using System;
+using Roxy.Entities;
+
+var runtime = new RuntimeBuilder().AddModule<GameModule>().Build();
+using var world = runtime.CreateWorld();
+
+var player = world.Create();
+world.Add<Player>(player);
+for (var index = 0; index < 1000; index++)
+{
+  var enemy = world.Create();
+  world.Add(enemy, new Enemy { Health = 10 });
+  if (index < 100)
+  {
+    world.Add(enemy, new Frozen { Seconds = 1 });
+  }
+}
+
+var enemies = world.Query().All<Enemy>().Prepare();
+var warm = world.Query().All<Enemy>().None<Frozen>().Prepare();
+var frozen = world.Query().All<Frozen>().Prepare();
+
+Console.WriteLine(warm.Count()); // 900
+world.Add(warm, new Frozen { Seconds = 5 });
+Console.WriteLine($"{warm.Count()} {frozen.Count()}"); // 0 1000
+
+world.Remove<Frozen>(frozen);
+Console.WriteLine($"{warm.Count()} {frozen.IsEmpty()}"); // 1000 True
+
+world.Destroy(enemies);
+Console.WriteLine(world.EntityCount); // 1
+Console.WriteLine(world.Query().All<Player>().Prepare().Single() == player); // True
+
+[Module]
+public partial struct GameModule;
+
+[Component]
+public struct Enemy : IComponent
+{
+  public int Health;
+}
+
+[Component]
+public struct Frozen : IComponent
+{
+  public float Seconds;
+}
+
+[Tag]
+public readonly struct Player : IComponent
+{
+}
+```
+
+The entities are chosen once, before anything changes. Then the World ends as if the member that takes an `Entity` had
+been called for each of them. **When one of them refuses the change, nothing changes at all:**
+
+| Selected entity                       | `Destroy`                                                            | `Add`, `AddBuffer` of `T` | `Remove` of `T`                        |
+| ------------------------------------- | -------------------------------------------------------------------- | ------------------------- | -------------------------------------- |
+| Living, without `T`                   | destroyed                                                            | added                     | refused                                |
+| Living, with `T`, enabled or disabled | destroyed                                                            | refused                   | removed                                |
+| Living, with cleanup components       | [awaits cleanup](Cleanup-Components.md#when-the-entity-is-destroyed) | as above                  | as above                               |
+| Awaiting cleanup, with `T`            | refused                                                              | refused                   | removed; the last one frees the entity |
+| Awaiting cleanup, without `T`         | refused                                                              | refused                   | refused                                |
+
+- A refusal is an `InvalidOperationException`. Let the query say which entities are meant: `None<Frozen>()` before
+  adding, `All<Frozen>()` before removing, and `None<AwaitingCleanup>()` before destroying through a cleanup component.
+- `None<T>()` also selects the entities in which `T` is disabled, and they still have it. While there is any, adding a
+  `T` that can be disabled through such a query is refused.
+- A query that selects nothing changes nothing, and that is not an error.
+- Change filters count, and a change that succeeds is a traversal: the next one delivers only what changed after it.
+- Each entity gets a copy of the value or of the elements. Components that stay keep their values, their
+  [state](#components-that-can-be-disabled), and their [buffers](Buffers.md).
+- These are structural changes. They fail while any access is active, and inside a system. What the query declares does
+  not matter.
+
+**When memory runs out,** a change throws `OutOfMemoryException` and leaves the World as it was. The query does not
+remember it as a traversal either, so the same call can be repeated.
+
+A change through a query is faster than recording a [command](Command-Buffers.md) for each entity, because it finds the
+archetype once and moves entities that are next to each other together. While it runs, the entities that move take twice
+their memory: the new chunks are allocated before the old ones are freed. [Benchmarks](Benchmarks.md) compare both.

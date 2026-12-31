@@ -2,22 +2,19 @@
 // See the LICENSE file in the repository root for full license text.
 
 using Roxy.Entities.Access;
-using Roxy.Entities.Storage;
 
 namespace Roxy.Entities;
 
 /// <summary>
-///   Entities created together, shown chunk by chunk under the exclusive access that created them. Copies and
+///   Entities created or cloned together, shown chunk by chunk under the exclusive access that created them. Copies and
 ///   enumerators share its generational lifetime. The entities stay when it is disposed.
 /// </summary>
 public readonly ref struct BlueprintScope {
   private readonly World? _owner;
-  private readonly CreationTemplate? _template;
   private readonly AccessToken _token;
 
-  internal BlueprintScope(World owner, CreationTemplate template, AccessToken token) {
+  internal BlueprintScope(World owner, AccessToken token) {
     _owner = owner;
-    _template = template;
     _token = token;
   }
 
@@ -25,7 +22,7 @@ public readonly ref struct BlueprintScope {
   public Enumerator GetEnumerator() {
     var owner = _owner ?? throw new InvalidOperationException("Scope has no owning World.");
     owner.ValidateCreation(_token);
-    return new Enumerator(owner, _template!, _token);
+    return new Enumerator(owner, _token);
   }
 
   /// <summary>Ends the access. Disposing it again does nothing.</summary>
@@ -35,13 +32,11 @@ public readonly ref struct BlueprintScope {
   /// <summary>Enumerates the chunks that hold the new entities.</summary>
   public ref struct Enumerator {
     private readonly World? _owner;
-    private readonly CreationTemplate? _template;
     private readonly AccessToken _token;
     private int _index = -1;
 
-    internal Enumerator(World owner, CreationTemplate template, AccessToken token) {
+    internal Enumerator(World owner, AccessToken token) {
       _owner = owner;
-      _template = template;
       _token = token;
     }
 
@@ -51,7 +46,7 @@ public readonly ref struct BlueprintScope {
       {
         var rows = Owner.CreatedRows(_token);
         return (uint)_index < (uint)rows.Length
-          ? new BlueprintChunk(Owner, _template!, _token, rows[_index])
+          ? new BlueprintChunk(Owner, _token, rows[_index])
           : throw new InvalidOperationException("Enumerator is not positioned on a chunk.");
       }
     }

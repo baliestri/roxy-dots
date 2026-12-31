@@ -29,12 +29,15 @@
 
 - An `Entity` is a transient handle bound to the World that created it. Stale handles and cross-World
   operations are rejected.
-- `Create` starts with an empty composition; a [blueprint](#creating-with-components) starts with a whole set.
+- `Create` starts with an empty composition; a [blueprint](#creating-with-components) starts with a whole set, and
+  [`Clone`](Cloning.md) with that of another entity.
 - `Add<T>(entity)` initializes data with `default(T)`, without calling a user-defined constructor;
   `Add(entity, in value)` supplies data explicitly.
 - `Set` replaces an existing component and never adds one.
 - Duplicate adds and missing removes or accesses fail rather than behaving as upserts.
-- `Add`, `Remove`, `Create`, and `Destroy` are structural changes: they may move the entity to another chunk.
+- `Add`, `Remove`, `Create`, `Clone`, and `Destroy` are structural changes: they may move the entity to another chunk.
+- `Destroy`, `Add`, `AddBuffer`, and `Remove` also take a prepared query, and change
+  [every entity it selects](Queries.md#changing-every-entity) at once.
 - `Destroy` leaves the [cleanup components](Cleanup-Components.md) of an entity until they are removed. The entity does
   not exist for `World.Exists` anymore, and `World.IsAwaitingCleanup` tells that it still has some.
 
@@ -85,6 +88,8 @@ using (var created = colonist.CreateMany(10_000))
   [buffer](Buffers.md#creating-and-changing-with-commands), whose rows match. The order of chunks and
   rows is not specified.
 - The scope holds exclusive access to the World until it is disposed. Do not use a span after that.
+
+To start from an entity that exists, or from one with others that belong to it, [clone it](Cloning.md) instead.
 
 ## Enabling and disabling
 

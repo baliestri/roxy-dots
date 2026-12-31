@@ -30,6 +30,9 @@ internal sealed class CommandStorage {
 
   internal long TotalRecorded { get; private set; }
 
+  /// <summary>Whether any record holds references, so playback only looks for them when there are some.</summary>
+  internal bool HoldsReferences { get; private set; }
+
   internal void EnsureCapacity(int commandCapacity, int payloadByteCapacity) {
     ArgumentOutOfRangeException.ThrowIfNegative(commandCapacity);
     ArgumentOutOfRangeException.ThrowIfNegative(payloadByteCapacity);
@@ -50,14 +53,15 @@ internal sealed class CommandStorage {
     _records[Count] = record with { PayloadOffset = PayloadBytes };
     PayloadBytes = payloadBytes;
     Count = count;
+    HoldsReferences |= record.HoldsReferences;
     TotalRecorded = SaturatingIncrement(TotalRecorded);
   }
 
   /// <summary>
   ///   Appends a run of records of another storage with their payload, as if they had been recorded here in the
-  ///   same order. Positions of creations are shifted by <paramref name="createdShift" />, and every record must
-  ///   target a creation inside the run, because nothing outside it comes along. Lengths are published last, so a
-  ///   failure appends nothing.
+  ///   same order. Positions of creations are shifted by <paramref name="createdShift" />, the ones in references through
+  ///   the shift of their record, and every record must target a creation inside the run, because nothing outside it
+  ///   comes along. Lengths are published last, so a failure appends nothing.
   /// </summary>
   internal void AppendRange(CommandStorage source, CommandSegment segment, int createdShift) {
     if (ReferenceEquals(source, this)) {
@@ -69,6 +73,7 @@ internal sealed class CommandStorage {
     Reserve(count, payloadBytes);
     source._payload.AsSpan(segment.Payload, segment.PayloadBytes).CopyTo(_payload.AsSpan(PayloadBytes));
     var payloadShift = PayloadBytes - segment.Payload;
+    var holdsReferences = false;
     for (var index = 0; index < segment.RecordCount; index++) {
       var record = source._records[segment.Records + index];
       if (record.Deferred != 0 &&
@@ -78,12 +83,15 @@ internal sealed class CommandStorage {
 
       _records[Count + index] = record with {
         PayloadOffset = record.PayloadOffset + payloadShift,
-        Deferred = record.Deferred == 0 ? 0 : record.Deferred + createdShift
+        Deferred = record.Deferred == 0 ? 0 : record.Deferred + createdShift,
+        ReferenceShift = record.HoldsReferences ? record.ReferenceShift + createdShift : 0
       };
+      holdsReferences |= record.HoldsReferences;
     }
 
     PayloadBytes = payloadBytes;
     Count = count;
+    HoldsReferences |= holdsReferences;
     TotalRecorded = long.MaxValue - TotalRecorded < segment.RecordCount
       ? long.MaxValue
       : TotalRecorded + segment.RecordCount;
@@ -113,6 +121,7 @@ internal sealed class CommandStorage {
   internal void Reset() {
     Count = 0;
     PayloadBytes = 0;
+    HoldsReferences = false;
   }
 
   internal void Dispose() {

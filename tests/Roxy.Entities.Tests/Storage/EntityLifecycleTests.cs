@@ -164,7 +164,7 @@ public sealed class EntityLifecycleTests {
     Assert.Throws<ObjectDisposedException>(() => world.Create());
     Assert.Throws<ObjectDisposedException>(() => world.Exists(entity));
     Assert.Throws<ObjectDisposedException>(() => world.Exists(default));
-    Assert.Throws<ObjectDisposedException>(() => world.Destroy(default));
+    Assert.Throws<ObjectDisposedException>(() => world.Destroy(default(Entity)));
     Assert.Throws<ObjectDisposedException>(() => world.RequireLocation(default));
     Assert.Throws<ObjectDisposedException>(world.ValidateInvariants);
   }

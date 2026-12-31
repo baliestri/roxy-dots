@@ -12,8 +12,8 @@ namespace Roxy.Entities;
 ///   The default value is invalid.
 /// </summary>
 /// <remarks>
-///   It refers to its buffer, so it is not an unmanaged type and cannot be stored in a component. There is no
-///   conversion to <see cref="Entity" />: the entity does not exist until playback.
+///   It refers to its buffer, so it is not an unmanaged type and cannot be stored in a component.
+///   <see cref="CommandBuffer.Reference" /> gives a handle that can, for playback to replace.
 /// </remarks>
 [StructLayout(LayoutKind.Auto)]
 public readonly struct DeferredEntity : IEquatable<DeferredEntity> {

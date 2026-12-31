@@ -4,6 +4,10 @@ A command buffer records structural changes as data and applies them later, in o
 while a scope is active; playback is not. That is how a traversal, or a system, schedules changes it cannot
 make itself, including the creation of entities.
 
+Outside a traversal, a change that is the same for every entity of a query needs no buffer: hand the
+[query](Queries.md#changing-every-entity) to `World.Destroy`, `Add`, `AddBuffer`, or `Remove`. It is faster than a command
+for each entity, and applies to all of them or to none. A buffer cannot record such a change.
+
 ## Example
 
 This complete `Program.cs` prepares a query, updates chunks through spans, records structural changes during
@@ -117,6 +121,8 @@ public readonly struct Player : IComponent
 - Recording is allowed at any time, including inside read, write, and query scopes. It validates the World,
   the handle shape, the registered type, and that tags carry no value. Entity liveness and component
   presence are decided at playback, so stale handles and conflicting commands are recorded.
+- An `Entity` inside a value is recorded as it is, alive or not. One that does not exist yet goes through
+  [`Reference`](#referring-to-a-deferred-entity).
 - Values are copied as a shallow snapshot of the struct bytes when recorded; later changes to the source do
   not affect the command, and pointers inside a component keep no ownership. `Add<T>` without a value
   zero-initializes data at playback without running a constructor. `Set` never adds or migrates.
@@ -153,9 +159,9 @@ public readonly struct Player : IComponent
 - `Create()` records the creation of an empty entity and returns a `DeferredEntity`. `Add`, `Set`, `Remove`,
   `SetEnabled`, and `Destroy` accept it as a target, so the commands that follow can give the new entity its
   components.
-- A `DeferredEntity` is not an `Entity`. The World does not accept it, it cannot be stored in a component, and
-  only the buffer that issued it accepts it. Recording a command on one that came from another buffer, from
-  before a `Reset`, or that is `default` throws immediately and records nothing.
+- A `DeferredEntity` is not an `Entity`. The World does not accept it, and only the buffer that issued it accepts it.
+  To store one in a component, use [`Reference`](#referring-to-a-deferred-entity). Recording a command on one that came
+  from another buffer, from before a `Reset`, or that is `default` throws immediately and records nothing.
 - Playback creates the entity when it reaches the creation, in recorded order. Commands on the deferred entity
   are then applied to the real one, with the same errors as for any entity: for example, a command recorded
   after `Destroy` of the same deferred entity fails with `EntityNotAlive`.
@@ -174,8 +180,69 @@ public readonly struct Player : IComponent
   they still resolve so the application can clean them up.
 - A created entity that was destroyed later still resolves, to a handle that is no longer alive.
 - Resolution keeps working after the buffer is disposed, like `LastResult`.
-- A reference to an entity that does not exist yet cannot be recorded inside a component value. Play the buffer
-  back, resolve the entity, and record the reference in a second pass.
+
+### Referring to a deferred entity
+
+`Reference(deferred)` returns an `Entity` to store in a component or a buffer element recorded in the same buffer.
+Playback replaces it with the entity that was created:
+
+```csharp
+var tank = commands.Create();
+commands.Add(tank, new Position { Value = spawnPoint });
+
+var turret = commands.Create();
+commands.Add(turret, new MountedOn { Target = commands.Reference(tank) });
+```
+
+- It works in `Add`, `Set`, `AddBuffer`, `SetBuffer`, and `AppendToBuffer`, on an `Entity` or a `DeferredEntity`, any
+  number of times in one value. An entity can refer to itself.
+- `Reference` accepts what a command accepts as a target, and fails in the same way.
+- It is also how a system creates a parent and its children at once; see [hierarchies](Hierarchies.md).
+- Until playback the handle names no entity: `Exists` is false for it, lookups find nothing, and it is not a target. Do
+  not write it to the World directly, where nothing replaces it.
+- The handle is only good for values recorded by the same buffer before its next `Reset`. In a
+  [parallel system](Parallel-Systems.md#recording-commands), it is only good in the `Execute` call that created the
+  entity.
+- If the entity was destroyed later in the same recording, the value ends with its handle, which is no longer alive.
+
+The handles are found by the function that maps the type for [snapshots](Snapshots.md#entities-inside-components). A
+generated module has it. A component registered by hand needs one:
+
+```csharp
+builder.RegisterComponent<MountedOn>("MountedOn")
+  .MapEntityReferences<MountedOn>(static (ref MountedOn mount, EntityReferenceMap map) =>
+    mount.Target = map.Map(mount.Target));
+```
+
+Recording throws `InvalidOperationException`, and records nothing, when the value holds a reference:
+
+| The reference                                                                           | What to do                                     |
+| --------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| comes from another buffer, an earlier recording, or another `Execute` in parallel       | take it from the buffer that records the value |
+| is where no function reaches it ([ROXY0008](diagnostics/ROXY0008.md)), or there is none | map the type by hand, as above                 |
+
+The second case is only noticed in a buffer that gave out a reference since its last `Reset`.
+
+The function runs on a copy of a value that may hold a reference as it is recorded, and again at playback if it does. It
+does not run for other values. If it throws at playback, the result is `Unexpected` at that command and the exception is
+rethrown; the component stays on the entity with the handle that names nothing.
+
+### Cloning
+
+`Clone(source)` records a [copy](Cloning.md) of an entity, with the ones that belong to it. It returns a `DeferredEntity`
+like `Create`, so later commands can change the copy, `Reference` gives a handle to it, and `Resolve` finds it:
+
+```csharp
+var copy = commands.Clone(tank);
+commands.Set(copy, new Position { Value = spawnPoint });
+```
+
+- The source is an `Entity` or a `DeferredEntity`. It is read at playback, so the copy has what earlier commands did to it,
+  and nothing of what later ones do.
+- It is one command without payload, and counts as one in `AppliedCount`, however many entities it creates.
+- Playback fails with `EntityNotAlive` when the source is not alive by then, or
+  [awaits cleanup](Cleanup-Components.md#when-the-entity-is-destroyed). A clone that fails creates nothing.
+- An `Add` recorded right after it moves the copy, as for an entity that exists. It does not join it.
 
 ### Creating with components in one step
 
@@ -206,8 +273,8 @@ commands.SetEnabled<Shield>(enemy, false); // any other command ends the group
 
 ## Capacity
 
-- Capacities passed to `CreateCommandBuffer` and `EnsureCapacity` are absolute totals with a minimum of eight
-  elements per array; they never shrink. A creation is one command and needs no payload. The payload of a command on a
+- Capacities passed to `CreateCommandBuffer` and `EnsureCapacity` are absolute totals with a minimum of eight elements
+  per array; they never shrink. A creation or a clone is one command and needs no payload. The payload of a command on a
   buffer is the size of its elements.
 - `Reset` keeps capacity and clears the recorded commands and `LastResult`.
 

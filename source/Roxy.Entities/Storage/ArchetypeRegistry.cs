@@ -58,6 +58,7 @@ internal sealed class ArchetypeRegistry {
     var id = checked((uint)_published.Count + 1);
     var archetype = new Archetype(id, signature, layout) {
       HasCleanup = Array.Exists(components, static component => component.IsCleanup),
+      HasLinks = Array.Exists(components, static component => component.IsLink),
       IsAwaitingCleanup = signature.Ids.Contains(AwaitingCleanup)
     };
     var capacity = checked(_published.Count + 1);

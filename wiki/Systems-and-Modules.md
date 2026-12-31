@@ -335,6 +335,19 @@ public readonly partial struct HarvestSystem : ISystem
 - A column is read in order from memory; a lookup locates the entity and lands anywhere. It costs tens of times more
   per row ([measured](Benchmarks.md)), so keep what a system needs for every row in columns.
 
+### Answers of other queries
+
+`Execute` cannot receive the number of entities of another query, or its only one. [Ask](Queries.md#counting-and-finding)
+before the run, and hand the answer over as an input:
+
+```csharp
+var target = new Target { Entity = players.Single(), Enemies = enemies.Count() };
+chase.Run(default, in target);
+```
+
+In a [schedule](Schedules.md), whose systems have no inputs, store the answer in a [resource](Resources.md) before the
+schedule runs. A system that writes holds the World for itself, so a question asked inside its `Execute` fails.
+
 ### Change filters
 
 - `[WithChanged<T>]` requires `T` and runs the system only over the chunks in which `T` was written since the

@@ -40,6 +40,13 @@
   for each held acquisition, the query it is for and the resources it used, in arrays reused from one batch to
   the next.
 
+## Changes through a query
+
+- [Changing every entity](Queries.md#changing-every-entity) of a query allocates the chunks they move to before it frees
+  the ones they leave. At its peak, the entities that move take twice their memory.
+- A World keeps the lists such a change uses: the chunks it found and the rows it reserved. They are managed arrays,
+  empty until the first change, emptied after each one, and as long as the largest change so far needed.
+
 ## Resources
 
 - Each [resource](Resources.md) is one native allocation of its own, aligned to 64 bytes and owned by the
@@ -67,17 +74,24 @@ Tests measure zero managed allocation, after warm-up, for:
   thread;
 - reading and writing a resource through a scope;
 - reading and setting whether a component is enabled through a scope;
-- recording into reserved command buffer capacity, including creations, commands on deferred entities, and
-  enabling or disabling;
+- recording into reserved command buffer capacity, including creations, commands on deferred entities,
+  [references to them](Command-Buffers.md#referring-to-a-deferred-entity), and enabling or disabling;
 - `Set` playback and enabling or disabling playback on existing entities;
 - playback that creates entities [with their components in one step](Command-Buffers.md#creating-with-components-in-one-step),
   into chunks with room;
 - creating entities from a [blueprint](Components-and-Storage.md#creating-with-components), one by one or many at once,
   into chunks with room, and many at once with buffers;
+- [cloning](Cloning.md) an entity, with and without others that belong to it, one by one, many at once, and with commands,
+  into chunks with room;
 - recording and playing back [commands that add, replace, or extend buffers](Buffers.md#creating-and-changing-with-commands),
   into chunks with room;
+- counting the entities of a query and finding the only one;
+- adding and removing a component or a [buffer](Buffers.md) through a [query](Queries.md#changing-every-entity), into
+  chunks with room;
 - destroying entities with [cleanup components](Cleanup-Components.md) and removing these, directly and with commands,
   into chunks with room;
+- a run of the [transform system](Hierarchies.md) when nothing changed, when transforms did, and when a few entities are
+  attached or detached, into chunks with room;
 - scheduling and completing [jobs](Jobs.md) of every kind, with dependencies, measured on the calling thread;
 - creating, filling, and disposing [native collections](Native-Collections.md) allocated from an arena, including
   disposal scheduled after a job;

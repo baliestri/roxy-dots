@@ -124,6 +124,11 @@ has:
 - When memory runs out, `Destroy` throws `OutOfMemoryException`, or its command fails with `ResourceExhausted`, and the
   entity stays alive as it was. Removing the last cleanup component of a destroyed entity needs no memory.
 
+## When the entity is cloned
+
+A [clone](Cloning.md) does not get the cleanup components, because the source still has to release what they hold. The copy
+of a crate is an entity with `Position` and without `Body`, and `CreateBodies` gives it a body of its own.
+
 ## Finding what to release
 
 A [query](Queries.md) that requires a cleanup component selects living and destroyed entities. A filter tells them
@@ -141,6 +146,9 @@ outlive the component that asked for it.
 - A query that already read a cleanup component now also gets destroyed entities. Add `WithNone<AwaitingCleanup>` where
   only the living matter, such as when moving bodies.
 - A query that requires nothing, because it has no `All`, `Any`, `Read`, or `Write`, selects only living entities.
+- [Destroying every entity](Queries.md#changing-every-entity) of a query that requires a cleanup component needs
+  `None<AwaitingCleanup>()`. Without it, one entity that already awaits cleanup refuses the whole change. Removing a
+  cleanup component through a query works on living and destroyed entities.
 - Moving to `AwaitingCleanup` counts as a change for a [change filter](Queries.md#change-filters) on what is left.
 
 ## Releasing exactly once
@@ -184,20 +192,8 @@ components are only bytes. In another process they name nothing, or something el
 components before the first run:
 
 ```csharp
-using var commands = world.CreateCommandBuffer();
-var bodies = world.Query().Read<Body>().Prepare();
-using (var scope = bodies.Read())
-{
-  foreach (var chunk in scope)
-  {
-    foreach (var entity in chunk.Entities)
-    {
-      commands.Remove<Body>(entity);
-    }
-  }
-}
-
-commands.Playback();
+var bodies = world.Query().All<Body>().Prepare(); // living and destroyed
+world.Remove<Body>(bodies);
 ```
 
 The destroyed entities are freed, and `CreateBodies` gives new bodies to the living ones.
@@ -207,6 +203,11 @@ from holds the same ones. Decide which of the two releases them.
 
 A type can stop being a cleanup component between a save and its restore. The entities that await cleanup then lose it,
 and the ones with nothing left are freed.
+
+## In hierarchies
+
+The buffer of children in [`Roxy.Entities.Transforms`](Hierarchies.md#destroying) is a cleanup component, which is how the
+children of a destroyed parent are found. An application that uses it has to run its system, which removes it.
 
 ## Cost
 

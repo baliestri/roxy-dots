@@ -29,12 +29,14 @@ An ECS foundation, usable end to end:
 - **Storage.** Entities are handles bound to a World. Components are unmanaged structs stored in native,
   structure-of-arrays chunks grouped by archetype. A blueprint creates entities, one by one or many at once, with all
   their components from the start. A buffer gives each entity a list of its own. A cleanup component stays when its
-  entity is destroyed, until a system releases what it holds.
+  entity is destroyed, until a system releases what it holds. An entity can be cloned, together with the ones that belong
+  to it.
 - **Queries.** Prepared once, they traverse chunks through spans, with read and write permissions declared up
   front and checked. They can take optional components, look up components of other entities, deliver only the
-  chunks that changed, and skip components that are disabled without being removed.
+  chunks that changed, and skip components that are disabled without being removed. A query also counts its entities,
+  finds the only one, and lets the World destroy or change all of them at once.
 - **Command buffers.** Structural changes recorded as data during a traversal and applied later, in order,
-  including the creation of entities.
+  including the creation of entities, which the components recorded with them can refer to.
 - **Resources.** One value per type owned by a World, outside its entities: what a singleton is elsewhere.
 - **Generated systems.** A source generator turns a declared system into a typed runner, and registers an
   assembly's components through a module. It is optional; everything also works by hand.
@@ -45,6 +47,8 @@ An ECS foundation, usable end to end:
 - **Parallel systems.** A system can declare that its chunks may run at the same time, on threads the
   application lends to the runtime. The run still ends when the call returns, and the commands it records
   reach their buffer in the order a single thread would have recorded them.
+- **Hierarchies.** In a package of its own, entities have a parent, move with it, and are destroyed with it unless they
+  ask to stay.
 - **Jobs.** `IJob`, `IJobParallelFor`, `IJobParallelForBatch`, and `JobHandle` for scheduling
   zero-allocation parallel work outside of systems with explicit dependency chains on a `WorkerPool`.
 - **Native collections & allocators.** `INativeAllocator`, `NativeAllocators.Persistent`, and
@@ -132,6 +136,15 @@ dotnet add package Roxy.Entities
 The package carries the source generator, analyzers, and code fixes, so no other reference is needed.
 [Getting started](wiki/Getting-Started.md) walks through a first program.
 
+### Hierarchies
+
+[`Roxy.Entities.Transforms`](https://www.nuget.org/packages/Roxy.Entities.Transforms) attaches entities to a parent and
+computes where they are in the world. See the [guide to hierarchies](wiki/Hierarchies.md):
+
+```shell
+dotnet add package Roxy.Entities.Transforms
+```
+
 ### Godot
 
 [`Roxy.Entities.Godot`](https://www.nuget.org/packages/Roxy.Entities.Godot) draws crowds of entities through one
@@ -188,6 +201,7 @@ the [wiki](wiki/Home.md), which describes the code of this branch:
 - [Getting started](wiki/Getting-Started.md)
 - [Components and storage](wiki/Components-and-Storage.md)
 - [Cleanup components](wiki/Cleanup-Components.md)
+- [Cloning](wiki/Cloning.md)
 - [Queries](wiki/Queries.md)
 - [Command buffers](wiki/Command-Buffers.md)
 - [Resources](wiki/Resources.md)
@@ -195,6 +209,7 @@ the [wiki](wiki/Home.md), which describes the code of this branch:
 - [Schedules](wiki/Schedules.md)
 - [Parallel systems](wiki/Parallel-Systems.md)
 - [Jobs](wiki/Jobs.md)
+- [Hierarchies](wiki/Hierarchies.md)
 - [Native collections and allocators](wiki/Native-Collections.md)
 - [Snapshots](wiki/Snapshots.md)
 - [Godot](wiki/Godot.md)

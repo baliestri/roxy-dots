@@ -137,7 +137,7 @@ public struct Waypoint : IBufferElement
 - `WriteBuffer<T>` also has `Add`, `AddRange`, `RemoveAt`, which keeps the order, `RemoveAtSwapBack`, which does not,
   `Resize`, `Clear`, `EnsureCapacity`, `TrimExcess`, and `AsSpan()`.
 - None of them is a structural change, so entities do not move when a buffer grows. `World.AddBuffer` is one, like
-  `World.Add`.
+  `World.Add`. With a [query](Queries.md#changing-every-entity), it gives each entity its own copy of the elements.
 - For a [change filter](Queries.md#change-filters), borrowing a buffer for writing is the change, as for any component:
   `GetBuffer` of a write scope, `WriteBuffers`, and a `TryFind` of a `WriteBufferLookup<T>` that finds the entity.
 - In a [parallel traversal](Parallel-Systems.md), the work can change and grow the buffers of the rows of its chunk.
@@ -165,6 +165,8 @@ commands.SetBuffer<Waypoint>(guard, []); // the guard stays where it is
 | `AppendToBuffer` | adds one or several elements to the end | does not have it, with `ComponentAbsent`       |
 
 - The elements are copied when the command is recorded, into the payload of the command buffer.
+- An element can hold a [reference to an entity](Command-Buffers.md#referring-to-a-deferred-entity) that the same command
+  buffer creates.
 - `AddBuffer` is a structural change. The other two never move the entity, and count as a change of the buffer.
 - An `AddBuffer` recorded right after a creation
   [joins it](Command-Buffers.md#creating-with-components-in-one-step), like an `Add`.
@@ -186,6 +188,9 @@ using (var created = patrol.CreateMany(1_000))
   }
 }
 ```
+
+A [clone](Cloning.md) has its own copy of every buffer. An element that implements `ILinkComponent` names entities that
+belong to the one with the buffer, such as the wheels of a car, and these are cloned too.
 
 ## Inline capacity
 
@@ -212,7 +217,7 @@ when they fit there.
 - `World.GetStatistics()` reports `BufferBlockCount` and `BufferBytes`: how many buffers are outside their chunks, and
   how many bytes they take.
 - When memory runs out, the call throws `OutOfMemoryException` and the buffer stays as it was. A command fails with
-  `ResourceExhausted`, and a blueprint creates nothing.
+  `ResourceExhausted`, and a blueprint or a clone creates nothing.
 
 ## Snapshots
 

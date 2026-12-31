@@ -142,10 +142,10 @@ public sealed class EntityBlueprint {
   ///   exclusive access to the World until it is disposed. Fails while any access is active.
   /// </summary>
   public BlueprintScope CreateMany(int count)
-    => new(_owner, _template, _owner.CreateMany(_template, count));
+    => new(_owner, _owner.CreateMany(_template, count));
 
   private ColumnLayout RequireColumn<T>() where T : unmanaged, IComponent
-    => _template.RequireColumn(_owner.ResolveQueryComponent<T>());
+    => _template.Destination.RequireValueColumn(_owner.ResolveQueryComponent<T>());
 
   private static void RequireDistinct(ReadOnlySpan<int> earlier, ColumnLayout column, string parameter) {
     if (earlier.Contains(column.Index)) {

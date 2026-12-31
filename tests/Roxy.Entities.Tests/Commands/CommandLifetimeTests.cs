@@ -172,7 +172,7 @@ public sealed class CommandLifetimeTests {
     using var commands = world.CreateCommandBuffer();
     commands.Add(entity, new Health(1));
     // A malformed record stands in for corrupted storage: it is a defect, not a semantic outcome.
-    commands.Storage.Append(new CommandRecord((CommandKind)int.MaxValue, entity,
+    commands.Storage.Append(new CommandRecord((CommandKind)byte.MaxValue, entity,
       runtime.Components.Resolve<Health>().Id, 0, 0), []);
     commands.Storage.Append(new CommandRecord(CommandKind.Destroy, entity, default, 0, 0), []);
     Assert.Throws<ArgumentOutOfRangeException>(() => commands.Playback());

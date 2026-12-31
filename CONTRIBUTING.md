@@ -25,12 +25,14 @@ SDK of devenv is read-only, so there the workload goes to `~/.dotnet`.
 ```text
 source/
   Roxy.Entities                 runtime: storage, queries, command buffers, declaration contracts
+  Roxy.Entities.Transforms      hierarchies and world transforms, packed separately
   Roxy.Entities.Godot           Godot integration, packed separately: draws crowds through MultiMesh
   Roxy.Entities.Stride          Stride integration, packed separately: draws crowds through one instanced model
   Roxy.Entities.CodeAnalysis    source generator and analyzers (netstandard2.0)
   Roxy.Entities.CodeAnalysis.CodeFixes   automatic fixes for the diagnostics (netstandard2.0)
 tests/
   Roxy.Entities.Tests           runtime tests
+  Roxy.Entities.Transforms.Tests   tests of the package of hierarchies
   Roxy.Entities.Godot.Tests     Godot package tests that need no engine
   Roxy.Entities.Godot.Smoke     Godot project run by real engines; outside the solution
   Roxy.Entities.Stride.Tests    Stride package tests that need no engine
@@ -98,16 +100,14 @@ The task inspects and cleans up only the C# files that differ from the last comm
 
 Depending on what you touched, also run:
 
-| Change                                          | Task                                                                                         |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Runtime, generator, or the smoke itself         | `aot:smoke`, then `aot:publish`, which publishes for the system it runs on, and `wasm:smoke` |
-| A hot path, or the benchmarks                   | `roxy:benchmark` (or `roxy:benchmark-full` for the full mode)                                |
-| `Roxy.Entities.Godot`, or its smoke             | `godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once)                                  |
-| `Roxy.Entities.Stride`, its tests, or its smoke | `stride:validate`, then `stride:smoke` (Linux x64)                                           |
-| `site/`, `wiki/`, or the changelog template     | `site:validate`                                                                              |
-| Project files or packaging                      | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride`                                    |
-
-`aot:publish` changes lock files for the target runtime; run `roxy:restore` afterwards to restore them.
+| Change                                                              | Task                                                                                         |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Runtime, generator, `Roxy.Entities.Transforms`, or the smoke itself | `aot:smoke`, then `aot:publish`, which publishes for the system it runs on, and `wasm:smoke` |
+| A hot path, or the benchmarks                                       | `roxy:benchmark` (or `roxy:benchmark-full` for the full mode)                                |
+| `Roxy.Entities.Godot`, or its smoke                                 | `godot:smoke` (Linux x64; downloads Godot 4.4 and 4.8 once)                                  |
+| `Roxy.Entities.Stride`, its tests, or its smoke                     | `stride:validate`, then `stride:smoke` (Linux x64)                                           |
+| `site/`, `wiki/`, or the changelog template                         | `site:validate`                                                                              |
+| Project files or packaging                                          | `roxy:pack`, and `stride:pack` for `Roxy.Entities.Stride`                                    |
 
 Without devenv, the commands of each task are in [`devenv.nix`](devenv.nix), and the packages that the smokes need on
 Ubuntu are in [`ci.yml`](.github/workflows/ci.yml). On Windows, publish the smoke with NativeAOT and run it like this,
@@ -173,6 +173,9 @@ checks, with `release.yml` handling automated Git Flow versioning and NuGet.org 
 CI runs on pull requests, not again after the merge. A pull request run tests the merge with the target branch as
 it was when the run started, so if `develop` has advanced since then, merge it into your branch and wait for the
 new run before merging. The release workflow validates all of `develop` again before it publishes.
+
+After a merge, `inspection-cache.yml` inspects `develop` and saves the ReSharper caches, which make the inspection of
+the next pull requests faster. The release workflow does not use them.
 
 A change that can behave differently per platform should be run on both before it is merged. Cross-publishing
 from Windows is not a substitute for running on Linux; WSL2 is. Clone the repository inside the Linux file

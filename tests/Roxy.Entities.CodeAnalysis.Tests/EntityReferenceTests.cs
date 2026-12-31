@@ -49,6 +49,42 @@ public sealed class EntityReferenceTests {
 
     """;
 
+  // The holder refers to an entity whose creation was recorded in the same buffer.
+  private const string DEFERRED_PROGRAM = """
+    using System;
+    using System.Runtime.CompilerServices;
+    using System.Runtime.InteropServices;
+    using Roxy.Entities;
+
+    #pragma warning disable CS0612 // Holders of obsolete fields read them through an obsolete property.
+    [Module] public partial struct GameModule;
+
+    public static class Program
+    {
+      public static string Run()
+      {
+        using var world = new RuntimeBuilder().AddModule<GameModule>().Build().CreateWorld();
+        using var commands = world.CreateCommandBuffer();
+        commands.Create();
+        var leader = commands.Create();
+        var follower = commands.Create();
+        try
+        {
+          commands.Add(follower, new Holder(commands.Reference(leader)));
+        }
+        catch (InvalidOperationException exception)
+        {
+          return exception.Message;
+        }
+
+        commands.Playback();
+        using var read = world.Read();
+        return read.Get<Holder>(commands.Resolve(follower)).Handle == commands.Resolve(leader) ? "mapped" : "not mapped";
+      }
+    }
+
+    """;
+
   public static TheoryData<string> ReachableHolders
     => new() {
       "[Component] public struct Holder(Entity e) : IComponent { public Entity Handle = e; }",
@@ -133,6 +169,27 @@ public sealed class EntityReferenceTests {
   }
 
   [Theory]
+  [MemberData(nameof(ReachableHolders))]
+  public void Recorded_component_names_the_entity_that_playback_created(string holder) {
+    var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp12);
+    var (output, _) =
+      GeneratorHarness.RunGenerator(GeneratorHarness.Compile(parseOptions, DEFERRED_PROGRAM + holder), parseOptions);
+
+    Assert.Empty(GeneratorHarness.Errors(output));
+    Assert.Equal("mapped", Run(output));
+  }
+
+  [Fact]
+  public void Reference_out_of_reach_is_refused_when_it_is_recorded() {
+    var (output, _) = GeneratorHarness.RunGenerator(GeneratorHarness.Compile(DEFERRED_PROGRAM +
+                                                                             "[Component] public struct Holder(Entity e) : IComponent { private Inner _i = new() { E = e }; "
+                                                                             + "public Entity Handle => _i.E; private struct Inner { public Entity E; } }"));
+
+    Assert.Empty(GeneratorHarness.Errors(output));
+    Assert.StartsWith("'Holder' holds a reference", Run(output), StringComparison.Ordinal);
+  }
+
+  [Theory]
   [MemberData(nameof(UnreachableHolders))]
   public async Task Handle_out_of_reach_is_reported_and_the_module_still_compiles(string holder, string path) {
     var compilation = GeneratorHarness.Compile(
@@ -145,7 +202,9 @@ public sealed class EntityReferenceTests {
       TestContext.Current.CancellationToken));
     Assert.Equal("ROXY0008", diagnostic.Id);
     Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
-    Assert.Contains("'" + path + "'", diagnostic.GetMessage(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+    var message = diagnostic.GetMessage(CultureInfo.InvariantCulture);
+    Assert.Contains("'" + path + "'", message, StringComparison.Ordinal);
+    Assert.Contains("CommandBuffer.Reference", message, StringComparison.Ordinal);
   }
 
   [Fact]

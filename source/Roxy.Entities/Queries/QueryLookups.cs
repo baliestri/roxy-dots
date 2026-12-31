@@ -17,6 +17,9 @@ internal sealed class QueryLookups {
     HasWrites = hasWrites;
   }
 
+  /// <summary>No lookup at all.</summary>
+  internal static QueryLookups Nothing { get; } = new([], false);
+
   internal ReadOnlySpan<QueryLookupEntry> Entries => _entries;
   internal bool HasWrites { get; }
 

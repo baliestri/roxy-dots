@@ -56,6 +56,11 @@ public sealed partial class CommandBuffer {
     where T : unmanaged, IBufferElement {
     var component = Owner.ResolveRecordedComponent<T>();
     var payload = MemoryMarshal.AsBytes(elements);
+    if (MayHoldReferences(component.References, payload)) {
+      AppendChecked(Record(kind, target, component.Id, payload.Length), component.References, elements);
+      return;
+    }
+
     Append(Record(kind, target, component.Id, payload.Length), payload);
   }
 }

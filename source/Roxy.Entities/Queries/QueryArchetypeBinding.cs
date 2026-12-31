@@ -2,6 +2,8 @@
 // See the LICENSE file in the repository root for full license text.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using Roxy.Entities.Registration;
 using Roxy.Entities.Storage;
 
@@ -123,6 +125,45 @@ internal sealed class QueryArchetypeBinding {
       : QueryRows.Terms(chunk.Count, payload, this);
   }
 
+  /// <summary>How many rows of a chunk the query selects.</summary>
+  internal unsafe int CountMatches(ChunkDescriptor chunk) {
+    if (!HasRowFilter) {
+      return chunk.Count;
+    }
+
+    var payload = (byte*)chunk.Payload.Address;
+    // One column decides for most queries, and its bits are counted without looking at the rows.
+    if (_enabled.Length + _disabled.Length + _anyEnabled.Length == 1) {
+      return _disabled.Length == 1
+        ? chunk.Count - CountBits(payload + _disabled[0].Offset, chunk.Count)
+        : CountBits(payload + (_enabled.Length == 1 ? _enabled : _anyEnabled)[0].Offset, chunk.Count);
+    }
+
+    var count = 0;
+    for (var row = 0; row < chunk.Count; row++) count += Matches(payload, row) ? 1 : 0;
+    return count;
+  }
+
+  /// <summary>The first selected row from <paramref name="row" /> on, or the number of rows when there is none.</summary>
+  internal int FindMatch(ChunkDescriptor chunk, int row) {
+    while (row < chunk.Count &&
+           !Matches(chunk, row)) row++;
+    return row;
+  }
+
+  /// <summary>
+  ///   The first row from <paramref name="row" /> on that is not selected, or the number of rows when there is none.
+  /// </summary>
+  internal int FindGap(ChunkDescriptor chunk, int row) {
+    if (!HasRowFilter) {
+      return chunk.Count;
+    }
+
+    while (row < chunk.Count &&
+           Matches(chunk, row)) row++;
+    return row;
+  }
+
   /// <summary>Whether a chunk has at least one selected row; a chunk without one is not delivered.</summary>
   internal unsafe bool HasMatch(ChunkDescriptor chunk) {
     if (!HasRowFilter) {
@@ -136,6 +177,15 @@ internal sealed class QueryArchetypeBinding {
       }
 
     return false;
+  }
+
+  // The bits after the last row are left over from rows that are gone.
+  private static unsafe int CountBits(byte* bits, int rows) {
+    var count = 0;
+    var row = 0;
+    for (; row + 64 <= rows; row += 64) count += BitOperations.PopCount(Unsafe.ReadUnaligned<ulong>(bits + (row >> 3)));
+    for (; row + 8 <= rows; row += 8) count += BitOperations.PopCount(bits[row >> 3]);
+    return row == rows ? count : count + BitOperations.PopCount(bits[row >> 3] & (1u << rows - row) - 1);
   }
 
   private static unsafe bool IsSet(byte* payload, EnableColumnLayout column, int row)

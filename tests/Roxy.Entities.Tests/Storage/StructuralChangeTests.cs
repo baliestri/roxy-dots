@@ -201,9 +201,9 @@ public sealed class StructuralChangeTests {
     Assert.Throws<ArgumentException>(() => world.Remove<Value<int>>(foreign));
     Assert.True(world.Exists(live));
     world.Dispose();
-    Assert.Throws<ObjectDisposedException>(() => world.Add<Value<int>>(default));
-    Assert.Throws<ObjectDisposedException>(() => world.Add(default, new Value<int>(3)));
-    Assert.Throws<ObjectDisposedException>(() => world.Remove<Value<int>>(default));
+    Assert.Throws<ObjectDisposedException>(() => world.Add<Value<int>>(default(Entity)));
+    Assert.Throws<ObjectDisposedException>(() => world.Add(default(Entity), new Value<int>(3)));
+    Assert.Throws<ObjectDisposedException>(() => world.Remove<Value<int>>(default(Entity)));
   }
 
   [Theory]

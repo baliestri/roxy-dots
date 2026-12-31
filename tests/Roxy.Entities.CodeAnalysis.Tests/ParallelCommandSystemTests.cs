@@ -52,6 +52,28 @@ public sealed class ParallelCommandSystemTests {
 
   [Theory]
   [MemberData(nameof(Modes))]
+  public void References_to_creations_end_as_in_the_sequential_run(int workers) {
+    using var pool = CreatePool(workers);
+    using var plain = CreateWorld(pool);
+    using var parallel = CreateWorld(pool);
+    Populate(plain);
+    Populate(parallel);
+    using var plainCommands = plain.CreateCommandBuffer();
+    using var parallelCommands = parallel.CreateCommandBuffer();
+    foreach (var buffer in new[] { plainCommands, parallelCommands }) buffer.Create();
+
+    PairSystem.Prepare(plain).Run(default, plainCommands);
+    PairParallelSystem.Prepare(parallel).Run(default, parallelCommands);
+    Assert.True(plainCommands.Playback().Succeeded);
+    Assert.True(parallelCommands.Playback().Succeeded);
+
+    var pairs = ReadPairs(parallel);
+    Assert.Equal(MANY / 2, pairs.Count);
+    Assert.Equal(ReadPairs(plain), pairs);
+  }
+
+  [Theory]
+  [MemberData(nameof(Modes))]
   public void Commands_on_existing_entities_end_as_in_the_sequential_run(int workers) {
     using var pool = CreatePool(workers);
     using var plain = CreateWorld(pool);
@@ -201,6 +223,25 @@ public sealed class ParallelCommandSystemTests {
 
   private static WorkerPool? CreatePool(int workers)
     => workers < 0 ? null : new WorkerPool(workers);
+
+  // The health of the second entity of each pair, in order, after checking that it refers to the first one.
+  private static List<int> ReadPairs(World world) {
+    var query = world.Query().Read<Health>().Read<Follower>().Prepare();
+    var pairs = new List<int>();
+    using var read = world.Read();
+    using var scope = query.Read();
+    foreach (var chunk in scope)
+      for (var row = 0; row < chunk.Count; row++) {
+        var health = chunk.Read<Health>()[row].Value;
+        var followers = chunk.ReadBuffers<Follower>()[row];
+        Assert.Equal(2, followers.Length);
+        Assert.Equal(chunk.Entities[row], followers[0].Target);
+        Assert.Equal(-health, read.Get<Health>(followers[1].Target).Value);
+        pairs.Add(health);
+      }
+
+    return pairs;
+  }
 
   private static World CreateWorld(WorkerPool? pool) {
     var builder = new RuntimeBuilder().AddModule<TestModule>();

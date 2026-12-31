@@ -19,15 +19,18 @@ internal static class Program {
       QueryBenchmarks.Run(quick);
       StorageBenchmarks.Run(quick);
       CleanupBenchmarks.Run(quick);
+      QueryOperationBenchmarks.Run(quick);
       CommandBenchmarks.Run(quick);
       CreationBenchmarks.Run(quick);
       BufferBenchmarks.Run(quick);
       BufferCreationBenchmarks.Run(quick);
+      CloneBenchmarks.Run(quick);
       ScheduleBenchmarks.Run(quick);
       ParallelBenchmarks.Run(quick);
       JobBenchmarks.Run(quick);
       CollectionBenchmarks.Run(quick);
       SnapshotBenchmarks.Run(quick);
+      HierarchyBenchmarks.Run(quick);
       Console.WriteLine("All benchmark checksums and final states matched.");
       return 0;
     }

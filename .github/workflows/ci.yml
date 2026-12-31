@@ -118,9 +118,6 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Install WebAssembly workload
-        run: dotnet workload install wasm-tools
-
       - name: Restore local .NET tools
         run: dotnet tool restore
 
@@ -130,22 +127,21 @@ jobs:
       - name: Build solution (Debug)
         run: dotnet build Roxy.slnx -c Debug --no-restore
 
+      - name: Restore ReSharper caches
+        # inspection-cache.yml saves them from develop. Only a pull request uses them: the validation before a release
+        # inspects everything again.
+        # The key has the projects too: with the caches of a solution without a new project, the inspection could not
+        # resolve what that project references, and reported hundreds of errors.
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: artifacts/resharper
+          key: resharper-${{ runner.os }}-${{ hashFiles('dotnet-tools.json', 'global.json', 'Directory.Packages.props', 'Roxy.slnx', '**/*.csproj') }}-${{ github.sha }}
+          restore-keys: |
+            resharper-${{ runner.os }}-${{ hashFiles('dotnet-tools.json', 'global.json', 'Directory.Packages.props', 'Roxy.slnx', '**/*.csproj') }}-
+
       - name: Run ReSharper InspectCode
-        run: |
-          set -euo pipefail
-          mkdir -p artifacts/inspection
-          dotnet jb inspectcode Roxy.slnx \
-            --output=artifacts/inspection/inspectcode.sarif \
-            --format=Sarif \
-            --no-build \
-            --properties:Configuration=Debug
-          issue_count=$(jq '[.runs[].results[]] | length' artifacts/inspection/inspectcode.sarif)
-          if [ "$issue_count" -ne 0 ]; then
-            jq -r '.runs[].results[] | "::error file=\(.locations[0].physicalLocation.artifactLocation.uri),line=\(.locations[0].physicalLocation.region.startLine // 1)::[\(.ruleId)] \(.message.text)"' \
-              artifacts/inspection/inspectcode.sarif
-            echo "InspectCode reported ${issue_count} finding(s)." >&2
-            exit 1
-          fi
+        run: ./.github/scripts/inspect.sh
 
       - name: Verify ReSharper CleanupCode formatting
         env:
@@ -194,9 +190,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang zlib1g-dev
-
-      - name: Install WebAssembly workload
-        run: dotnet workload install wasm-tools
 
       - name: Restore solution packages
         run: dotnet restore Roxy.slnx --locked-mode
@@ -388,9 +381,6 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-
-      - name: Install WebAssembly workload
-        run: dotnet workload install wasm-tools
 
       - name: Restore solution packages
         run: dotnet restore Roxy.slnx --locked-mode

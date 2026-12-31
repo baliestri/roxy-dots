@@ -115,5 +115,6 @@ public sealed partial class CommandBuffer {
     Array.Clear(_created, 0, _deferredCount);
     _deferredCount = 0;
     _epoch = unchecked(_epoch + 1);
+    _gaveReference = false;
   }
 }

@@ -1,5 +1,52 @@
 # Roxy DOTS Changelog
 
+## [1.6.0](https://github.com/baliestri/roxy-dots/compare/v1.5.0..v1.6.0) - 2026-12-31
+
+### ⛰️  Features
+
+- *(codeanalysis)* Report clones inside Execute - ([d90d7e5](https://github.com/baliestri/roxy-dots/commit/d90d7e5462a2bdd8ffeb2bab0b2ad050f3162180))
+- *(entities)* Record clones in command buffers - ([790d144](https://github.com/baliestri/roxy-dots/commit/790d1446b1a29a1820c9055888f7561ce28c474e))
+- *(entities)* Clone entities and the ones linked to them - ([c06b1b8](https://github.com/baliestri/roxy-dots/commit/c06b1b832e207e432b848f860225270278434396))
+- *(entities)* Refer to deferred entities in recorded values - ([41599ce](https://github.com/baliestri/roxy-dots/commit/41599ce1134d3442c367a9abafaf1e61aa49b57a))
+- *(entities)* Destroy, add, and remove through a query - ([6b41549](https://github.com/baliestri/roxy-dots/commit/6b4154962d07f4d40a9ca07c99aa82e205dea7c0))
+- *(entities)* Count and check the entities of a query - ([dec6bc6](https://github.com/baliestri/roxy-dots/commit/dec6bc62f3cb3ed9849c3da1efe9420b4cf8b82f))
+- *(transforms)* Clone a hierarchy with its root - ([5d6c30e](https://github.com/baliestri/roxy-dots/commit/5d6c30ec1c793aee36a699d8d99733411d172db2))
+- *(transforms)* Keep hierarchies and world transforms - ([c2d5441](https://github.com/baliestri/roxy-dots/commit/c2d5441909c4ee00b3b2288350370f3fc34239b7))
+
+### 📚 Documentation
+
+- Describe cloning - ([35b3c37](https://github.com/baliestri/roxy-dots/commit/35b3c37ae464e3b5a4a21bcde3ea3efb6459dde2))
+- Describe hierarchies - ([bbd261f](https://github.com/baliestri/roxy-dots/commit/bbd261f594bd770b6cde9e95390e8794d72f24d5))
+- Describe deferred references - ([e73211b](https://github.com/baliestri/roxy-dots/commit/e73211be28434cbe04fecb8b6249a72da937f65c))
+- Describe the operations of a query - ([33605c3](https://github.com/baliestri/roxy-dots/commit/33605c3fb7acf9e1019cd18d2102d0fdf1992b24))
+
+### ⚡ Performance
+
+- *(benchmarks)* Measure cloning - ([3a815bd](https://github.com/baliestri/roxy-dots/commit/3a815bdbac129aa316e6484a431fdc0ec9931bdb))
+- *(benchmarks)* Measure hierarchies - ([34739a1](https://github.com/baliestri/roxy-dots/commit/34739a12137bdd2df0c1ef5e47e516529838a72c))
+- *(benchmarks)* Measure deferred references - ([477f7bc](https://github.com/baliestri/roxy-dots/commit/477f7bc974e2400aa12015f5058dc7a43dd131d9))
+- *(benchmarks)* Measure changes through a query - ([a3d5d04](https://github.com/baliestri/roxy-dots/commit/a3d5d0463d267e4f8f5e121110c74fecc11be674))
+
+### 🧪 Testing
+
+- *(codeanalysis)* Report changes through a query inside Execute - ([50834bd](https://github.com/baliestri/roxy-dots/commit/50834bddba0e9ab8d8cb1905cfefd7509aa58587))
+- *(smoke)* Clone entities under NativeAOT and WebAssembly - ([1b84a98](https://github.com/baliestri/roxy-dots/commit/1b84a9861bba69d1e57546075e3f5be655258591))
+- *(smoke)* Run hierarchies under NativeAOT and WebAssembly - ([f7c0a36](https://github.com/baliestri/roxy-dots/commit/f7c0a36357ac8a92460f6eeb3f0024500803ec10))
+- *(smoke)* Refer to deferred entities under NativeAOT and WebAssembly - ([73f5c79](https://github.com/baliestri/roxy-dots/commit/73f5c793693a3c0e93d0b01bca8d7bd41e2b2e0e))
+- *(smoke)* Change queries under NativeAOT and WebAssembly - ([0d7da90](https://github.com/baliestri/roxy-dots/commit/0d7da90331df6f50a943b10fd136ac94475d041f))
+
+### ⚙️ Miscellaneous Tasks
+
+- *(release)* Back-merge v1.5.0 into develop - ([2aa19aa](https://github.com/baliestri/roxy-dots/commit/2aa19aa32dca8e6c363c46ab5661a6138c3f0d12))
+- Inspect without the caches of develop when projects change - ([0bf3904](https://github.com/baliestri/roxy-dots/commit/0bf390456eec8e196d76d290129e6bceaa23e3b9))
+- Reuse the ReSharper caches of develop in pull requests - ([3b5c7d3](https://github.com/baliestri/roxy-dots/commit/3b5c7d363b8434732f6a3b419f4b99a08f16b60b))
+- Install the WebAssembly workload only where it is used - ([be238af](https://github.com/baliestri/roxy-dots/commit/be238af2a0f7719ec655688cf74506e132cb29b5))
+
+### Build
+
+- *(smoke)* Restore the NativeAOT toolchain only to publish - ([e2f20b5](https://github.com/baliestri/roxy-dots/commit/e2f20b5aaf0377bb6d7ad905e00a0f1503f1f66d))
+- *(transforms)* Pack and publish the package - ([0f216b3](https://github.com/baliestri/roxy-dots/commit/0f216b301955d15913734fa932efdadc276c535a))
+
 ## [1.5.0](https://github.com/baliestri/roxy-dots/compare/v1.4.0..v1.5.0) - 2026-12-29
 
 ### ⛰️  Features
@@ -37,6 +84,7 @@
 
 ### ⚙️ Miscellaneous Tasks
 
+- *(release)* Merge branch 'release/v1.5.0' into main - ([63e9504](https://github.com/baliestri/roxy-dots/commit/63e9504f6cd0aa722aa962163555d26f182ddf94))
 - *(release)* Back-merge v1.4.0 into develop - ([111516c](https://github.com/baliestri/roxy-dots/commit/111516cbfbb70e347fab12a054db1e0958d2ea30))
 
 ## [1.4.0](https://github.com/baliestri/roxy-dots/compare/v1.3.0..v1.4.0) - 2026-12-28

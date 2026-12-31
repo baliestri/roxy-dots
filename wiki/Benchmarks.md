@@ -53,6 +53,11 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - **Random lookup.** The same entities, in the same random order, through `Get` of a write scope and through a
   `WriteLookup<T>` with a `ReadLookup<T>`, and then only reading, through `Get` of a read scope and through a
   `ReadLookup<T>`. Compare the two of each pair with each other, and all four with sequential traversal.
+- **Hierarchies.** One run of the [transform system](Hierarchies.md) over entities without parents, with and without
+  workers, over hierarchies of four, over one parent of all the others, and over one chain: when nothing changed, when one in a hundred moved, and when all
+  did. The reference is a loop over arrays that computes everything, parents first. Then a run that attaches every child, and
+  one that destroys the hierarchies whose root was destroyed, and [cloning](Hierarchies.md#cloning) hierarchies of four
+  without the run that follows. Reported per entity of the World.
 - **Buffers.** Eight integers per entity, appended one by one and then read, in a [buffer](Buffers.md) inside the chunk,
   in a buffer outside it, in a component with an array of fixed length, and in one `NativeList<T>` per entity. The
   buffer inside the chunk is also traversed by a generated system. Every list has its room before the interval, so none
@@ -60,12 +65,22 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
 - **Creating and saving buffers.** The same eight integers, inside the chunk and outside it, reported per entity:
   creating entities with them by playing a command buffer back and with a blueprint all at once, appending half of them
   with commands, and writing and restoring a snapshot.
+- **Cloning.** [Copies](Cloning.md) of one entity next to entities with the same components created from a blueprint, many
+  at once and one by one: with one, three, and six components, with a buffer outside the chunk, and with a handle to itself.
+  Then groups of five entities, and copies recorded in a command buffer and played back. Reported per entity created.
 - **Immediate structural changes:** create and destroy, add and remove, and create with one component.
 - **Cleanup components:** destroying entities with two components, directly and with commands, when neither is a
   [cleanup component](Cleanup-Components.md) and when one is, which includes removing it afterwards. Reported per entity.
+- **Changes through a query:** destroying, adding a tag, adding a value, and removing a value of
+  [every entity of a query](Queries.md#changing-every-entity), and adding a value to every other entity of each chunk.
+  Each is done through the query and by traversing it, recording a command for each entity, and playing the commands back.
+  The playback is also timed without the recording. Reported per changed entity.
+- **Questions about a query:** `Count` with and without a component that can be disabled, next to a traversal that counts,
+  and `IsEmpty`. Reported per question, not per entity.
 - **Command buffers:** recording with reserved capacity and with growth, playback with and without structural
   changes, and recording and playing back the creation of entities with one component, to compare with the
-  immediate equivalent.
+  immediate equivalent. The same with a component that holds a handle, which names an entity that exists or
+  [one that the buffer creates](Command-Buffers.md#referring-to-a-deferred-entity).
 - **Creation by number of components:** entities with one, three, and six components, created with `Create` and
   `Add` on the World, by playing a command buffer back, and with a blueprint one by one and all at once, reported
   per entity. The payload growth of each sample counts the chunks allocated on the way.
@@ -76,9 +91,9 @@ dotnet run --project benchmarks/Roxy.Entities.Benchmarks/Roxy.Entities.Benchmark
   must agree before any of them is timed.
 - Only the body is timed; setup, reset, checksums, and statistics snapshots stay outside the interval.
 - Managed bytes are counted on the calling thread only, so they do not include what worker threads allocate.
-- Quick mode uses 1,025 entities or elements and two samples, 100,000 for the parallel runners and parallel
-  jobs, and 1,000 single jobs. The full mode includes chunk-capacity boundaries and one million entities, with
-  seven samples after three warm-ups.
+- Quick mode uses 1,025 entities or elements and two samples, 10,000 for the changes through a query and the hierarchies, 100,000 for
+  the parallel runners and parallel jobs, and 1,000 single jobs. The full mode includes chunk-capacity boundaries
+  and one million entities, with seven samples after three warm-ups.
 - The project disables tiered compilation so the fixed warm-ups time optimized code. Dynamic PGO is therefore
   not reflected.
 

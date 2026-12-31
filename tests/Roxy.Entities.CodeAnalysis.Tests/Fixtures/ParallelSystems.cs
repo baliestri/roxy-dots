@@ -34,6 +34,14 @@ internal static partial class ParallelSystems {
     commands.Add<Frozen>(spawned);
   }
 
+  private static void Pair(in Health health, CommandBuffer commands) {
+    var origin = commands.Create();
+    commands.Add(origin, new Health(-health.Value));
+    var copy = commands.Create();
+    commands.Add(copy, new Health(health.Value));
+    commands.AddBuffer(copy, [new Follower(commands.Reference(copy)), new Follower(commands.Reference(origin))]);
+  }
+
   private static void Cull(Entity entity, in Health health, CommandBuffer commands, int step, int boost) {
     switch (health.Value % 3) {
       case 0:
@@ -164,6 +172,22 @@ internal static partial class ParallelSystems {
   internal readonly partial struct SpawnParallelSystem : ISystem {
     public void Execute(in Health health, CommandBuffer commands)
       => Spawn(in health, commands);
+  }
+
+  /// <summary>Records two entities per player, of which the second refers to the first and to itself.</summary>
+  [System]
+  [WithAll<Player>]
+  internal readonly partial struct PairSystem : ISystem {
+    public void Execute(in Health health, CommandBuffer commands)
+      => Pair(in health, commands);
+  }
+
+  [System]
+  [Parallel]
+  [WithAll<Player>]
+  internal readonly partial struct PairParallelSystem : ISystem {
+    public void Execute(in Health health, CommandBuffer commands)
+      => Pair(in health, commands);
   }
 
   /// <summary>Records a destruction, a write or an addition by row, with an input and a resource besides the buffer.</summary>

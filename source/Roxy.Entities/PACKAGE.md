@@ -42,13 +42,16 @@ later patch to build.
   markers stored densely in native, structure-of-arrays (SoA) chunks grouped by archetype. `EntityBlueprint` creates
   entities, one by one or many at once, with all their components from the start. A `[BufferElement]` gives each entity
   a list that grows on its own. An `ICleanupComponent` stays when its entity is destroyed, until a system releases what
-  it holds and removes it.
+  it holds and removes it. `World.Clone` copies an entity, and the ones its `ILinkComponent`s name.
 - **Queries.** Prepared once and traversed over `Span<T>` / `ReadOnlySpan<T>` with explicit read and write
   permissions checked up front, optional components (`OptionalRead<T>` / `OptionalWrite<T>`),
   lookups of components of other entities (`ReadLookup<T>` / `WriteLookup<T>`), changed-chunk filters
-  (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`).
-- **Command buffers.** Deferred structural changes (`Create`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
-  recorded as data during traversal and played back deterministically in order.
+  (`[WithChanged]`), and enableable component bitsets (`IEnableableComponent`). `Count`, `IsEmpty`, and `Single` answer
+  without a loop, and `World.Destroy`, `Add`, `AddBuffer`, and `Remove` change every selected entity, or none when one
+  of them refuses.
+- **Command buffers.** Deferred structural changes (`Create`, `Clone`, `Destroy`, `Add`, `Set`, `Remove`, enable, disable)
+  recorded as data during traversal and played back deterministically in order. A recorded component can refer to an
+  entity that the same buffer creates (`Reference`).
 - **Resources.** One value per type owned by a `World` outside its entities, injectable into systems via
   `[Resource]`.
 - **Generated systems and modules.** `[System]` compiles a typed chunk runner with zero reflection or boxing, and
@@ -64,6 +67,12 @@ later patch to build.
   maps entity references to the restored World and migrates snapshots of older versions of a game.
 - **Compile-time diagnostics.** `ROXY` errors for contract violations, warnings for concrete safety or cost pitfalls
   (such as structural calls inside `Execute` or oversized components), and automatic declaration code fixes.
+
+## Related packages
+
+- [`Roxy.Entities.Transforms`](https://www.nuget.org/packages/Roxy.Entities.Transforms): parents, children, and world
+  transforms.
+- [`Roxy.Entities.Godot`](https://www.nuget.org/packages/Roxy.Entities.Godot): crowds in Godot C# projects.
 
 ## Quick start
 
@@ -197,6 +206,7 @@ public readonly partial struct MoveSystem(float speed) : ISystem
 - [Schedules](https://roxy.baliestri.dev/docs/schedules)
 - [Parallel systems](https://roxy.baliestri.dev/docs/parallel-systems)
 - [Jobs](https://roxy.baliestri.dev/docs/jobs)
+- [Hierarchies](https://roxy.baliestri.dev/docs/hierarchies)
 - [Native collections and allocators](https://roxy.baliestri.dev/docs/native-collections)
 - [Snapshots](https://roxy.baliestri.dev/docs/snapshots)
 - [Diagnostics reference](https://roxy.baliestri.dev/docs/diagnostics)

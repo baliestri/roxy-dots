@@ -203,7 +203,7 @@ public sealed class BufferStorageTests {
 
     Assert.Throws<InvalidOperationException>(() => world.AddBuffer(entity, Items(30)));
     Assert.Throws<InvalidOperationException>(() => world.AddBuffer<Unregistered>(entity, [default]));
-    Assert.Throws<InvalidOperationException>(() => world.AddBuffer<Outside>(default, [default]));
+    Assert.Throws<InvalidOperationException>(() => world.AddBuffer<Outside>(default(Entity), [default]));
     using (world.Read()) {
       Assert.Throws<InvalidOperationException>(() => world.AddBuffer<Outside>(entity, [default]));
     }

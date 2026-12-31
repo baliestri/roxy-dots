@@ -1,0 +1,68 @@
+name: Inspection cache
+
+# Saves the ReSharper caches that ci.yml restores. A cache that a pull request saves is not visible to the others, and
+# ci.yml does not run on develop, so it cannot save them itself. This inspection starts without a cache on purpose:
+# the files do not grow with every run, and a finding that a cached inspection missed appears here.
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - "source/**"
+      - "tests/**"
+      - "benchmarks/**"
+      - "Roxy.slnx"
+      - "Roxy.sln.DotSettings*"
+      - ".editorconfig"
+      - "Directory.Build.props"
+      - "Directory.Packages.props"
+      - "global.json"
+      - "dotnet-tools.json"
+      - "NuGet.config"
+      - ".github/scripts/inspect.sh"
+      - ".github/workflows/inspection-cache.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inspection-cache-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  inspect:
+    name: Inspect and save the caches
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore local .NET tools
+        run: dotnet tool restore
+
+      - name: Restore solution packages
+        run: dotnet restore Roxy.slnx --locked-mode
+
+      - name: Build solution (Debug)
+        run: dotnet build Roxy.slnx -c Debug --no-restore
+
+      - name: Run ReSharper InspectCode
+        run: ./.github/scripts/inspect.sh
+
+      - name: Save ReSharper caches
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: artifacts/resharper
+          # The restore step in ci.yml uses the same path and key.
+          key: resharper-${{ runner.os }}-${{ hashFiles('dotnet-tools.json', 'global.json', 'Directory.Packages.props', 'Roxy.slnx', '**/*.csproj') }}-${{ github.sha }}

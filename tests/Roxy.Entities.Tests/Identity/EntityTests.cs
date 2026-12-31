@@ -88,16 +88,17 @@ public sealed class EntityTests {
 
   [Fact]
   public void Issuer_never_wraps_even_after_repeated_failures() {
-    var issuer = new WorldIdIssuer(ulong.MaxValue - 1);
+    // The ids above it are for the handles that stand for deferred entities.
+    var issuer = new WorldIdIssuer(long.MaxValue - 1);
 
-    Assert.Equal(ulong.MaxValue, issuer.Next());
+    Assert.Equal((ulong)long.MaxValue, issuer.Next());
     Assert.Throws<InvalidOperationException>(() => issuer.Next());
     Assert.Throws<InvalidOperationException>(() => issuer.Next());
   }
 
   [Fact]
   public void An_initially_exhausted_issuer_rejects_emission() {
-    var issuer = new WorldIdIssuer(ulong.MaxValue);
+    var issuer = new WorldIdIssuer(long.MaxValue);
 
     Assert.Throws<InvalidOperationException>(() => issuer.Next());
   }
