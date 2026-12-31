@@ -11,8 +11,8 @@ namespace Roxy.Entities.AotSmoke;
 
 /// <summary>
 ///   Exercises the transform package as a consumer: a parallel system that creates tanks with a turret and a weapon in one
-///   command buffer, a tank that moves and one that is destroyed, a weapon that survives it, and a snapshot taken before
-///   the system saw the change.
+///   command buffer, a tank that moves, one that is cloned, and one that is destroyed, a weapon that survives it, and a
+///   snapshot taken before the system saw the change.
 /// </summary>
 internal static partial class HierarchySmoke {
   private const int TANKS = 5000;
@@ -41,6 +41,8 @@ internal static partial class HierarchySmoke {
     schedule.Run("Transforms");
     VerifyWeapons(world, 10);
 
+    VerifyClone(world, tanks[0], schedule);
+
     var weapon = WeaponOf(world, tanks[0]);
     world.Destroy(tanks[0]);
     world.Destroy(tanks[1]);
@@ -51,6 +53,27 @@ internal static partial class HierarchySmoke {
     VerifyWeapons(world, 10);
 
     VerifyCycle(world, tanks[2], schedule);
+  }
+
+  // The copy is destroyed again, with everything below it except its weapon, which survives and is destroyed by hand.
+  private static void VerifyClone(World world, Entity tank, Schedule schedule) {
+    var copy = world.Clone(tank);
+    using (var write = world.Write()) {
+      write.Get<LocalTransform>(copy).Position.X = -1;
+    }
+
+    schedule.Run("Transforms");
+    var weapon = WeaponOf(world, copy);
+    using (var read = world.Read()) {
+      Check(read.Get<WorldTransform>(weapon).Value.Translation == new Vector3(-1, 11, 1),
+        "The weapon of the copy does not follow it.");
+    }
+
+    Check(weapon != WeaponOf(world, tank) && world.EntityCount == 3 * TANKS + 3, "The tank was not cloned whole.");
+    world.Destroy(copy);
+    schedule.Run("Transforms");
+    world.Destroy(weapon);
+    Check(world.EntityCount == 3 * TANKS, "Destroying the copy left something behind.");
   }
 
   private static Entity[] FindTanks(World world) {
