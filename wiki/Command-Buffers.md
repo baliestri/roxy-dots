@@ -197,6 +197,7 @@ commands.Add(turret, new MountedOn { Target = commands.Reference(tank) });
 - It works in `Add`, `Set`, `AddBuffer`, `SetBuffer`, and `AppendToBuffer`, on an `Entity` or a `DeferredEntity`, any
   number of times in one value. An entity can refer to itself.
 - `Reference` accepts what a command accepts as a target, and fails in the same way.
+- It is also how a system creates a parent and its children at once; see [hierarchies](Hierarchies.md).
 - Until playback the handle names no entity: `Exists` is false for it, lookups find nothing, and it is not a target. Do
   not write it to the World directly, where nothing replaces it.
 - The handle is only good for values recorded by the same buffer before its next `Reset`. In a

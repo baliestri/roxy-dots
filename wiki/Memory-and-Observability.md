@@ -88,6 +88,8 @@ Tests measure zero managed allocation, after warm-up, for:
   chunks with room;
 - destroying entities with [cleanup components](Cleanup-Components.md) and removing these, directly and with commands,
   into chunks with room;
+- a run of the [transform system](Hierarchies.md) when nothing changed, when transforms did, and when a few entities are
+  attached or detached, into chunks with room;
 - scheduling and completing [jobs](Jobs.md) of every kind, with dependencies, measured on the calling thread;
 - creating, filling, and disposing [native collections](Native-Collections.md) allocated from an arena, including
   disposal scheduled after a job;

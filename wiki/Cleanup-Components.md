@@ -199,6 +199,11 @@ from holds the same ones. Decide which of the two releases them.
 A type can stop being a cleanup component between a save and its restore. The entities that await cleanup then lose it,
 and the ones with nothing left are freed.
 
+## In hierarchies
+
+The buffer of children in [`Roxy.Entities.Transforms`](Hierarchies.md#destroying) is a cleanup component, which is how the
+children of a destroyed parent are found. An application that uses it has to run its system, which removes it.
+
 ## Cost
 
 - Destroying an entity with cleanup components moves it to another chunk, like adding a component, instead of only

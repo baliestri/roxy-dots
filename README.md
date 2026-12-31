@@ -46,6 +46,8 @@ An ECS foundation, usable end to end:
 - **Parallel systems.** A system can declare that its chunks may run at the same time, on threads the
   application lends to the runtime. The run still ends when the call returns, and the commands it records
   reach their buffer in the order a single thread would have recorded them.
+- **Hierarchies.** In a package of its own, entities have a parent, move with it, and are destroyed with it unless they
+  ask to stay.
 - **Jobs.** `IJob`, `IJobParallelFor`, `IJobParallelForBatch`, and `JobHandle` for scheduling
   zero-allocation parallel work outside of systems with explicit dependency chains on a `WorkerPool`.
 - **Native collections & allocators.** `INativeAllocator`, `NativeAllocators.Persistent`, and
@@ -133,6 +135,15 @@ dotnet add package Roxy.Entities
 The package carries the source generator, analyzers, and code fixes, so no other reference is needed.
 [Getting started](wiki/Getting-Started.md) walks through a first program.
 
+### Hierarchies
+
+[`Roxy.Entities.Transforms`](https://www.nuget.org/packages/Roxy.Entities.Transforms) attaches entities to a parent and
+computes where they are in the world. See the [guide to hierarchies](wiki/Hierarchies.md):
+
+```shell
+dotnet add package Roxy.Entities.Transforms
+```
+
 ### Godot
 
 [`Roxy.Entities.Godot`](https://www.nuget.org/packages/Roxy.Entities.Godot) draws crowds of entities through one
@@ -196,6 +207,7 @@ the [wiki](wiki/Home.md), which describes the code of this branch:
 - [Schedules](wiki/Schedules.md)
 - [Parallel systems](wiki/Parallel-Systems.md)
 - [Jobs](wiki/Jobs.md)
+- [Hierarchies](wiki/Hierarchies.md)
 - [Native collections and allocators](wiki/Native-Collections.md)
 - [Snapshots](wiki/Snapshots.md)
 - [Godot](wiki/Godot.md)

@@ -47,6 +47,12 @@ const DECLARED: readonly { label: string; pages: Readonly<Record<string, string>
     }
   },
   {
+    label: "Space",
+    pages: {
+      hierarchies: "Entities that have a parent, move with it, and are destroyed with it."
+    }
+  },
+  {
     label: "Data",
     pages: {
       "native-collections": "Arrays, lists, hash maps, and queues in native memory, and their allocators.",
