@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <LangVersion>14</LangVersion>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageId>Roxy.Entities.Transforms</PackageId>
+    <Authors>Bruno Sales</Authors>
+    <Company>baliestri</Company>
+    <Description>Parents, children, and world transforms for Roxy.Entities: entities move with their parent and are destroyed with it. Based on System.Numerics, without an engine.</Description>
+    <Copyright>Copyright (c) 2026 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
+    <PackageProjectUrl>https://roxy.baliestri.dev</PackageProjectUrl>
+    <PackageTags>ecs;dots;data-oriented;hierarchy;transform;gamedev;performance</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
+    <RepositoryUrl>https://github.com/baliestri/roxy-dots</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>embedded</DebugType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)'=='true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Without this, the package dependency would hide the generator and analyzers of Roxy.Entities. -->
+    <ProjectReference Include="../Roxy.Entities/Roxy.Entities.csproj" PrivateAssets="none" />
+    <!-- A project reference to the runtime does not carry its analyzer; the package does. -->
+    <ProjectReference Include="../Roxy.Entities.CodeAnalysis/Roxy.Entities.CodeAnalysis.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
+    <None Include="../../docs/brand/icon-128.png" Pack="true" PackagePath="icon.png" Visible="false" />
+    <None Include="../../LICENSE.md" Pack="true" PackagePath="LICENSE.md" Visible="false" />
+  </ItemGroup>
+</Project>
