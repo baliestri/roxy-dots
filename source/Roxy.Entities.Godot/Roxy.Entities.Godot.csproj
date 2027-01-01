@@ -8,7 +8,7 @@
     <Authors>Bruno Sales</Authors>
     <Company>baliestri</Company>
     <Description>Draws crowds of Roxy.Entities entities in Godot C# projects through MultiMesh, without a Node per entity. Supports Godot 4.4 to 4.7 on .NET 8 and Godot 4.8 on .NET 10.</Description>
-    <Copyright>Copyright (c) 2026 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
+    <Copyright>Copyright (c) 2026-2027 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
     <PackageProjectUrl>https://roxy.baliestri.dev</PackageProjectUrl>
     <PackageTags>ecs;dots;data-oriented;godot;multimesh;gamedev;performance</PackageTags>
     <PackageIcon>icon.png</PackageIcon>

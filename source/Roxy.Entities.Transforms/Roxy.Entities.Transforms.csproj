@@ -8,7 +8,7 @@
     <Authors>Bruno Sales</Authors>
     <Company>baliestri</Company>
     <Description>Parents, children, and world transforms for Roxy.Entities: entities move with their parent and are destroyed with it. Based on System.Numerics, without an engine.</Description>
-    <Copyright>Copyright (c) 2026 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
+    <Copyright>Copyright (c) 2026-2027 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
     <PackageProjectUrl>https://roxy.baliestri.dev</PackageProjectUrl>
     <PackageTags>ecs;dots;data-oriented;hierarchy;transform;gamedev;performance</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
