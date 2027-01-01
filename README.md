@@ -223,9 +223,9 @@ the [wiki](wiki/Home.md), which describes the code of this branch:
 
 See [CONTRIBUTING](CONTRIBUTING.md) for how to build, validate, and submit changes.
 
-## The name
+## The logo
 
-Roxy is named after Roxy Migurdia, a character from _Mushoku Tensei_. The logo shows her made of blocks.
+The logo shows Roxy made of blocks: a lady with emerald eyes and a crimson dahlia in her hair.
 
 ## License
 

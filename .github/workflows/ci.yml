@@ -41,7 +41,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       run_dotnet: ${{ inputs.force_all || steps.filter.outputs.dotnet == 'true' || steps.filter.outputs.workflows == 'true' }}
-      run_stride: ${{ inputs.force_all || steps.filter.outputs.dotnet == 'true' || steps.filter.outputs.stride == 'true' || steps.filter.outputs.workflows == 'true' }}
+      run_stride: ${{ inputs.force_all || steps.filter.outputs.stride == 'true' || steps.filter.outputs.workflows == 'true' }}
       run_packaging: ${{ inputs.force_all || steps.filter.outputs.packaging == 'true' || steps.filter.outputs.workflows == 'true' }}
       run_changelog: ${{ inputs.force_all || steps.filter.outputs.changelog == 'true' || steps.filter.outputs.workflows == 'true' }}
     steps:
@@ -60,7 +60,8 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           # The Stride projects are only in Roxy.Stride.slnx, so a change to them alone runs only the stride job.
-          # A change to the runtime runs every job, that one included.
+          # That job builds the runtime and the generator too, so its filter has them and the files that every build reads.
+          # The license and the icon are not in it: package-audit packs them, and the run before a release packs Stride.
           filters: |
             dotnet:
               - 'source/!(Roxy.Entities.Stride)/**'
@@ -79,9 +80,16 @@ jobs:
             stride:
               - 'Roxy.Stride.slnx'
               - 'source/Roxy.Entities.Stride/**'
+              - 'source/Roxy.Entities/**'
+              - 'source/Roxy.Entities.CodeAnalysis/**'
+              - 'source/Roxy.Entities.CodeAnalysis.CodeFixes/**'
               - 'tests/Roxy.Entities.Stride.*/**'
-              - 'LICENSE.md'
-              - 'docs/brand/icon-128.png'
+              - '.editorconfig'
+              - 'Directory.Build.props'
+              - 'Directory.Packages.props'
+              - 'global.json'
+              - 'dotnet-tools.json'
+              - 'NuGet.config'
             packaging:
               - 'source/!(Roxy.Entities.Stride)/**'
               - 'Directory.Build.props'

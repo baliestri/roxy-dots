@@ -10,7 +10,7 @@
     <Authors>Bruno Sales</Authors>
     <Company>baliestri</Company>
     <Description>Draws crowds of Roxy.Entities entities in Stride projects through one instanced model, without a Stride entity per item. Supports Stride 4.5 on .NET 10.</Description>
-    <Copyright>Copyright (c) 2026 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
+    <Copyright>Copyright (c) 2026-2027 Bruno Sales &lt;me@baliestri.dev&gt;</Copyright>
     <PackageProjectUrl>https://roxy.baliestri.dev</PackageProjectUrl>
     <PackageTags>ecs;dots;data-oriented;stride;instancing;gamedev;performance</PackageTags>
     <PackageIcon>icon.png</PackageIcon>
